@@ -77,6 +77,9 @@ kbd{display:inline-block;padding:0 6px;border:1px solid #6b5f55;border-radius:4p
 <pre id="dbg" style="position:fixed;left:50%;bottom:60px;transform:translateX(-50%);margin:0;padding:8px 12px;background:rgba(0,0,0,.75);color:#9f9;font:12px/1.4 monospace;display:none;z-index:4;pointer-events:none"></pre>
 
 <style>
+#loader{position:fixed;inset:0;z-index:8;display:grid;place-items:center;background:#0c0812;color:#fff;font:600 20px Oswald,Arial,sans-serif;text-align:center;transition:opacity .5s}
+#loader small{display:block;margin-top:10px;color:#8d8278;font:400 14px Arial,sans-serif}
+#loader.off{opacity:0;pointer-events:none}
 #intro{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 70%,rgba(255,122,26,.18),rgba(12,8,18,.94) 60%);z-index:5;padding:20px}
 #intro .card{max-width:560px;text-align:center}
 #intro h1{margin:0;font-size:clamp(38px,7vw,62px);line-height:1;color:var(--org);font-weight:700}
@@ -90,6 +93,7 @@ kbd{display:inline-block;padding:0 6px;border:1px solid #6b5f55;border-radius:4p
 #touch{position:fixed;inset:auto 0 0 0;height:160px;display:none;pointer-events:none}
 #touch button{pointer-events:auto;position:absolute;width:62px;height:62px;border-radius:50%;border:2px solid rgba(255,122,26,.6);background:rgba(14,10,20,.55);color:#fff;font:700 15px Oswald,Arial,sans-serif;touch-action:none}
 </style>
+<div id="loader"><div>IRON CONVOY<small id="ldtxt">Загружаю 3D-модели…</small></div></div>
 <div id="intro"><div class="card">
   <h1>IRON CONVOY<span>прототип 0.2 · колонна против Black Vultures</span></h1>
   <p>Собирай одиночек, держи строй и выполняй задания. Black Vultures патрулируют город и охраняют свой клубхаус. Авария рассыпает колонну: если быстро не собрать строй, кто-то потеряется в городе. Машину перед собой можно расстрелять. Прогресс сохраняется, только если колонна заехала в гараж клубхауса целой.</p>
@@ -144,6 +148,13 @@ const RACE=location.hash==='#race',BENCH=location.hash==='#bench';
 {
 const $=id=>document.getElementById(id);
 const clamp=(v,a,b)=>v<a?a:v>b?b:v, rnd=(a,b)=>a+Math.random()*(b-a), rint=n=>Math.floor(Math.random()*n), pick=a=>a[rint(a.length)];
+/* ===== экран загрузки ===== */
+// Байки, люди, машины, деревья и мелочи лежат в m/*.js и разбираются после загрузки страницы. Пока их нет, игра рисует
+// временные коробки и цилиндры. Экран загрузки закрывает сцену, пока все наборы моделей не готовы, чтобы игрок их не видел.
+const LD={left:new Set(['bikes','people','cars','trees','props']),all:5,
+  done(k){if(!this.left.delete(k))return;const el=document.getElementById('ldtxt');if(el)el.textContent='Загружаю 3D-модели… '+(this.all-this.left.size)+' из '+this.all;if(!this.left.size)this.finish();},
+  finish(){this.left.clear();const el=document.getElementById('loader');if(el){el.classList.add('off');setTimeout(()=>el.remove(),600);}}};
+setTimeout(()=>{if(LD.left.size){console.warn('модели не догрузились:',[...LD.left].join(', '));LD.finish();}},60000);
 const wrapA=a=>{while(a>Math.PI)a-=2*Math.PI;while(a<-Math.PI)a+=2*Math.PI;return a;};
 const D=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 
@@ -561,9 +572,9 @@ function makeBike(o){
   scene.add(root);setBody(b,modelFor(b));BIKES.push(b);return b;
 }
 function setPatch(b,tex){b.patchMat.map=b.patchMat.emissiveMap=tex;b.patchMat.needsUpdate=true;b.patchOn=true;if(b.patch)b.patch.visible=true;}
-(()=>{if(!THREE.GLTFLoader)return;const L=new THREE.GLTFLoader(),keys=Object.keys(MODEL_DEFS);let left=keys.length;
+(()=>{if(!THREE.GLTFLoader){LD.finish();return;}const L=new THREE.GLTFLoader(),keys=Object.keys(MODEL_DEFS);let left=keys.length;
   const done=()=>{if(--left>0)return;modelsReady=Object.keys(MODELS).length>0;const el=$('mload');if(el)el.textContent=modelsReady?'3D-модели загружены':'';
-    if(modelsReady)for(const b of BIKES){const k=modelFor(b);if(k)setBody(b,k);}};
+    if(modelsReady)for(const b of BIKES){const k=modelFor(b);if(k)setBody(b,k);}LD.done('bikes');};
   const go=()=>keys.forEach(k=>{const d=MODEL_DEFS[k],b64=window.BIKE_GLB&&BIKE_GLB[k];if(!b64){done();return;}
     L.parse(Uint8Array.from(atob(b64),c=>c.charCodeAt(0)).buffer,'',g=>{try{MODELS[k]={tpl:buildTpl(g,d)};}catch(e){console.warn('model',k,e);}done();},()=>done());});
   if(window.BIKE_GLB)go();else addEventListener('load',go);})();
@@ -621,15 +632,15 @@ function updDayNight(dt){
     for(const m of DN.heads)m.color.copy(dnC);for(const m of DN.pools)m.opacity=.1*L;}
   if(Math.abs(DN.win-(DN.last.win??-1))>.004){DN.last.win=DN.win;for(const m of FACM.values())m.emissiveIntensity=1.25*DN.win;for(const m of FACMD.values())m.emissiveIntensity=.7*DN.win;}}
 function dnClock(){const h=DN.u*24;return String(Math.floor(h)).padStart(2,'0')+':'+String(Math.floor(h%1*60)).padStart(2,'0');}
-if(window.NATURE_B64)loadTrees(plantTrees);else addEventListener('load',()=>loadTrees(plantTrees));
+{const tr=()=>loadTrees(()=>{try{plantTrees();}catch(e){console.warn('trees',e);}LD.done('trees');});if(window.NATURE_B64)tr();else addEventListener('load',tr);}
 (()=>{if(!THREE.GLTFLoader||!THREE.SkeletonUtils)return;const L=new THREE.GLTFLoader();
-  const go=async()=>{const P=window.PEOPLE_B64;if(!P)return;try{
+  const go=async()=>{const P=window.PEOPLE_B64;if(!P){LD.done('people');return;}try{
     const ps=k=>new Promise((ok,no)=>L.parse(b64buf(P[k]),'',ok,no));
     const [body,anim,beard,buzzed,parted,long]=await Promise.all(['body','anim','beard','buzzed','parted','long'].map(ps));
     const skin=await new Promise(ok=>{const im=new Image();im.onload=()=>{const t=new THREE.Texture(im);t.colorSpace=THREE.SRGBColorSpace;t.flipY=false;t.needsUpdate=true;ok(t);};im.onerror=()=>ok(null);im.src='data:image/webp;base64,'+P.skin;});
-    initChars(body,anim,{beard,buzzed,parted,long},skin);for(const b of BIKES)setBody(b,b.modelKey||modelFor(b));}catch(e){console.warn('people',e);}};
+    initChars(body,anim,{beard,buzzed,parted,long},skin);for(const b of BIKES)setBody(b,b.modelKey||modelFor(b));}catch(e){console.warn('people',e);}LD.done('people');};
   if(window.PEOPLE_B64)go();else addEventListener('load',go);})();
-(()=>{if(!THREE.GLTFLoader)return;const go=()=>{if(!window.CARS_B64)return;new THREE.GLTFLoader().parse(b64buf(CARS_B64),'',g=>{try{CARTPL=splitCars(g).filter(c=>c.H<2.6);const LW=new THREE.MeshBasicMaterial({color:new THREE.Color(2.4,2.3,2)}),LR=new THREE.MeshBasicMaterial({color:new THREE.Color(1.6,.05,.04)});CARTPL.forEach(c=>{c.tpl.traverse(o=>{if(o.isMesh){if(o.material.name==='LightW')o.material=LW;else if(o.material.name==='LightR')o.material=LR;}});bakeVC(c.tpl,m=>m===LW||m===LR);mergeInto(c.tpl);});for(const c of CARLIST)carModel(c);for(let i=CARLIST.length-1;i>=0;i--)if(CARLIST[i].parked)CARLIST.splice(i,1);flattenStatic(PARKED);PARKED.children.slice().forEach(o=>{if(!o.isMesh)PARKED.remove(o);});}catch(e){console.warn('cars',e);}},e=>console.warn(e));};
+(()=>{if(!THREE.GLTFLoader)return;const go=()=>{if(!window.CARS_B64){LD.done('cars');return;}new THREE.GLTFLoader().parse(b64buf(CARS_B64),'',g=>{try{CARTPL=splitCars(g).filter(c=>c.H<2.6);const LW=new THREE.MeshBasicMaterial({color:new THREE.Color(2.4,2.3,2)}),LR=new THREE.MeshBasicMaterial({color:new THREE.Color(1.6,.05,.04)});CARTPL.forEach(c=>{c.tpl.traverse(o=>{if(o.isMesh){if(o.material.name==='LightW')o.material=LW;else if(o.material.name==='LightR')o.material=LR;}});bakeVC(c.tpl,m=>m===LW||m===LR);mergeInto(c.tpl);});for(const c of CARLIST)carModel(c);for(let i=CARLIST.length-1;i>=0;i--)if(CARLIST[i].parked)CARLIST.splice(i,1);flattenStatic(PARKED);PARKED.children.slice().forEach(o=>{if(!o.isMesh)PARKED.remove(o);});}catch(e){console.warn('cars',e);}LD.done('cars');},e=>{console.warn(e);LD.done('cars');});};
   if(window.CARS_B64)go();else addEventListener('load',go);})();
 const CAR_COLS=[0x6a1a1a,0x1a2a4a,0x2a2a2e,0xb8b0a0,0x3a4a2a,0x7a5a1a,0x4a4a52,0x1a3a3a,0x8a8a90];
 const CARLIST=[];let CARTPL=null;
@@ -921,7 +932,7 @@ function parseB64(obj,done){const L=new THREE.GLTFLoader(),ks=Object.keys(obj||{
 function normModel(src,h){const G=new THREE.Group();G.add(src);mergeInto(G);const bx=new THREE.Box3().setFromObject(G),ct=bx.getCenter(V3()),sc=h?h/Math.max(.01,bx.max.y-bx.min.y):1;
   for(const m of G.children)if(m.isMesh){m.geometry.translate(-ct.x,-bx.min.y,-ct.z);m.geometry.scale(sc,sc,sc);m.castShadow=m.receiveShadow=true;if(m.material.map)m.material.map.anisotropy=4;}return G;}
 const PROPH={barrel_03:.95,wooden_crate_02:.62,metal_tool_chest:1.05,dumpster:1.35};
-function placeProps(){if(!THREE.GLTFLoader)return;let pend=2;const fin=()=>{if(--pend)return;flattenStatic(PROPG);};
+function placeProps(){if(!THREE.GLTFLoader){LD.done('props');return;}let pend=2;const fin=()=>{if(--pend)return;flattenStatic(PROPG);LD.done('props');};
   parseB64(window.PROPS_B64,M=>{const T={};for(const k in M)T[k]=normModel(M[k],PROPH[k]);
     for(const p of PROPSPOTS){const t=T[p.k];if(!t)continue;const c=t.clone();c.position.set(p.x,(RACE?0:.3)+p.y,p.z);c.rotation.y=p.r;PROPG.add(c);}fin();});
   parseB64(window.KENNEY_B64,M=>{const T={};
