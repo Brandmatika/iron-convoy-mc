@@ -8,4 +8,4 @@
 
 Для агентов: правила — `AGENTS.md`, план — `PLAN.md`.
 
-Ассеты: мотоциклы — Sketchfab (CC BY), персонажи/анимации/природа — Quaternius (CC0), машины — Traffic Car Pack (MaG80, CC BY), текстуры/HDRI/пропсы — Poly Haven (CC0), детали города — Kenney (CC0), мусорный бак — KolosStudios.
+Ассеты: мотоциклы — Sketchfab (CC BY; полицейский байк — «Harley-Davidson Police», Comrade1280, CC BY 4.0), персонажи/анимации/природа — Quaternius (CC0), машины — Traffic Car Pack (MaG80, CC BY), текстуры/HDRI/пропсы — Poly Haven (CC0), детали города — Kenney (CC0), мусорный бак — KolosStudios.

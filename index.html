@@ -62,6 +62,7 @@ kbd{display:inline-block;padding:0 6px;border:1px solid #6b5f55;border-radius:4p
   <div class="row" id="cohTxt">Собери людей, чтобы держать строй</div>
   <div class="row">Уважение <b id="resp">0</b> · выбито <b id="kills">0</b></div>
   <div class="row">Патроны <b id="ammo">120</b></div>
+  <div class="row" id="heatRow">Полиция: <b id="heat">спокойно</b></div>
   <div class="row" id="distRow">Район: <b id="dname">—</b> · <span id="dstate"></span></div><div class="bar dist"><i id="dinf"></i></div>
   <div class="row" id="ownRow">Районы клуба: <b id="downs">1/4</b></div>
 </div>
@@ -134,6 +135,7 @@ kbd{display:inline-block;padding:0 6px;border:1px solid #6b5f55;border-radius:4p
 <script src="m/nature2.js" defer></script>
 <script src="m/props.js" defer></script>
 <script src="m/kenney.js" defer></script>
+<script src="m/police_lite.js" defer></script>
 
 <script type="module">
 import * as T from 'three';
@@ -476,10 +478,12 @@ const MODEL_DEFS={
   iron883:{flip:1,yoff:-.725,seatY:.88,seatZ:-.55,footY:.33,footZ:.12,wf:[.4,.875,.41],wr:[.4,-.975,.4],ww:.2,cut:[[.12,.62,1.18,.1,9]],bar:[1.18,.42],hl:[1.05,.5]},
   chopper:{flip:1,yoff:0,black:true,seatY:.64,seatZ:-.8,footY:.34,footZ:.14,wf:[.45,1.1,.44],wr:[.33,-1.125,.35],ww:.18,cut:[[-.05,.38,1.18,.08,9]],bar:[1.18,.22],hl:[.9,.52]},
   electra:{flip:1,yoff:0,repaint:/^(white__prim|hpolice)/,hide:/^(blue__env|med__env|hre__env)/,seatY:.96,seatZ:-.35,footY:.3,footZ:.15,wf:[.35,1.075,.37],wr:[.35,-.85,.37],ww:.22,
-    cut:[[.12,.45,1.25,.15,1.6],[-1.6,-.9,1.35,0,9]],bar:[1.3,.42],hl:[1.15,.95]}};
+    cut:[[.12,.45,1.25,.15,1.6],[-1.6,-.9,1.35,0,9]],bar:[1.3,.42],hl:[1.15,.95]},
+  // полицейский байк (m/police_lite.js): только для полиции, в обычный выбор не попадает; руль, зеркала и подножка уже убраны из файла
+  police:{flip:0,yoff:0,keepX:1,only:1,repaint:/^main_color$/,seatY:.88,seatZ:-.4,footY:.4,footZ:.3,wf:[.405,1.056,.405],wr:[.411,-.865,.405],ww:.22,cut:[],bar:[1.22,.42],hl:[1.0,.9]}};
 const STYLE_MODELS={chopper:['seventy2','chopper'],bobber:['iron883','fatboy'],bagger:['electra']};
 const MODELS={};let modelsReady=false;const BIKES=[];
-function modelFor(b){if(!modelsReady)return null;if(b.modelKey&&MODELS[b.modelKey])return b.modelKey;const l=(STYLE_MODELS[b.style]||[]).filter(k=>MODELS[k]);if(l.length)return l[(b.seed||0)%l.length];const all=Object.keys(MODELS);return all.length?all[(b.seed||0)%all.length]:null;}
+function modelFor(b){if(!modelsReady)return null;if(b.modelKey&&MODELS[b.modelKey])return b.modelKey;const l=(STYLE_MODELS[b.style]||[]).filter(k=>MODELS[k]);if(l.length)return l[(b.seed||0)%l.length];const all=Object.keys(MODELS).filter(k=>!MODEL_DEFS[k].only);return all.length?all[(b.seed||0)%all.length]:null;}
 function gripOf(d){return [.42,d.seatY+.68,d.bar[1]-.24];}
 function buildTpl(g,d){
   const inner=g.scene;const kill=[];
@@ -492,7 +496,7 @@ function buildTpl(g,d){
   kill.forEach(o=>o.parent.remove(o));
   const w=new THREE.Group();w.add(inner);if(d.flip)inner.rotation.y=Math.PI;w.updateMatrixWorld(true);let bx=new THREE.Box3().setFromObject(w);
   const sc=2.9/(bx.max.z-bx.min.z);w.scale.setScalar(sc);w.updateMatrixWorld(true);bx=new THREE.Box3().setFromObject(w);const ct=bx.getCenter(V3());
-  w.position.set(-ct.x,-bx.min.y+d.yoff,-ct.z);const tpl=new THREE.Group();tpl.add(w);bakeVC(tpl);mergeInto(tpl);
+  w.position.set(d.keepX?0:-ct.x,-bx.min.y+d.yoff,-ct.z);const tpl=new THREE.Group();tpl.add(w);bakeVC(tpl);mergeInto(tpl);
   // split wheels & cut stock bars
   const wheels=[d.wf,d.wr].map(W=>{const gW=new THREE.Group();gW.position.set(0,W[0],W[1]);gW.userData.wheel=1;return gW;});
   for(const m of tpl.children.slice()){if(!m.isMesh)continue;const Pp=m.geometry.attributes.position,N=m.geometry.attributes.normal,U=m.geometry.attributes.uv,tri=Pp.count/3;
@@ -582,7 +586,7 @@ function setPatch(b,tex){b.patchMat.map=b.patchMat.emissiveMap=tex;b.patchMat.ne
 (()=>{if(!THREE.GLTFLoader){LD.finish();return;}const L=new THREE.GLTFLoader(),keys=Object.keys(MODEL_DEFS);let left=keys.length;
   const done=()=>{if(--left>0)return;modelsReady=Object.keys(MODELS).length>0;const el=$('mload');if(el)el.textContent=modelsReady?'3D-модели загружены':'';
     if(modelsReady)for(const b of BIKES){const k=modelFor(b);if(k)setBody(b,k);}LD.done('bikes');};
-  const go=()=>keys.forEach(k=>{const d=MODEL_DEFS[k],b64=window.BIKE_GLB&&BIKE_GLB[k];if(!b64){done();return;}
+  const go=()=>keys.forEach(k=>{const d=MODEL_DEFS[k],b64=k==='police'?window.POLICE_LITE_B64&&POLICE_LITE_B64.police_bike:window.BIKE_GLB&&BIKE_GLB[k];if(!b64){done();return;}
     L.parse(Uint8Array.from(atob(b64),c=>c.charCodeAt(0)).buffer,'',g=>{try{MODELS[k]={tpl:buildTpl(g,d)};}catch(e){console.warn('model',k,e);}done();},()=>done());});
   if(window.BIKE_GLB)go();else addEventListener('load',go);})();
 const b64buf=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer;
@@ -706,7 +710,7 @@ function updWeather(dt){
 const CAR_COLS=[0x6a1a1a,0x1a2a4a,0x2a2a2e,0xb8b0a0,0x3a4a2a,0x7a5a1a,0x4a4a52,0x1a3a3a,0x8a8a90];
 const CARLIST=[];let CARTPL=null;
 function carModel(c){if(!CARTPL)return;const t=CARTPL[c.seed%CARTPL.length];c.root.remove(c.g);c.g=t.tpl.clone(true);c.g.traverse(o=>{if(o.isMesh)o.castShadow=true;});c.root.add(c.g);c.L=t.L;
-  for(const s of c.sprites){s.position.z=Math.sign(s.position.z)*(t.L+.12);s.position.y=.85;}}
+  for(const s of c.sprites){s.position.z=Math.sign(s.position.z)*(t.L+.12);s.position.y=.85;}if(c.police)policeLivery(c);}
 let carSeed=0;
 const PARKED=new THREE.Group();scene.add(PARKED);
 function makeCar(type,col,lights){const c=makeCar0(type,col,lights);c.seed=carSeed++;c.parked=!lights;if(c.parked){scene.remove(c.root);PARKED.add(c.root);}CARLIST.push(c);carModel(c);return c;}
@@ -1095,7 +1099,7 @@ function syncBike(b,dt){b.y+=((onWalk(b.x,b.z)?.3:0)-b.y)*Math.min(1,dt*14);
 function steerTo(b,diff,dt,rate=2.4){const s=clamp(diff*2.6,-1,1);b.steer+=(s-b.steer)*Math.min(1,dt*7);b.h+=b.steer*rate*Math.min(1,b.speed/4+.15)*dt;b.vh=b.h;}
 function drive(b,want,max,dt){want=clamp(want,0,max);b.speed+=clamp(want-b.speed,-36*dt,22*dt);return moveBike(b,dt);}
 function hitPoles(b){if(b.speed<3)return false;for(let i=0;i<poles.length;i++){const p=poles[i];if(p.t>=0)continue;
-  if(Math.abs(p.x-b.x)<.8&&Math.abs(p.z-b.z)<.8){p.t=0;p.dx=Math.sin(b.vh);p.dz=Math.cos(b.vh);const a=glowGeo.attributes.position;a.setY(i,-200);a.needsUpdate=true;b.speed*=.72;return true;}}return false;}
+  if(Math.abs(p.x-b.x)<.8&&Math.abs(p.z-b.z)<.8){p.t=0;if(isClubBike(b))addHeat(8);p.dx=Math.sin(b.vh);p.dz=Math.cos(b.vh);const a=glowGeo.attributes.position;a.setY(i,-200);a.needsUpdate=true;b.speed*=.72;return true;}}return false;}
 
 /* ================= convoys ================= */
 const FORMS=[{name:'Шахматка',slot:i=>({back:3.5*(i+1),side:i%2===0?1.6:0})},{name:'Парами',slot:i=>({back:4.3*(Math.floor(i/2)+1),side:i%2===0?-1:1})},{name:'Цепочка',slot:i=>({back:4.7*(i+1),side:0})}];
@@ -1156,7 +1160,7 @@ function spawnGroup(g){g.alert=false;g.units=[];
 const guards={kind:'guards',units:[],respawn:0};
 groups.push(guards);ROUTES.forEach(r=>groups.push({kind:'patrol',route:r,units:[],respawn:0}));
 if(!RACE)groups.forEach(spawnGroup);else buildRaceWorld();
-function removeEnemy(u){scene.remove(u.b.root);enemies.splice(enemies.indexOf(u),1);const g=u.g;g.units.splice(g.units.indexOf(u),1);if(!g.units.length){if(g.raid)raidEnd(g);if(g.raid||g.once){const k=groups.indexOf(g);if(k>-1)groups.splice(k,1);}else g.respawn=g.kind==='guards'?80:45;}}
+function removeEnemy(u){scene.remove(u.b.root);if(u.police){const bi=BIKES.indexOf(u.b);if(bi>-1)BIKES.splice(bi,1);if(u.b.pistol)scene.remove(u.b.pistol);}enemies.splice(enemies.indexOf(u),1);const g=u.g;g.units.splice(g.units.indexOf(u),1);if(!g.units.length){if(g.raid)raidEnd(g);if(g.raid||g.once){const k=groups.indexOf(g);if(k>-1)groups.splice(k,1);}else g.respawn=g.kind==='guards'?80:45;}}
 function aggro(g,quiet){if(g.alert||!g.units.length)return;g.alert=true;g.units.forEach(u=>{if(u.state!=='fallen')u.state='chase';});
   if(!quiet)toast(g.kind==='guards'?'Vultures подняты по тревоге. Погоня!':'Патруль Vultures атакует!');}
 
@@ -1167,9 +1171,46 @@ function edgeOK(a,b,na,nb){if(RACE)return true;if(b!==nb&&Math.min(RC[b],RC[nb])
 function lanePt(t){const [da,db]=DIRS[t.dir];return {x:RC[t.tn[0]]-db*3.8,z:RC[t.tn[1]]+da*3.8};}
 function spawnTraffic(kind){let a,b,dir,da,db;for(;;){a=rint(8);b=rint(8);dir=rint(4);[da,db]=DIRS[dir];const pa=a-da,pb=b-db;if(pa<0||pa>7||pb<0||pb>7)continue;if(!edgeOK(pa,pb,a,b))continue;if(Math.hypot(RC[a]-START.x,RC[b]-START.z)<50)continue;break;}
   const f=rnd(.15,.75);const t={kind,tn:[a,b],dir,x:RC[a-da]+(RC[a]-RC[a-da])*f-db*3.8,z:RC[b-db]+(RC[b]-RC[b-db])*f+da*3.8,h:Math.atan2(da,db),speed:0,max:kind==='car'?rnd(10,14):rnd(14,19),stuck:0,hp:3};
-  if(kind==='car')t.c=makeCar(pick(['sedan','sedan','pickup','van']),pick(CAR_COLS),true);else{t.b=makeBike({tank:pick(CIV_TANKS),patch:null,style:pickStyle()});}
+  if(kind==='car'){t.c=makeCar(pick(['sedan','sedan','pickup','van']),pick(CAR_COLS),true);if(!BENCH&&Math.random()<.2){t.c.police=true;policeLivery(t.c);}}else{t.b=makeBike({tank:pick(CIV_TANKS),patch:null,style:pickStyle()});}
   traffic.push(t);}
 if(!RACE){for(let k=0;k<16;k++)spawnTraffic('car');for(let k=0;k<5;k++)spawnTraffic('bike');}
+/* ===== полиция ===== */
+// «Шум» колонны: выстрелы, разбитые машины, сбитые фонари, аварии. Чем больше шума, тем больше полицейских байков на хвосте.
+// 1 звезда — полиция просто едет следом, 2–3 звезды — стреляет. Без мигалок и сирен: свет только обычный.
+const POL={heat:0,quiet:0,cd:2,lvl:0,g:{kind:'police',units:[],alert:true,once:true,respawn:0}};
+const POL_LV=[15,45,90],POL_N=[0,2,4,6],POL_MSG=['','Полиция заинтересовалась колонной','Полиция гонится за колонной','Вся полиция района на хвосте'];
+function polLevel(){return POL.heat>=POL_LV[2]?3:POL.heat>=POL_LV[1]?2:POL.heat>=POL_LV[0]?1:0;}
+function addHeat(v){if(RACE||BENCH||!started)return;POL.heat=Math.min(130,POL.heat+v);POL.quiet=0;}
+function isClubBike(b){return b===player||club.members.some(u=>u.b===b);}
+function policeRider(){const r=riderOpts();return Object.assign(r,{jacket:0x1d2638,vestKind:'leather',tee:0x1d2638,shirtKind:'tee',arms:'long',jeans:0x14171f,gloves:true,shades:true,bandana:0,plaid:undefined,beard:Math.random()<.3});}
+function newPolice(x,z,h){const b=makeBike({tank:0x0b0b0d,patch:null,style:'bagger',model:'police',rider:policeRider()});b.police=true;b.x=x;b.z=z;b.h=b.vh=h;b.speed=12;syncBike(b,0);
+  const u={b,g:POL.g,hp:40,state:'chase',police:true,fireCd:rnd(1.5,3),side:(Math.random()<.5?-1:1)*rnd(3,6),back:rnd(2,9),lostT:0};enemies.push(u);POL.g.units.push(u);return u;}
+function spawnPolice(){let best=null;for(let n=0;n<30;n++){const p=randRoadPoint(AVOID),d=Math.hypot(p.x-player.x,p.z-player.z);if(d>70&&d<150){best=p;break;}if(!best||Math.abs(d-100)<Math.abs(Math.hypot(best.x-player.x,best.z-player.z)-100))best=p;}
+  if(best)newPolice(best.x,best.z,Math.atan2(player.x-best.x,player.z-best.z));}
+function updPolice(dt){if(RACE||BENCH)return;const lv=polLevel();POL.quiet+=dt;
+  const near=POL.g.units.some(u=>u.state==='chase'&&D(u.b,player)<60);if(POL.quiet>8)POL.heat=Math.max(0,POL.heat-dt*(near?1:2));
+  if(lv!==POL.lvl){if(lv>POL.lvl)toast(POL_MSG[lv]);else if(!lv)toast('Полиция отстала');POL.lvl=lv;}
+  const alive=POL.g.units.filter(u=>u.state!=='fallen');
+  if(started&&lv&&alive.length<POL_N[lv]){POL.cd-=dt;if(POL.cd<=0){POL.cd=rnd(4,7);spawnPolice();}}else POL.cd=Math.min(POL.cd,2);
+  for(const u of alive){if(!lv){u.back=50;u.fireCd=Math.max(u.fireCd,1);if(D(u.b,player)>65)removeEnemy(u);}else{u.back=Math.min(u.back,9);if(lv===1)u.fireCd=Math.max(u.fireCd,.5);}}}
+// полицейская окраска машин трафика: двери белые, капот, крыша и багажник чёрные; на крыше выключенная «люстра» без свечения
+function policeLivery(c){if(!CARTPL||!c.g||c.livery===c.g)return;c.livery=c.g;
+  const ms=[];c.g.traverse(o=>{if(o.isMesh&&o.geometry.attributes.color&&o.material!==VCM.glass&&!o.material.isMeshBasicMaterial)ms.push(o);});if(!ms.length)return;
+  const bb=new THREE.Box3();for(const o of ms){o.geometry.computeBoundingBox();bb.union(o.geometry.boundingBox);}const sz=bb.getSize(V3()),ct=bb.getCenter(V3()),lz=sz.z>=sz.x;
+  const hist=new Map();for(const o of ms){const P=o.geometry.attributes.position,C=o.geometry.attributes.color;for(let i=0;i<P.count;i+=3){const y=(P.getY(i)-bb.min.y)/sz.y;if(y<.25||y>.75)continue;
+    const k=(Math.min(15,C.getX(i)*24|0)<<8)|(Math.min(15,C.getY(i)*24|0)<<4)|Math.min(15,C.getZ(i)*24|0);hist.set(k,(hist.get(k)||0)+1);}}
+  let bk=-1,bn=0;hist.forEach((n,k)=>{if(n>bn){bn=n;bk=k;}});if(bk<0)return;const pr=((bk>>8)+.5)/24,pg=(((bk>>4)&15)+.5)/24,pb=((bk&15)+.5)/24,tol=.05+.3*Math.max(pr,pg,pb);
+  const W=.62,Bk=.012;
+  for(const o of ms){o.geometry=o.geometry.clone();const P=o.geometry.attributes.position,C=o.geometry.attributes.color;
+    for(let i=0;i<P.count;i++){const r=C.getX(i),g=C.getY(i),b=C.getZ(i);if(Math.abs(r-pr)+Math.abs(g-pg)+Math.abs(b-pb)>tol*1.6)continue;
+      const y=(P.getY(i)-bb.min.y)/sz.y,a=Math.abs((lz?P.getZ(i)-ct.z:P.getX(i)-ct.x)/((lz?sz.z:sz.x)/2)),k=y<.6&&a<.4?W:Bk;C.setXYZ(i,k,k,k);}
+    C.needsUpdate=true;}
+  let ry=bb.max.y,sx=0,sz2=0,n=0;for(const o of ms){const P=o.geometry.attributes.position;for(let i=0;i<P.count;i++)if(P.getY(i)>ry-sz.y*.04){sx+=P.getX(i);sz2+=P.getZ(i);n++;}}
+  const tmpG=new THREE.Group(),bw=(lz?sz.x:sz.z)*.5,bl=(lz?sz.z:sz.x)*.05,bh=sz.y*.05,cx=n?sx/n:ct.x,cz=n?sz2/n:ct.z;
+  const bar=(w,h,l,x,y,z,col)=>{const g=new THREE.BoxGeometry(lz?w:l,h,lz?l:w).toNonIndexed();g.translate(lz?x:0,y,lz?0:x);g.translate(cx,0,cz);const q=new Float32Array(g.attributes.position.count*3);for(let i=0;i<q.length;i+=3){q[i]=col[0];q[i+1]=col[1];q[i+2]=col[2];}g.setAttribute('color',new THREE.BufferAttribute(q,3));tmpG.add(new THREE.Mesh(g,VCM.matte));};
+  bar(bw,bh*.5,bl,0,ry+bh*.25,0,[.02,.02,.022]);bar(bw*.48,bh*.7,bl*.8,-bw*.25,ry+bh*.8,0,[.22,.015,.012]);bar(bw*.48,bh*.7,bl*.8,bw*.25,ry+bh*.8,0,[.015,.03,.2]);
+  mergeInto(tmpG);for(const m of tmpG.children.slice())c.g.add(m);}
+
 
 /* ================= pickups ================= */
 const PK={ammo:{tex:iconTex('A','#ffc23a'),col:'#ffc23a'},repair:{tex:iconTex('+','#5dff9e'),col:'#5dff9e'},cash:{tex:iconTex('$','#ff7a1a'),col:'#ff7a1a'}};
@@ -1314,7 +1355,7 @@ function start(cont){if(started)return;started=true;$('intro').style.display='no
 $('bNew').addEventListener('click',()=>start(false));$('bCont').addEventListener('click',()=>start(true));
 const goMode=h=>{location.hash=h;location.reload();};
 $('bRace').addEventListener('click',()=>{if(RACE)start(true);else goMode('race');});$('rAgain').addEventListener('click',()=>location.reload());$('rCity').addEventListener('click',()=>goMode(''));
-if(RACE){$('bRace').textContent='Старт гонки';$('bRace').classList.add('main');$('bNew').textContent='Назад в город';$('bNew').onclick=e=>{e.stopImmediatePropagation();goMode('');};$('bCont').style.display='none';
+if(RACE){$('heatRow').style.display='none';$('bRace').textContent='Старт гонки';$('bRace').classList.add('main');$('bNew').textContent='Назад в город';$('bNew').onclick=e=>{e.stopImmediatePropagation();goMode('');};$('bCont').style.display='none';
   document.querySelector('#intro h1 span').textContent='гонка · ночной серпантин';
   document.querySelector('#intro p').textContent='Проведи колонну по ночной трассе до финиша. По двум полосам в твою сторону едут попутные машины, по двум встречным летит встречка. Перестраивай колонну (F), чтобы никто не влетел в машину. Сзади будут догонять Black Vultures, отстреливайся (R). Награда идёт в уважение клуба.';}
 
@@ -1366,16 +1407,16 @@ function updMission(dt){if(!mission){mWait-=dt;if(mWait<=0){mission=makeMission(
   if(mission.check()){respect+=mission.reward;if(mission.ammo)ammo+=mission.ammo;toast('Задание выполнено: +'+mission.reward+' уважения');missionNo++;mission=null;mWait=3.5;}}
 
 /* ================= combat ================= */
-function damageEnemy(u,d){u.hp-=d;aggro(u.g);emit(sparkP,u.b.x,1.4,u.b.z,.25,.8,1);
-  if(u.hp<=0&&u.state!=='fallen'){u.state='fallen';u.b.fallen=true;u.b.fallDir=pick([-1,1]);u.fallT=6;kills++;respect+=15;if(!RACE)addInf(districtOf(u.b.x,u.b.z),u.g&&u.g.raid?6:4);
+function damageEnemy(u,d){u.hp-=d;aggro(u.g);if(u.police)addHeat(2);emit(sparkP,u.b.x,1.4,u.b.z,.25,.8,1);
+  if(u.hp<=0&&u.state!=='fallen'){u.state='fallen';u.b.fallen=true;u.b.fallDir=pick([-1,1]);u.fallT=6;kills++;respect+=15;addHeat(u.police?20:5);if(!RACE&&!u.police)addInf(districtOf(u.b.x,u.b.z),u.g&&u.g.raid?6:4);
     if(Math.random()<.35)spawnPickup(Math.random()<.6?'ammo':'repair',u.b.x+rnd(-2,2),u.b.z+rnd(-2,2));}}
 function damageMember(u,d){u.hp-=d;emit(sparkP,u.b.x,1.4,u.b.z,.25,.8,1);if(u.hp<=0)dropMember(u,'ранен и отбился от колонны');}
 function damagePlayer(d){hp-=d;hurtA=.7;if(hp<=0)knockedOut();}
 function knockedOut(){if(RACE){toast('Тебя выбили: +15 секунд штрафа');raceT+=15;hp=100;for(const u of [...enemies])removeEnemy(u);return;}toast('Тебя выбили. Колонна отходит к клубхаусу');respect=Math.floor(respect*.8);
   for(let n=Math.min(2,club.members.length);n>0;n--){const u=club.members.pop();becomeLoner(u,randRoadPoint(AVOID),true);}
-  for(const u of [...enemies])if(u.state==='chase')removeEnemy(u);groups.forEach(g=>g.alert=false);
+  for(const u of [...enemies])if(u.state==='chase')removeEnemy(u);groups.forEach(g=>g.alert=false);POL.heat=0;POL.lvl=0;
   hp=100;club.members.forEach(u=>u.hp=u.maxHp);placeConvoy();}
-function crash(){if(crashCd>0)return;crashCd=2;player.speed*=.2;damagePlayer(6);shake=.5;sfx(.25);
+function crash(){if(crashCd>0)return;crashCd=2;addHeat(4);player.speed*=.2;damagePlayer(6);shake=.5;sfx(.25);
   if(club.members.length){club.members.forEach(u=>{u.b.speed*=.3;u.b.h+=rnd(-.5,.5);u.b.vh=u.b.h;});lowCohT=Math.max(lowCohT,1.5);toast('Авария! Колонна рассыпалась: собери строй, пока никто не потерялся');}else toast('Авария!');}
 const _dv=new THREE.Vector3(),_dd=new THREE.Vector3(),_dm=new THREE.Matrix4();
 function dentCar(c,wx,wy,wz,dx,dz,str,Rr=.85){if(!c||!c.g)return;c.root.updateMatrixWorld(true);
@@ -1388,7 +1429,7 @@ function dentCar(c,wx,wy,wz,dx,dz,str,Rr=.85){if(!c||!c.g)return;c.root.updateMa
     if(!hit.size)return;const a=V3(),b=V3(),e=V3();
     for(const t of hit){a.fromArray(A,t*3);b.fromArray(A,t*3+3).sub(a);e.fromArray(A,t*3+6).sub(a);b.cross(e).normalize();for(let q=0;q<3;q++)Nn.setXYZ(t+q,b.x,b.y,b.z);}
     P.needsUpdate=Nn.needsUpdate=true;if(Cc)Cc.needsUpdate=true;});}
-function damageCar(t){t.hp--;emit(sparkP,t.x,1.2,t.z,.3,1.2,1.5);if(t.c){const a=Math.random()*6.28,hx=Math.sin(t.h),hz=Math.cos(t.h),sx=Math.cos(a)>0?1:-1,al=rnd(-t.c.L*.8,t.c.L*.8);const px=t.x+hx*al-hz*sx*1.0,pz=t.z+hz*al+hx*sx*1.0;dentCar(t.c,px,rnd(.6,1.1),pz,t.x-px,t.z-pz,.06,.35);}if(t.hp>0||t.dead)return;t.dead=true;t.deadT=4;t.c.root.rotation.z=.12;respect+=2;
+function damageCar(t){t.hp--;addHeat(t.c&&t.c.police?8:3);emit(sparkP,t.x,1.2,t.z,.3,1.2,1.5);if(t.c){const a=Math.random()*6.28,hx=Math.sin(t.h),hz=Math.cos(t.h),sx=Math.cos(a)>0?1:-1,al=rnd(-t.c.L*.8,t.c.L*.8);const px=t.x+hx*al-hz*sx*1.0,pz=t.z+hz*al+hx*sx*1.0;dentCar(t.c,px,rnd(.6,1.1),pz,t.x-px,t.z-pz,.06,.35);}if(t.hp>0||t.dead)return;t.dead=true;t.deadT=4;t.c.root.rotation.z=.12;respect+=2;addHeat(10);
   for(let k=0;k<6;k++)emit(flashP,t.x+rnd(-1.5,1.5),1+rnd(0,1.5),t.z+rnd(-1.5,1.5),.4,2.5,4);sfx(.35);}
 function shotFX(x1,z1,x2,z2,col,vol,y1=1.6){addTracer(x1,y1,z1,x2,1.35,z2,col);emit(flashP,x1,y1,z1,.07,.7,.4);sfx(vol);}
 function clubTargets(){return [{b:player,isP:true}].concat(club.members.map(u=>({b:u.b,u})));}
@@ -1411,7 +1452,7 @@ function drawMap(t){const W=360,c=W/2;mg.clearRect(0,0,W,W);mg.save();mg.beginPa
   mg.fillStyle='#5dff9e';mg.fillRect(mx(EXIT.x)-4,mz(EXIT.z)-4,8,8);
   for(const p of pickups){mg.fillStyle=PK[p.type].col;mg.fillRect(mx(p.x)-3,mz(p.z)-3,6,6);}
   for(const l of loners){mg.fillStyle='#ffc23a';mg.beginPath();mg.arc(mx(l.b.x),mz(l.b.z),6+Math.sin(t*5)*2,0,7);mg.fill();}
-  for(const u of enemies){if(u.state==='fallen')continue;mg.fillStyle=u.state==='chase'?'#ff3344':'#b02030';mg.beginPath();mg.arc(mx(u.b.x),mz(u.b.z),4.5,0,7);mg.fill();}
+  for(const u of enemies){if(u.state==='fallen')continue;mg.fillStyle=u.police?'#4a8cff':u.state==='chase'?'#ff3344':'#b02030';mg.beginPath();mg.arc(mx(u.b.x),mz(u.b.z),4.5,0,7);mg.fill();}
   mg.fillStyle='#f3e6c8';for(const u of club.members){mg.beginPath();mg.arc(mx(u.b.x),mz(u.b.z),4,0,7);mg.fill();}
   mg.strokeStyle='#ff7a1a';mg.lineWidth=3;mg.beginPath();mg.arc(mx(GARAGE.x),mz(GARAGE.z),8,0,7);mg.stroke();
   const mt=mission&&mission.target();if(mt){mg.save();mg.translate(mx(mt.x),mz(mt.z));mg.rotate(Math.PI/4);mg.fillStyle='#5dff9e';mg.fillRect(-7,-7,14,14);mg.restore();}
@@ -1454,6 +1495,7 @@ function frame(){requestAnimationFrame(frame);if(paused){clock.getDelta();return
   for(const g of groups){if(!g.units.length){g.respawn-=dt;if(g.respawn<=0){const sp=g.kind==='guards'?ENEMY_FRONT:g.route[0];if(D(player,sp)>90)spawnGroup(g);else g.respawn=5;}continue;}
     if(!g.alert&&started){const r=g.kind==='guards'?20:26;if(g.units.some(u=>u.state!=='fallen'&&D(u.b,player)<r))aggro(g);}
     if(g.kind==='patrol'&&!g.alert&&g.leader.state==='patrol'){trailPush(g.convoy,g.leader.b.x,g.leader.b.z);}}
+  updPolice(dt);
   const fx=Math.sin(player.vh),fz=Math.cos(player.vh);
   for(const u of [...enemies]){const b=u.b;
     if(u.state==='fallen'){u.fallT-=dt;b.speed*=Math.exp(-3*dt);moveBike(b,dt);syncBike(b,dt);if(u.fallT<=0)removeEnemy(u);continue;}
@@ -1477,13 +1519,13 @@ function frame(){requestAnimationFrame(frame);if(paused){clock.getDelta();return
   reticle.visible=!!(aimT||aimCar);reticle.material.color.set(aimT?0xff3344:0xffc23a);
   if(aimT)reticle.position.set(aimT.b.x,2.6+aimT.b.y,aimT.b.z);else if(aimCar)reticle.position.set(aimCar.x,3.2,aimCar.z);reticle.quaternion.copy(camera.quaternion);
   if(started&&K.fire&&fireCd<=0){if(ammo<=0){if(!noAmmoT){toast('Патроны кончились: ищи жёлтые значки A');noAmmoT=3;}}
-    else{ammo--;fireCd=.13;const tgx=aimT?aimT.b.x:aimCar?aimCar.x:player.x+Math.sin(aimA)*45,tgz=aimT?aimT.b.z:aimCar?aimCar.z:player.z+Math.cos(aimA)*45;const MZ=muzzle(player,tgx,tgz),sx=MZ.x,sz=MZ.z,sy=MZ.y;
+    else{ammo--;fireCd=.13;addHeat(.35);const tgx=aimT?aimT.b.x:aimCar?aimCar.x:player.x+Math.sin(aimA)*45,tgz=aimT?aimT.b.z:aimCar?aimCar.z:player.z+Math.cos(aimA)*45;const MZ=muzzle(player,tgx,tgz),sx=MZ.x,sz=MZ.z,sy=MZ.y;
       if(aimT){const d=D(aimT.b,player),hit=Math.random()<clamp(.98-d/100,.6,.95);shotFX(sx,sz,aimT.b.x+(hit?0:rnd(-.5,.5)),aimT.b.z+(hit?0:rnd(-.5,.5)),[1,.85,.4],.22,sy);if(hit)damageEnemy(aimT,14);}
       else if(aimCar){shotFX(sx,sz,aimCar.x,aimCar.z,[1,.85,.4],.22,sy);damageCar(aimCar);}
       else shotFX(sx,sz,tgx,tgz,[1,.85,.4],.22,sy);
       if(!RACE){for(const g of groups)if(!g.alert&&g.units.some(u=>D(u.b,player)<60))aggro(g);if(D(player,ENEMY_FRONT)<75)aggro(guards);}}}
   /* --- members return fire --- */
-  for(const u of club.members){u.fireCd-=dt;if(u.fireCd>0)continue;u.fireCd=.3;let best=null,bd=30;for(const e of enemies){if(e.state!=='chase')continue;const d=D(e.b,u.b);if(d<bd){bd=d;best=e;}}
+  for(const u of club.members){u.fireCd-=dt;if(u.fireCd>0)continue;u.fireCd=.3;let best=null,bd=30;for(const e of enemies){if(e.state!=='chase'||(e.police&&POL.lvl<2))continue;const d=D(e.b,u.b);if(d<bd){bd=d;best=e;}}
     if(best){u.fireCd=rnd(.75,1.25);const hit=Math.random()<clamp(.75-bd/60,.25,.7)*(lastCoh>.7?1.25:1);{const ex=best.b.x+(hit?0:rnd(-2,2)),ez=best.b.z+(hit?0:rnd(-2,2)),mz=muzzle(u.b,ex,ez);shotFX(mz.x,mz.z,ex,ez,[1,.7,.3],.1,mz.y);}if(hit)damageEnemy(best,10);}}
   /* --- traffic --- */
   const movers=[player,...club.members.map(u=>u.b),...enemies.filter(u=>u.state!=='fallen').map(u=>u.b)];
@@ -1544,7 +1586,7 @@ function frame(){requestAnimationFrame(frame);if(paused){clock.getDelta();return
    for(const c of CARLIST){const r=c.root.position,v=(r.x-cp.x)**2+(r.z-cp.z)**2<130*130;if(c.root.visible!==v)c.root.visible=v;}}
   fpsAcc+=dt;fpsN++;if(fpsAcc>2){const fps=fpsN/fpsAcc;fpsAcc=0;fpsN=0;if(fps<38&&PR>.75){PR=Math.max(.75,PR-.25);renderer.setPixelRatio(PR);resize();}else if(fps>57&&PR<Math.min(devicePixelRatio,1.5)){PR=Math.min(PR+.25,Math.min(devicePixelRatio,1.5));renderer.setPixelRatio(PR);resize();}}
   renderer.info.reset();if(composer)composer.render();else renderer.render(scene,camera);
-  dbgN++;dbgT+=dt;if(dbgT>.5){const d=$('dbg');if(d.style.display!=='none'){const I=renderer.info;d.textContent='FPS '+(dbgN/dbgT).toFixed(0)+'  pixelRatio '+PR.toFixed(2)+'\ndraw calls '+I.render.calls+'  треугольников '+(I.render.triangles/1000).toFixed(0)+' тыс.\nтекстур '+I.memory.textures+'  геометрий '+I.memory.geometries+'\nвремя суток '+dnClock()+'  дождь '+WX.rain.toFixed(2)+'  мокро '+WX.wet.toFixed(2);window.DBG={fps:dbgN/dbgT,calls:I.render.calls,tris:I.render.triangles,tex:I.memory.textures,geo:I.memory.geometries};}dbgN=0;dbgT=0;}
+  dbgN++;dbgT+=dt;if(dbgT>.5){const d=$('dbg');if(d.style.display!=='none'){const I=renderer.info;d.textContent='FPS '+(dbgN/dbgT).toFixed(0)+'  pixelRatio '+PR.toFixed(2)+'\ndraw calls '+I.render.calls+'  треугольников '+(I.render.triangles/1000).toFixed(0)+' тыс.\nтекстур '+I.memory.textures+'  геометрий '+I.memory.geometries+'\nвремя суток '+dnClock()+'  дождь '+WX.rain.toFixed(2)+'  мокро '+WX.wet.toFixed(2)+'\nполиция: шум '+POL.heat.toFixed(0)+'  звёзд '+POL.lvl+'  байков '+POL.g.units.length;window.DBG={fps:dbgN/dbgT,calls:I.render.calls,tris:I.render.triangles,tex:I.memory.textures,geo:I.memory.geometries};}dbgN=0;dbgT=0;}
   /* --- hud --- */
   if(toastT>0){toastT-=dt;if(toastT<=0)toastEl.classList.remove('on');}
   hurtA=Math.max(0,hurtA-dt*1.4);
@@ -1557,13 +1599,14 @@ function frame(){requestAnimationFrame(frame);if(paused){clock.getDelta();return
     $('cohTxt').textContent=club.members.length?('Строй держится: '+Math.round(coh*100)+'%'+(lowCohT>2?' · колонна рвётся!':'')):'Собери людей, чтобы держать строй';
     if(RACE){const ps=TR.pts[TR.ti].s,mm=Math.floor(raceT/60),ss=Math.floor(raceT%60);$('mTitle').textContent='Гонка · ночной серпантин';$('mDesc').textContent='До финиша '+Math.max(0,(TR.len-30-ps)/1000).toFixed(2)+' км · время '+mm+':'+String(ss).padStart(2,'0')+' · аварий '+raceCrash;}
     else{$('mTitle').textContent=mission?mission.title:'…';$('mDesc').textContent=mission?mission.desc():'Следующее задание скоро';}
-    $('chase').style.display=enemies.some(u=>u.state==='chase'&&D(u.b,player)<120)?'block':'none';$('back').style.display=back?'block':'none';
+    {const ch=enemies.filter(u=>u.state==='chase'&&D(u.b,player)<120);$('chase').style.display=ch.length?'block':'none';if(ch.length)$('chase').textContent=ch.some(u=>!u.police)?'Погоня':'Полиция на хвосте';}
+    if(!RACE)$('heat').textContent=POL.lvl?'★'.repeat(POL.lvl)+'☆'.repeat(3-POL.lvl):'спокойно';$('back').style.display=back?'block':'none';
     const nv=$('nav');const nt=navVia(mt);if(nt&&started){const dx=nt.x-player.x,dz=nt.z-player.z,dd=Math.hypot(dx,dz),a=wrapA(Math.atan2(dx,dz)-player.h);
       nv.style.display=dd<6?'none':'flex';$('navArrow').style.transform='rotate('+(-a*180/Math.PI)+'deg)';
       $('navTxt').textContent=(Math.abs(a)>2.4?'Развернись':Math.abs(a)<.3?'Прямо':a>0?'Налево':'Направо')+(nt!==mt?' · к мосту ':' · ')+Math.round(dd)+' м';}else nv.style.display='none';
     drawMap(T);}
 }
-window.__G={DN,WX,setRain,raidStart:()=>raidStart(),DIST,setMission:n=>{mission=makeMission(n);},get mission(){return mission},groups,enemies,dentCar,BIKES,club,scene,camera,renderer,composer,traffic,PARKED,STATIC,player,CARLIST};
+window.__G={DN,WX,setRain,POL,addHeat,raidStart:()=>raidStart(),DIST,setMission:n=>{mission=makeMission(n);},get mission(){return mission},groups,enemies,dentCar,BIKES,club,scene,camera,renderer,composer,traffic,PARKED,STATIC,player,CARLIST};
 frame();
 }
 </script>
