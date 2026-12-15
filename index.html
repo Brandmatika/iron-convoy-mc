@@ -70,9 +70,11 @@ kbd{display:inline-block;padding:0 6px;border:1px solid #6b5f55;border-radius:4p
 <div id="chase">Погоня</div>
 <canvas id="map" width="360" height="360"></canvas>
 <div id="speed"><b id="spd">0</b>км/ч</div>
-<div id="help">W газ · S тормоз и задний ход · A/D руль · Пробел ручник · R или клик огонь · V назад · F строй · C камера · N время суток · M звук · E выезд на трассу (в порту)</div>
+<div id="help">W газ · S тормоз и задний ход · A/D руль · Пробел ручник · R или клик огонь · V назад · F строй · P пауза · C камера · N время суток · M звук · E выезд на трассу (в порту)</div>
 <div id="back">Вид назад</div>
 <div id="toast"></div>
+<div id="pause" role="dialog" aria-label="Пауза"><div><h2>ПАУЗА</h2><p>Игра и звук остановлены. P или Esc — продолжить</p><button id="bResume">Продолжить</button></div></div>
+<button id="tP" aria-label="Пауза">II</button>
 <div id="hurt"></div>
 <pre id="dbg" style="position:fixed;left:50%;bottom:60px;transform:translateX(-50%);margin:0;padding:8px 12px;background:rgba(0,0,0,.75);color:#9f9;font:12px/1.4 monospace;display:none;z-index:4;pointer-events:none"></pre>
 
@@ -80,6 +82,11 @@ kbd{display:inline-block;padding:0 6px;border:1px solid #6b5f55;border-radius:4p
 #loader{position:fixed;inset:0;z-index:8;display:grid;place-items:center;background:#0c0812;color:#fff;font:600 20px Oswald,Arial,sans-serif;text-align:center;transition:opacity .5s}
 #loader small{display:block;margin-top:10px;color:#8d8278;font:400 14px Arial,sans-serif}
 #loader.off{opacity:0;pointer-events:none}
+#pause{position:fixed;inset:0;z-index:7;display:none;place-items:center;background:rgba(12,8,18,.62);text-align:center}
+#pause h2{margin:0 0 8px;font:700 46px Oswald,Arial,sans-serif;letter-spacing:.08em;color:#fff}
+#pause p{margin:0 0 18px;color:#c9beb3}
+#pause button,#tP{min-height:48px;padding:10px 26px;border:2px solid var(--org);border-radius:999px;background:var(--org);color:#1a0f08;font:600 17px Oswald,Arial,sans-serif;cursor:pointer}
+#tP{position:fixed;right:12px;top:12px;min-height:44px;padding:6px 16px;background:rgba(14,10,20,.6);color:#fff;z-index:4;display:none}
 #intro{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 70%,rgba(255,122,26,.18),rgba(12,8,18,.94) 60%);z-index:5;padding:20px}
 #intro .card{max-width:560px;text-align:center}
 #intro h1{margin:0;font-size:clamp(38px,7vw,62px);line-height:1;color:var(--org);font-weight:700}
@@ -1191,19 +1198,28 @@ const toastEl=$('toast');let toastT=0;
 function toast(t){toastEl.textContent=t;toastEl.classList.add('on');toastT=3.2;}
 function cycleForm(){club.formIdx=(club.formIdx+1)%FORMS.length;$('form').textContent=FORMS[club.formIdx].name;toast('Строй: '+FORMS[club.formIdx].name);}
 const KEYMAP={KeyW:'gas',ArrowUp:'gas',KeyS:'brake',ArrowDown:'brake',Space:'hand',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',KeyR:'fire',KeyV:'back'};
+/* ===== пауза ===== */
+let paused=false;
+function setPause(v){if(!started||paused===v)return;paused=v;$('pause').style.display=v?'grid':'none';for(const k in K)K[k]=false;
+  try{if(audio){if(v)audio.ac.suspend();else audio.ac.resume();}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)setPause(true);});
+const CAMN=['обычная','ближняя','сверху'];
 addEventListener('keydown',e=>{if(!started){if(e.code==='Enter'||e.code==='Space')start(RACE?true:!!loadSave());return;}
+  if(e.code==='KeyP'||e.code==='Escape'){e.preventDefault();if(!e.repeat)setPause(!paused);return;}
+  if(paused)return;
   if(KEYMAP[e.code]){K[KEYMAP[e.code]]=true;e.preventDefault();}
   if(e.repeat)return;
   if(e.code==='KeyE'&&!RACE&&started&&Math.hypot(player.x-EXIT.x,player.z-EXIT.z)<18){writeSave();toast('Выезжаем на трассу…');setTimeout(()=>goMode('race'),400);}
-  if(e.code==='KeyF')cycleForm();if(e.code==='KeyC')camMode=(camMode+1)%2;
+  if(e.code==='KeyF')cycleForm();if(e.code==='KeyC'){camMode=(camMode+1)%3;toast('Камера: '+CAMN[camMode]);}
   if(e.code==='F3'){e.preventDefault();const d=$('dbg');d.style.display=d.style.display==='none'?'block':'none';}
   if(e.code==='KeyN'){DN.u=(DN.u+1/12)%1;toast('Время: '+dnClock());}
   if(e.code==='KeyM'){muted=!muted;toast(muted?'Звук выключен':'Звук включён');}});
 addEventListener('keyup',e=>{if(KEYMAP[e.code])K[KEYMAP[e.code]]=false;});
-canvas.addEventListener('pointerdown',e=>{if(started&&e.pointerType==='mouse')K.fire=true;});
+canvas.addEventListener('pointerdown',e=>{if(started&&!paused&&e.pointerType==='mouse')K.fire=true;});
+$('bResume').addEventListener('click',()=>setPause(false));$('tP').addEventListener('click',()=>setPause(!paused));
 addEventListener('pointerup',e=>{if(e.pointerType==='mouse')K.fire=false;});
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
-if('ontouchstart' in window||navigator.maxTouchPoints>0){$('touch').style.display='block';
+if('ontouchstart' in window||navigator.maxTouchPoints>0){$('touch').style.display='block';$('tP').style.display='block';
   for(const [id,k] of [['tL','left'],['tR','right'],['tG','gas'],['tB','brake'],['tH','hand'],['tS','fire'],['tV','back']]){const el=$(id);
     el.addEventListener('pointerdown',e=>{e.preventDefault();K[k]=true;});for(const ev of ['pointerup','pointercancel','pointerleave'])el.addEventListener(ev,()=>{K[k]=false;});}
   $('tF').addEventListener('pointerdown',e=>{e.preventDefault();cycleForm();});}
@@ -1349,7 +1365,7 @@ function drawMap(t){const W=360,c=W/2;mg.clearRect(0,0,W,W);mg.save();mg.beginPa
 let fpsAcc=0,fpsN=0,dbgN=0,dbgT=0;let lastT=performance.now();const clock={getDelta(){const n=performance.now(),d=(n-lastT)/1000;lastT=n;return d;}};let T=0,hudT=0,pickT=20;
 const camPos=new THREE.Vector3(START.x,6,START.z-12),look=new THREE.Vector3(START.x,1,START.z),tmp=new THREE.Vector3();camera.position.copy(camPos);
 const MILES=[[60,'Город замечает колонну'],[200,'О вас говорят в барах'],[500,'Vultures нервничают'],[1000,'Iron Convoy — сила района']];let mileIdx=0;
-function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.05);T+=dt;
+function frame(){requestAnimationFrame(frame);if(paused){clock.getDelta();return;}const dt=Math.min(clock.getDelta(),.05);T+=dt;
   fireCd-=dt;crashCd-=dt;noAmmoT=Math.max(0,noAmmoT-dt);
   /* --- player --- */
   if(started){
@@ -1462,11 +1478,11 @@ function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta()
   /* --- camera --- */
   const n=Math.min(club.members.length,8),back=K.back&&started;
   const ca=back?player.h+Math.PI:player.h,cx=Math.sin(ca),cz=Math.cos(ca);
-  let dist=camMode===0?8.2+n*.8:20+n*1.6;const hgt=camMode===0?3.4+n*.28:15+n;
+  const near=camMode===1&&!back;let dist=camMode===0?8.2+n*.8:near?4.3:camMode===1?8.2:20+n*1.6;const hgt=camMode===0?3.4+n*.28:near?2.05:camMode===1?3.4:15+n;
   for(let k=1;k<=12;k++){const f=k/12;if(blocked(player.x-cx*dist*f,player.z-cz*dist*f,.2,true)){dist=Math.max(back?5.5:3.5,dist*(k-1)/12);break;}}
-  tmp.set(player.x-cx*dist,hgt+player.y+(back?1.2:0),player.z-cz*dist);camPos.lerp(tmp,1-Math.exp(-dt*(back?9:3.2)));
+  tmp.set(player.x-cx*dist,hgt+player.y+(back?1.2:0),player.z-cz*dist);camPos.lerp(tmp,1-Math.exp(-dt*(back?9:near?6:3.2)));
   camera.position.copy(camPos);if(shake>0){shake-=dt;camera.position.x+=rnd(-1,1)*shake*.6;camera.position.y+=rnd(-1,1)*shake*.4;}
-  tmp.set(player.x+cx*6,1.3+player.y,player.z+cz*6);look.lerp(tmp,1-Math.exp(-dt*(back?12:7)));camera.lookAt(look);
+  tmp.set(player.x+cx*6,(near?1.45:1.3)+player.y,player.z+cz*6);look.lerp(tmp,1-Math.exp(-dt*(back?12:7)));camera.lookAt(look);
   const fov=60+Math.abs(player.speed)*.35;if(Math.abs(camera.fov-fov)>.05){camera.fov+=(fov-camera.fov)*Math.min(1,dt*3);camera.updateProjectionMatrix();}
   if(SKYM)SKYM.position.copy(camera.position);updDayNight(dt);moon.position.set(player.x+DN.lx,DN.ly,player.z+DN.lz);moon.target.position.set(player.x,0,player.z);
   {const cp=camera.position;for(const b of BIKES){const v=(b.x-cp.x)**2+(b.z-cp.z)**2<130*130;if(b.root.visible!==v)b.root.visible=v;}
