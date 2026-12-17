@@ -1195,7 +1195,7 @@ function syncBike(b,dt){b.y+=((onWalk(b.x,b.z)?.3:0)-b.y)*Math.min(1,dt*14);
   if(b.fallen){b.lean.rotation.z+=(b.fallDir*1.42-b.lean.rotation.z)*Math.min(1,dt*6);b.lean.rotation.x*=.9;b.lean.position.y=Math.abs(Math.sin(b.lean.rotation.z))*.34;return;}
   const sf=Math.min(1,Math.abs(b.speed)/10);
   if(b.manualLean===undefined){const tl=b.noLean?0:-b.steer*.5*sf;b.lz=(b.lz??0)+(tl-(b.lz??0))*Math.min(1,dt*5.5);b.lean.rotation.z=b.lz;}else b.lean.rotation.z=b.manualLean;
-  const lift=b.manualLean!==undefined&&Math.abs(b.manualLean)>.3?Math.abs(Math.sin(b.manualLean))*.34:0;
+  const lift=b.manualLean!==undefined?Math.abs(Math.sin(b.manualLean))*.34*wrEase(Math.abs(b.manualLean),.12,.45):0;
   if(dt>0){const acc=(b.speed-(b.psp??b.speed))/dt;b.psp=b.speed;b.pacc=(b.pacc||0)+(acc-(b.pacc||0))*Math.min(1,dt*6);
     const tp=b.noLean?0:clamp(-b.pacc*.0042,-.04,.055);b.pv=(b.pv||0)+((tp-(b.px||0))*95-(b.pv||0)*10)*dt;b.px=(b.px||0)+b.pv*dt;
     const dy=b.y-(b.py0??b.y);b.py0=b.y;if(Math.abs(dy)>.015&&b.speed>2)b.pv+=dy>0?-.9:.6;
@@ -1348,8 +1348,9 @@ const _hlA=new THREE.Vector3(),_hlB=new THREE.Vector3();
 function updHeadlights(dt){headT-=dt;const c=camera.position;
   if(headT<=0){headT=1;const cand=[...club.members.map(u=>u.b),...enemies.filter(u=>u.state!=='fallen').map(u=>u.b)].filter(b=>!b.fallen&&b!==player).sort((a,b)=>D(a,player)-D(b,player));
     HEADL[0].bike=player;for(let i=1;i<HEADL.length;i++){const cur=HEADL[i].bike;if(cur&&cand.indexOf(cur)>-1&&cand.indexOf(cur)<HEADL.length+1&&!cur.fallen)continue;HEADL[i].bike=cand.find(b=>!HEADL.some(L=>L.bike===b))||null;}}
-  HEADL.forEach((L,i)=>{const b=L.bike;let tgt=0;if(b&&!b.fallen){const d=Math.hypot(b.x-c.x,b.z-c.z);tgt=(i?2.6:3.6)*28*(1+1.3*DN.lamp)*clamp((110-d)/30,0,1);const fx=Math.sin(b.h),fz=Math.cos(b.h);
-    b.root.updateMatrixWorld(true);L.position.copy(b.lean.localToWorld(_hlA.set(0,1.15,1.25)));L.target.position.copy(b.lean.localToWorld(_hlB.set(0,-.25,26)));L.target.updateMatrixWorld();}L.intensity+=(tgt-L.intensity)*Math.min(1,dt*3);});}
+  HEADL.forEach((L,i)=>{const b=L.bike;let tgt=0;if(b&&!b.fallen){const d=Math.hypot(b.x-c.x,b.z-c.z);tgt=(i?2.6:3.6)*28*(1+1.3*DN.lamp)*clamp((110-d)/30,0,1);const yaw=b.offBike?0:b.steer*clamp(b.speed/5,0,1)*.085;
+    b.lightYaw=(b.lightYaw||0)+(yaw-(b.lightYaw||0))*(1-Math.exp(-9*dt));
+    b.root.updateMatrixWorld(true);L.position.copy(b.lean.localToWorld(_hlA.copy(b.hg.position)));L.target.position.copy(b.lean.localToWorld(_hlB.set(26*b.lightYaw,-.25,26)));L.target.updateMatrixWorld();}L.intensity+=(tgt-L.intensity)*Math.min(1,dt*3);});}
 const PISTOL_G=(()=>{const g=new THREE.Group();box(g,.04,.055,.22,0,0,.06,M.black);box(g,.035,.11,.05,0,-.07,-.02,mat(0x2a1a10,.7,0),.25);box(g,.02,.02,.06,0,.01,.19,M.chrome);mergeInto(g);return g;})();
 function aimArm(b,tx,tz,tb){if(!b.ch)return null;b.aimT=1.1;b.aimP=tb?[tb.x,tb.z]:[tx,tz];b.aimTgt=tb||null;const sh=b.ch.B.upperarm_r.getWorldPosition(V3());const dir=V(tx-sh.x,0,tz-sh.z).normalize();return {x:sh.x+dir.x*.95,y:sh.y+.02,z:sh.z+dir.z*.95};}
 /* ===== падение с байка, подъём байка, слезание у гаража (игрок) ===== */
@@ -1368,34 +1369,114 @@ function attachRider(b){const r=b.ch.root;b.lean.add(r);r.position.copy(WR.loc.p
   if(WR.mx){WR.mx.stopAllAction();WR.mx.uncacheRoot(r);WR.mx=null;}
   if(b.ch.base)for(const [o,q,p] of b.ch.base){o.quaternion.copy(q);o.position.copy(p);}
   const rz=b.lean.rotation.z,rx=b.lean.rotation.x;b.lean.rotation.set(0,0,0);b.root.updateMatrixWorld(true);poseRider(b);b.lean.rotation.set(rx,0,rz);
-  b.offBike=false;b.footApplied=-1;b.manualLean=undefined;b.noLean=false;if(b.stand)b.stand.visible=false;}
+  b.offBike=false;b.motion=null;b.rPrev=b.psp=b.speed;b.lz=b.px=b.pv=b.pacc=0;
+  b.walkA=0;b.footW=1;b.footApplied=-1;b.manualLean=undefined;b.noLean=false;if(b.stand)b.stand.visible=false;}
 function groundY(x,z){return onWalk(x,z)?.3:0;}
 function startWreck(sp){if(WR.on||!player.ch||!wrClips()||!CHR.clips.LayToIdle)return false;const b=player;detachRider(b);WR.on=true;WR.kind='crash';WR.ph='fly';WR.t=0;
-  const r=b.ch.root,f=V(Math.sin(b.vh),0,Math.cos(b.vh));WR.v=f.multiplyScalar(Math.min(sp,24)*.42);WR.v.y=2.6;WR.axis=V(Math.cos(b.vh),0,-Math.sin(b.vh));
+  const r=b.ch.root,f=V(Math.sin(b.vh),0,Math.cos(b.vh));WR.v=f.multiplyScalar(Math.min(sp,24)*.42);WR.v.y=2.6;
   r.quaternion.setFromAxisAngle(UP,b.vh);r.scale.copy(WR.loc.s);wrAct('Hit_Knockback',true,.08);
   b.fallen=true;b.fallDir=pick([-1,1]);b.lz=b.fallDir*1.45;shake=Math.max(shake,.8);toast('Вылетел из седла!');return true;}
-function startDismount(){if(WR.on||!player.ch||!wrClips()||!CHR.clips.Walk_Loop)return;const b=player;detachRider(b);WR.on=true;WR.kind='park';WR.ph='off';WR.t=0;
-  const r=b.ch.root;r.quaternion.setFromAxisAngle(UP,b.h);WR.from={p:r.position.clone(),q:r.quaternion.clone()};wrAct('Walk_Loop',false,.3);b.noLean=true;b.manualLean=-.12;if(b.stand)b.stand.visible=true;}
-function wrMount(){WR.ph='mount';WR.t=0;const r=player.ch.root;WR.from={p:r.position.clone(),q:r.quaternion.clone()};wrAct('Walk_Loop',false,.2);}
-function updWreck(dt){if(!WR.on)return;const b=player,r=b.ch.root;WR.t+=dt;if(WR.mx)WR.mx.update(dt);const right=V(Math.cos(b.h),0,-Math.sin(b.h));
+/* ===== сход и посадка: опора, перенос ноги через седло, перенос веса ===== */
+function wrEase(t,a=0,b=1){const k=clamp((t-a)/(b-a),0,1);return k*k*(3-2*k);}
+function wrPose(ch){return ch.base.map(([o])=>[o.quaternion.clone(),o.position.clone()]);}
+function wrBlend(ch,A,B,k){ch.base.forEach(([o],i)=>{o.quaternion.slerpQuaternions(A[i][0],B[i][0],k);o.position.lerpVectors(A[i][1],B[i][1],k);});}
+function wrReach(B,sd,target,pole,w,leg=false){
+  if(w<=0)return;const a=B[(leg?'thigh_':'upperarm_')+sd],b=B[(leg?'calf_':'lowerarm_')+sd],c=B[(leg?'foot_':'hand_')+sd];
+  // Интерполяция кисти в пространстве, а не углов плеча: при ±π локоть не перескакивает на другую сторону.
+  if(!leg){ik2(a,b,c,c.getWorldPosition(V3()).lerp(target,w),b.getWorldPosition(V3()).lerp(pole,w));return;}
+  const qa=a.quaternion.clone(),qb=b.quaternion.clone();ik2(a,b,c,target,pole);
+  a.quaternion.slerp(qa,1-w);b.quaternion.slerp(qb,1-w);a.updateMatrixWorld(true);}
+function startDismount(){if(WR.on||!player.ch||!wrClips())return;
+  const idle=CHR.clips.Idle_FoldArms_Loop?'Idle_FoldArms_Loop':'Idle_Loop';if(!CHR.clips[idle])return;
+  const b=player;detachRider(b);WR.on=true;WR.kind='park';WR.ph='off';WR.t=0;
+  WR.side=1;WR.sit=wrPose(b.ch);b.noLean=true;b.manualLean=0;if(b.stand)b.stand.visible=true;
+  // Берём позу из первого кадра idle, не прокручиваем шаги сквозь седло.
+  wrAct(idle,false);WR.mx.update(0);WR.cur.paused=true;WR.standPose=wrPose(b.ch);
+  const p=b.root.localToWorld(V(.78,0,b.posture.seatZ+.12));p.y=groundY(p.x,p.z);
+  WR.out={p,q:new THREE.Quaternion().setFromAxisAngle(UP,b.h)};wrTransfer(b,0);}
+function wrMount(){WR.ph='mount';WR.t=0;const b=player,r=b.ch.root;
+  WR.out={p:r.position.clone(),q:r.quaternion.clone()};WR.standPose=wrPose(b.ch);
+  if(WR.kind==='crash'){
+    // После аварии возвращаемся не на подножки, а в устойчивую позу остановки.
+    WR.side=-b.fallDir;const S=seatWorld(b),P=b.posture,B=b.ch.B;
+    r.position.copy(S.p);r.quaternion.copy(S.q);
+    for(const [o,q,p] of b.ch.base){o.quaternion.copy(b.rest[o.name]||q);o.position.copy(p);}
+    r.updateMatrixWorld(true);
+    for(const a of [-1,1]){const sd=a>0?'l':'r';
+      ik2(B['thigh_'+sd],B['calf_'+sd],B['foot_'+sd],b.lean.localToWorld(V(a*.5,.1,P.seatZ+(a>0?.45:.35))),b.lean.localToWorld(V(a*.6,P.seatY+.5,P.seatZ+1.1)));}
+    WR.sit=wrPose(b.ch);wrTransfer(b,1);}}
+function wrTransfer(b,t){
+  const S=seatWorld(b),r=b.ch.root,B=b.ch.B,P=b.posture,s=WR.side,near=s>0?'l':'r',far=s>0?'r':'l';
+  const weight=wrEase(t,.09,.92),rise=wrEase(t,.04,.44)*(1-wrEase(t,.53,.88));
+  const L=(x,y,z)=>b.root.localToWorld(V(s*x,y,P.seatZ+z));
+  r.position.lerpVectors(S.p,WR.out.p,weight);r.quaternion.slerpQuaternions(S.q,WR.out.q,weight);
+  wrBlend(b.ch,WR.sit,WR.standPose,weight);r.updateMatrixWorld(true);
+  const axis=V(Math.cos(b.h),0,-Math.sin(b.h));
+  // Встать на опорную ногу, подать плечи вперёд, затем разгрузить руки.
+  r.position.addScaledVector(UP,.055*rise);rotW(B.spine_01,axis,.33*rise);rotW(B.Head,axis,-.16*rise);
+  rotW(B.spine_02,UP,-s*.18*rise);r.updateMatrixWorld(true);
+  for(const sd of [near,far]){const a=sd==='l'?1:-1;
+    const g=b.lean.localToWorld(V(a*P.grip[0],P.grip[1]-.02,P.grip[2]-.05));
+    wrReach(B,sd,g,L(a*s*.42,P.seatY,.03),1-(sd===near?wrEase(t,.54,.84):wrEase(t,.18,.47)));}
+  // Цели ног в координатах байка, а не качающегося седла.
+  const step=wrEase(t,.74,.98),stand=L(.5+.48*step,.11,.34-.08*step);
+  stand.y=groundY(stand.x,stand.z)+.12+.065*Math.sin(Math.PI*step);
+  const lock=wrEase(t,0,.16)*(1-wrEase(t,.82,1));
+  wrReach(B,near,stand,L(.72,P.seatY+.35,1),lock,true);
+  const lift=wrEase(t,.09,.44)*(1-wrEase(t,.59,.91)),swing=wrEase(t,.31,.75);
+  const boot=L(-.48+1.07*swing,.11,.29-.44*swing);boot.y=groundY(boot.x,boot.z)+.11;
+  boot.y+=(P.seatY+.12)*lift;boot.addScaledVector(V(Math.sin(b.h),0,Math.cos(b.h)),-(.89-.39*swing)*lift);
+  const knee=L(.78*weight-.51-.71*lift,P.seatY+.18,.95-.71*lift);
+  wrReach(B,far,boot,knee,wrEase(t,.015,.115)*(1-wrEase(t,.86,1)),true);}
+function updWreck(dt){if(!WR.on)return;const b=player,r=b.ch.root;WR.t+=dt;
+  if(WR.ph==='lift'&&WR.liftPose)wrBlend(b.ch,WR.liftPose,WR.liftPose,0);
+  if(WR.mx)WR.mx.update(dt);const right=V(Math.cos(b.h),0,-Math.sin(b.h));
   if(WR.ph==='fly'){WR.v.y-=13*dt;const nx=r.position.x+WR.v.x*dt,nz=r.position.z+WR.v.z*dt;if(!blocked(nx,nz,.3)){r.position.x=nx;r.position.z=nz;}else{WR.v.x*=-.2;WR.v.z*=-.2;}
     r.position.y+=WR.v.y*dt;const gy=groundY(r.position.x,r.position.z);r.position.y=Math.max(r.position.y,gy);
-    if(r.position.y<=gy&&WR.t>.12){r.position.y=gy;WR.ph='slide';WR.t=0;r.quaternion.setFromAxisAngle(UP,Math.atan2(WR.v.x,WR.v.z)+Math.PI);const a=wrAct('LayToIdle',true,.12);if(a){a.paused=true;a.time=0;}
+    if(r.position.y<=gy&&WR.t>.12){r.position.y=gy;WR.ph='slide';WR.t=0;WR.land=r.quaternion.clone();WR.slideQ=new THREE.Quaternion().setFromAxisAngle(UP,Math.atan2(WR.v.x,WR.v.z)+Math.PI);const a=wrAct('LayToIdle',true,.12);if(a){a.paused=true;a.time=0;}
       for(let i=0;i<4;i++)emit(smokeP,r.position.x+rnd(-.5,.5),.3,r.position.z+rnd(-.5,.5),.9,.8,2.2);damagePlayer(4);shake=Math.max(shake,.5);}}
-  else if(WR.ph==='slide'){const k=Math.exp(-3.5*dt);WR.v.x*=k;WR.v.z*=k;const nx=r.position.x+WR.v.x*dt,nz=r.position.z+WR.v.z*dt;if(!blocked(nx,nz,.3)){r.position.x=nx;r.position.z=nz;}
+  else if(WR.ph==='slide'){r.quaternion.slerpQuaternions(WR.land,WR.slideQ,wrEase(WR.t,0,.35));const k=Math.exp(-3.5*dt);WR.v.x*=k;WR.v.z*=k;const nx=r.position.x+WR.v.x*dt,nz=r.position.z+WR.v.z*dt;if(!blocked(nx,nz,.3)){r.position.x=nx;r.position.z=nz;}
     r.position.y=groundY(r.position.x,r.position.z);if(WR.t>.55){WR.ph='up';WR.t=0;if(WR.cur){WR.cur.paused=false;WR.cur.timeScale=1.6;}}}
   else if(WR.ph==='up'){if(WR.t>wrDur()/1.6-.2){WR.ph='walk';WR.t=0;wrAct(CHR.clips.Jog_Fwd_Loop?'Jog_Fwd_Loop':'Walk_Loop',false,.25);}}
-  else if(WR.ph==='walk'){const side=-b.fallDir,fw=V(Math.sin(b.h),0,Math.cos(b.h)),tx=b.x+right.x*side*.95+fw.x*.55,tz=b.z+right.z*side*.95+fw.z*.55,dx=tx-r.position.x,dz=tz-r.position.z,d=Math.hypot(dx,dz);
+  else if(WR.ph==='walk'){const side=-b.fallDir,fw=V(Math.sin(b.h),0,Math.cos(b.h)),tx=b.x+right.x*side*1.86+fw.x*(b.posture.seatZ+.28),tz=b.z+right.z*side*1.86+fw.z*(b.posture.seatZ+.28),dx=tx-r.position.x,dz=tz-r.position.z,d=Math.hypot(dx,dz);
     const ya=Math.atan2(dx,dz);r.quaternion.slerp(new THREE.Quaternion().setFromAxisAngle(UP,ya),Math.min(1,dt*6));
-    if(d>.3&&WR.t<8){const st=Math.min(d,(d>1.2?3.6:1.6)*dt);r.position.x+=dx/d*st;r.position.z+=dz/d*st;r.position.y=groundY(r.position.x,r.position.z);}
-    else{WR.ph='lift';WR.t=0;{const hb=b.lean.localToWorld(V(-b.fallDir*.3,.5,.55));r.quaternion.setFromAxisAngle(UP,Math.atan2(hb.x-r.position.x,hb.z-r.position.z));}{const pa=wrAct('PickUp_Table',true,.2);if(pa)pa.timeScale=pa.getClip().duration/1.5;}b.fallen=false;b.noLean=true;b.manualLean=b.fallDir*1.45;}}
-  else if(WR.ph==='lift'){const du=1.5,k=clamp((WR.t-du*.3)/(du*.55),0,1);b.manualLean=b.fallDir*1.45*(1-k*k*(3-2*k));if(WR.ph==='lift'&&WR.t>.35&&WR.t<du*.85){const B=b.ch.B;b.lean.updateMatrixWorld(true);for(const sd of ['l','r'])ik2(B['upperarm_'+sd],B['lowerarm_'+sd],B['hand_'+sd],b.lean.localToWorld(V((sd==='l'?1:-1)*b.posture.grip[0],b.posture.grip[1],b.posture.grip[2])),r.position.clone().add(V(0,1.0,0)));}
-    if(WR.t>du*.9){b.manualLean=0;wrMount();}}
-  else if(WR.ph==='off'){const k=clamp(WR.t/.9,0,1),e=k*k*(3-2*k),sp=V(b.x,groundY(b.x,b.z),b.z).addScaledVector(right,.95).addScaledVector(V(Math.sin(b.h),0,Math.cos(b.h)),-.15);r.position.lerpVectors(WR.from.p,sp,e);
-    if(k>=1){WR.ph='idle';WR.t=0;wrAct(CHR.clips.Idle_FoldArms_Loop?'Idle_FoldArms_Loop':'Idle_Loop',false,.4);}}
+    if(d>.08&&WR.t<8){const st=Math.min(d,(1.25+2.35*wrEase(d,.2,1.35))*dt);r.position.x+=dx/d*st;r.position.z+=dz/d*st;r.position.y=groundY(r.position.x,r.position.z);}
+    else{WR.ph='lift';WR.t=0;WR.facing=r.quaternion.clone();WR.liftFrom=r.position.clone();WR.liftPose=null;
+      const pa=wrAct('PickUp_Table',true,.22);if(pa)pa.timeScale=pa.getClip().duration/1.65;
+      b.fallen=false;b.noLean=true;b.manualLean=b.lean.rotation.z;WR.down=b.manualLean;}}
+  else if(WR.ph==='lift'){
+    const t=Math.min(1,WR.t/1.65),s=-b.fallDir,B=b.ch.B;
+    b.manualLean=WR.down*(1-wrEase(t,.28,.85));
+    // Мягко повернуться, присесть и потянуть. Руки захватывают движущиеся точки по очереди.
+    const facing=new THREE.Quaternion().setFromAxisAngle(UP,b.h-s*1.36);
+    r.quaternion.slerpQuaternions(WR.facing,facing,wrEase(t,0,.24));
+    r.quaternion.slerp(new THREE.Quaternion().setFromAxisAngle(UP,b.h),wrEase(t,.65,1));
+    WR.liftPose=wrPose(b.ch);
+    const P=b.posture,bend=wrEase(t,.05,.28)*(1-wrEase(t,.46,.83));
+    const step=wrEase(t,.32,.76),to=b.root.localToWorld(V(s*.86,0,P.seatZ+.15));
+    r.position.lerpVectors(WR.liftFrom,to,step);r.position.y=groundY(r.position.x,r.position.z)-.35*bend;
+    r.updateMatrixWorld(true);b.lean.updateMatrixWorld(true);
+    rotW(B.spine_01,V(1,0,0).applyQuaternion(r.quaternion),.68*bend);
+    for(const sd of ['l','r']){const a=sd==='l'?1:-1,near=a===s;
+      const stride=wrEase(t,near?.43:.33,near?.85:.75);
+      const foot=b.root.localToWorld(V(s*(1.86-stride),0,P.seatZ+.22+(near?.18:-.2)));
+      foot.y=groundY(foot.x,foot.z)+.12+.09*Math.sin(Math.PI*stride);
+      wrReach(B,sd,foot,foot.clone().addScaledVector(right,-s).addScaledVector(UP,.6),wrEase(t,.02,.19)*(1-wrEase(t,.8,1)),true);
+      const ankle=B['foot_'+sd],toe=B['ball_'+sd];
+      if(toe){const h=toe.getWorldPosition(V3()),floor=groundY(h.x,h.z)+.015;
+        if(h.y<floor){const a0=ankle.getWorldPosition(V3()),axis=h.sub(a0);
+          aimBone(ankle,axis.clone().normalize(),axis.setY(floor-a0.y).normalize());}}
+      // Поднимать за доступную верхнюю ручку и за раму, а не тянуться к ручке под байком.
+      const g=b.lean.localToWorld(near?V(-s*P.grip[0],P.grip[1]-.02,P.grip[2]-.05):V(-s*.31,P.seatY+.18,P.seatZ+.22));
+      const pole=r.position.clone().addScaledVector(UP,.72).addScaledVector(V(Math.sin(b.h),0,Math.cos(b.h)),near?.52:-.52);
+      const w=wrEase(t,near?.08:.14,near?.25:.31)*(1-wrEase(t,near?.45:.68,near?.68:.9));
+      wrReach(B,sd,g,pole,w);}
+    if(t>=1){b.manualLean=0;WR.liftPose=null;wrMount();}}
+  else if(WR.ph==='off'){const t=clamp(WR.t/1.38,0,1);b.manualLean=-.12*wrEase(t,.08,.6);wrTransfer(b,t);
+    if(t>=1){WR.ph='idle';WR.t=0;WR.cur.paused=false;}}
   else if(WR.ph==='idle'){if(K.gas||K.left||K.right||K.brake)wrMount();}
-  else if(WR.ph==='mount'){const k=clamp(WR.t/.6,0,1),e=k*k*(3-2*k),S=seatWorld(b);r.position.lerpVectors(WR.from.p,S.p,e);r.quaternion.slerpQuaternions(WR.from.q,S.q,e);
-    if(k>=1){attachRider(b);WR.on=false;WR.parkT=0;if(WR.kind==='crash')toast('Снова в седле');}}}
+  else if(WR.ph==='mount'){const t=clamp(WR.t/1.26,0,1);if(WR.kind==='park')b.manualLean=-.12*(1-wrEase(t,.38,.9));wrTransfer(b,1-t);
+    if(t>=1){attachRider(b);WR.on=false;WR.parkT=0;WR.sit=WR.standPose=WR.out=null;if(WR.kind==='crash')toast('Снова в седле');}}}
 const RST=(b,names)=>{for(const n of names)b.ch.B[n].quaternion.copy(b.rest[n]);};
 function updArms(dt){const cp=camera.position;for(const b of BIKES){if(!b.ch||!b.rest||b.offBike)continue;const B=b.ch.B;if(b.recoil>0)b.recoil=Math.max(0,b.recoil-dt*8);const rc=b.recoil||0;
   const near=(b.x-cp.x)**2+(b.z-cp.z)**2<90*90;const want=(b.aimT>0&&!b.fallen)?1:0;if(b.aimT>0)b.aimT-=dt;
@@ -1403,8 +1484,11 @@ function updArms(dt){const cp=camera.position;for(const b of BIKES){if(!b.ch||!b
   RST(b,['upperarm_r','lowerarm_r','hand_r','neck_01','Head','spine_02','spine_03']);if(b.aimW<=0){if(b.pistol)b.pistol.visible=false;continue;}
   if(!near){if(b.pistol)b.pistol.visible=false;continue;}
   const w=b.aimW*b.aimW*(3-2*b.aimW);b.root.updateMatrixWorld(true);if(b.aimTgt&&!b.aimTgt.fallen)b.aimP=[b.aimTgt.x,b.aimTgt.z];
-  const tgtA=wrapA(Math.atan2(b.aimP[0]-b.x,b.aimP[1]-b.z)-b.h);b.aimAng=b.aimAng===undefined?tgtA:b.aimAng+clamp(wrapA(tgtA-b.aimAng),-dt*7,dt*7);
-  const aa=clamp(b.aimAng,-2.6,2.6),ang=aa*w,rot=a=>V(Math.sin(b.h+a),0,Math.cos(b.h+a));
+  const tgtA=wrapA(Math.atan2(b.aimP[0]-b.x,b.aimP[1]-b.z)-b.h);b.aimAng=w0===0||b.aimAng===undefined?tgtA:wrapA(b.aimAng+clamp(wrapA(tgtA-b.aimAng),-dt*7,dt*7));
+  // На стыке -π/π не перебрасываем плечи на другую сторону при каждом колебании цели.
+  const turn=Math.abs(b.aimAng)>3&&w0>0&&Math.abs(b.rTurn)>2.4?Math.sign(b.rTurn)*2.6:clamp(b.aimAng,-2.6,2.6);
+  b.rTurn=w0===0?turn:(b.rTurn??turn)+clamp(turn-(b.rTurn??turn),-dt*6,dt*6);
+  const aa=b.rTurn,ang=aa*w,rot=a=>V(Math.sin(b.h+a),0,Math.cos(b.h+a));
   // корпус доворачивается к цели; влево (через себя) — сильнее, чтобы правая рука шла перед грудью, а не сквозь неё
   const kL=clamp(aa/1.2,0,1),tw=.48+.3*kL;
   aimBone(B.spine_02,rot(0),rot(ang*tw*.45));aimBone(B.spine_03,rot(ang*tw*.45),rot(ang*tw));aimBone(B.neck_01,rot(ang*tw),rot(ang*(tw+1)/2));aimBone(B.Head,rot(ang*(tw+1)/2),rot(ang));
@@ -1435,14 +1519,24 @@ function rotW(bone,ax,ang){bone.parent.updateWorldMatrix(true,false);bone.update
 function gripArm(b,sd){const Pz=b.posture,B=b.ch.B,s=sd==='l'?1:-1;b.lean.updateMatrixWorld(true);
   ik2(B['upperarm_'+sd],B['lowerarm_'+sd],B['hand_'+sd],b.lean.localToWorld(V(s*Pz.grip[0],Pz.grip[1]-.02,Pz.grip[2]-.05)),b.lean.localToWorld(V(s*ELB[0],Pz.seatY+ELB[1],Pz.seatZ+ELB[2])));}
 const ELB=[.32,-.15,-.05]; // куда смотрят локти: вниз и чуть наружу
+/* ===== инерция райдера: взгляд ведёт поворот, плечи догоняют байк ===== */
+// Два экспоненциальных звена сглаживают толчки без накопления вращений в костях.
+function rideLag(m,key,target,rate,dt){
+  const a=1-Math.exp(-rate*dt),src=key+'In';
+  m[src]=(m[src]||0)+(target-(m[src]||0))*a;
+  return m[key]=(m[key]||0)+(m[src]-(m[key]||0))*a;}
 function updRide(dt){const cp=camera.position;for(const b of BIKES){if(!b.ch||!b.rest||b.fallen||b.offBike)continue;const B=b.ch.B;if(!B.spine_01)continue;if(!b.rest.spine_01)b.rest.spine_01=B.spine_01.quaternion.clone();
-  const acc=(b.speed-(b.rPrev===undefined?b.speed:b.rPrev))/Math.max(dt,1e-3);b.rPrev=b.speed;b.rAcc=(b.rAcc||0)+(acc-(b.rAcc||0))*Math.min(1,dt*4);
+  const acc=clamp((b.speed-(b.rPrev??b.speed))/Math.max(dt,.001),-32,22);b.rPrev=b.speed;
   if((b.x-cp.x)**2+(b.z-cp.z)**2>60*60)continue;
-  const lz=b.lean.rotation.z,sp=Math.min(1,Math.abs(b.speed)/10),f=V(Math.sin(b.h),0,Math.cos(b.h)),r=V(Math.cos(b.h),0,-Math.sin(b.h));b.rSeed=b.rSeed||Math.random()*9;
+  const lz=b.lean.rotation.z,sp=clamp(Math.abs(b.speed)/10,0,1),f=V(Math.sin(b.h),0,Math.cos(b.h)),r=V(Math.cos(b.h),0,-Math.sin(b.h));
+  const m=b.motion||(b.motion={}),free=1-(b.aimW||0),breath=Math.sin(T*2.15+b.seed*2.4);
+  const bank=rideLag(m,'bank',lz,12,dt),look=rideLag(m,'look',b.steer*.38*sp,22,dt);
+  const pitch=rideLag(m,'pitch',clamp(acc*.005,-.105,.08)+sp*.05-(b.pv||0)*.032,14,dt);
   B.spine_01.quaternion.copy(b.rest.spine_01);
-  rotW(B.spine_01,f,lz*.35+Math.sin(T*1.7+b.rSeed)*.025*sp);
-  rotW(B.spine_01,r,clamp(b.rAcc*.012,-.14,.12));
-  if(!(b.aimW>0)){B.Head.quaternion.copy(b.rest.Head);rotW(B.Head,f,-lz*.85);rotW(B.Head,UP,b.steer*.35*sp);gripArm(b,'r');}gripArm(b,'l');}}
+  rotW(B.spine_01,f,bank*.46-lz*.2);rotW(B.spine_01,r,pitch+breath*.011);
+  rotW(B.spine_01,UP,look*.26*free);
+  if(!(b.aimW>0)){B.Head.quaternion.copy(b.rest.Head);rotW(B.Head,f,-lz*.56-bank*.35);rotW(B.Head,UP,look*.76);rotW(B.Head,r,-pitch*.52);gripArm(b,'r');}
+  gripArm(b,'l');}}
 function updLegs(dt){const cp=camera.position;for(const b of BIKES){if(!b.ch||!b.rest||b.fallen||b.offBike)continue;
   const rev=b.speed<-.15,want=Math.abs(b.speed)<1.3||rev?1:0;b.footW+=clamp(want-b.footW,-dt*3,dt*2.2);if(rev)b.walkPh=(b.walkPh||0)-b.speed*dt*Math.PI/.55;b.walkA=(b.walkA||0)+clamp((rev?1:0)-(b.walkA||0),-dt*4,dt*4);
   if(Math.abs(b.footW-b.footApplied)<.01&&b.walkA<=0)continue;if((b.x-cp.x)**2+(b.z-cp.z)**2>90*90){continue;}
