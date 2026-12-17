@@ -7,7 +7,7 @@ const from=(a,b)=>{const i=html.indexOf(a),j=html.indexOf(b,i+1);assert(i>=0&&j>
 let ctx=vm.createContext({Math,assert,console});
 const mocks=String.raw`
 const RACE=false,P=60,B=44,LIM=217,T=0,rects=new Map(),inRiver=()=>false;
-const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),wrEase=(t,a,b)=>clamp((t-a)/(b-a),0,1);
+const wrapA=a=>Math.atan2(Math.sin(a),Math.cos(a)),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),wrEase=(t,a,b)=>clamp((t-a)/(b-a),0,1);
 const onWalk=(x,z)=>Math.abs(x)<22&&Math.abs(z)<22;
 function bike(x,z,h=0,rolled=false){
  const mk=(y,z)=>({rotation:{x:0,z:0},position:{x:0,y,z},userData:{axleY:y}});
@@ -48,7 +48,33 @@ syncBike(c,.05);assert(Math.abs(c.y-.3)<1e-9);
 wall(-2,2,0,1);
 const q=bike(0,-2.5);q.speed=18;assert(moveBike(q,.11),'a wall remains solid, not an axle step');
 assert(q.z<-1.4,'real wall is not rolled over');
-console.log('ok: swept wall/roll, pedestrian detour, independent curb contacts and true wall.');
+// Быстрый касательный удар не равен фронтальному.
+assert.equal(impactTier(contactOf(-1,0,1.8,27)),'bump');
+assert.equal(impactTier(contactOf(0,-1,3,10)),'together');
+assert.equal(impactTier(contactOf(0,-1,3,17)),'split');
+rects.clear();wall(0,2,-6,6);
+const d=bike(-1.45,0,0,true);d.lean.rotation.z=-.85;d.fallDir=-1;
+const old=d.lean.rotation.z;
+const spot=recoverySpot(d,contactOf(-1,0,10,0));
+assert.ok(spot,'recovery finds a stable spot near a wall');
+assert(hullSegment(d,d.x,d.z,spot.x,spot.z,old),'no translation through wall');
+assert(rollSegment(d,spot.x,spot.z,old,0),'no raise through wall');
+assert.equal(hullHits(d,spot.x,spot.z,0,spot.yaw),0);
+d.x=spot.x;d.z=spot.z;d.h=d.vh=spot.yaw;d.lean.rotation.z=0;d.fallen=false;d.speed=0;
+const start=[d.x,d.z,d.h];for(let i=0;i<18;i++){stepPlayerDrive(d,{gas:true,right:true},1/60);syncBike(d,1/60);}
+assert(Math.hypot(d.x-start[0],d.z-start[1])>.3,'W actually displaces after recovery');
+assert(Math.abs(d.h-start[2])>.015,'A/D turns from recovered low speed');
+assert.equal(hullHits(d,d.x,d.z,d.lean.rotation.z),0);
+rects.clear();
+const e=bike(0,-23.5);e.speed=5;syncBike(e,1/60);
+for(let i=0;i<8;i++){e.z+=.08;syncBike(e,1/60);}
+assert(e.susp[0].x>e.susp[1].x+.035,'front suspension responds before rear');
+const reverse=bike(0,-20.46);reverse.speed=-3;syncBike(reverse,1/60);
+for(let i=0;i<35;i++){reverse.z-=.052;syncBike(reverse,1/60);}
+assert(reverse.susp[0].x>reverse.susp[1].x+.02,'rear follows its own contact during reverse');
+for(const w of e.wheels)assert(Number.isFinite(w.position.y),'finite axle height');
+console.log('ok: wall sweep, foot detour, two axle contacts and suspension, three impact tiers, recovery plus W and steering.');
+
 `;
 vm.runInContext(mocks+from('function blocked(', 'function unstick(')+from('/* ================= physics ================= */','function steerTo(')+
  from('function groundY(', 'function startWreck(')+verify,ctx);
