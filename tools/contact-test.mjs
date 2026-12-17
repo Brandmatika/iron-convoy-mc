@@ -73,8 +73,31 @@ const reverse=bike(0,-20.46);reverse.speed=-3;syncBike(reverse,1/60);
 for(let i=0;i<35;i++){reverse.z-=.052;syncBike(reverse,1/60);}
 assert(reverse.susp[0].x>reverse.susp[1].x+.02,'rear follows its own contact during reverse');
 for(const w of e.wheels)assert(Number.isFinite(w.position.y),'finite axle height');
-console.log('ok: wall sweep, foot detour, two axle contacts and suspension, three impact tiers, recovery plus W and steering.');
-
+// Even if the previous probes report the same number, a push may not sink deeper.
+rects.clear();wall(0,2,-6,6);
+let reproduced=false;
+for(let x=-1.6;x<-.01&&!reproduced;x+=.02){
+ const q=bike(x,0,0,true),u=x+.012,h=q.lean.rotation.z=-1.42,old=hullHits(q,x,0,h);
+ if(old&&hullHits(q,u,0,h)===old&&hullDepth(q,u,0,h)>hullDepth(q,x,0,h)+.001){
+   assert(!pushBike(q,u-x,0),'equal overlap count must not admit a deeper push');reproduced=true;}}
+assert(reproduced,'exercise the previous bug');
+rects.clear();addRect(29,37,-6,6);assert(blocked(29.4,0,.2),'spanning rectangle indexed across both cells');
+assert(blocked(35,0,.2)&&!blocked(27.8,0,.2));
+rects.clear();wall(0,2,-12,12);
+const fall=bike(-4,-3,Math.PI/2,true);fall.slide=[26,8];let maxStep=0,slideZ=fall.z;
+for(let i=0;i<160;i++){const x=fall.x,z=fall.z;stepFallenBike(fall,1/60);syncBike(fall,1/60);
+ assert.equal(hullDepth(fall,fall.x,fall.z,fall.lean.rotation.z),0,'fall sweep avoids wall at every frame');
+ assert(fall.root.position.y>=0&&Number.isFinite(fall.root.position.y),'supported pose');
+ maxStep=Math.max(maxStep,Math.hypot(fall.x-x,fall.z-z));}
+assert(maxStep<.49&&fall.z-slideZ>1&&fall.speed===0,'tangential slide settles without teleporting');
+const half=bike(-5,-21.9,0,true);half.lean.rotation.z=1.42;
+const frameH=fallenY(half,1.42);half.lean.rotation.z=-1.42;assert(Math.abs(fallenY(half,-1.42)-frameH)<1e-8,'resting height is symmetric at straight curb');
+rects.clear();
+const bikeAt=bike(0,0,0,true),t={h:Math.PI/2,c:{L:2.1}};
+assert(!carRollPastBike(t,-5,0,5,0,bikeAt),'vehicle cannot cross a resting motorcycle');
+assert(carRollPastBike(t,-5,5,5,5,bikeAt),'vehicle does not stop outside its lane footprint');
+assert(!blocked(-278,-150,.2)&&blocked(-278,-110,.2)&&blocked(-284,-150,.2),'forest entrance extends only the visible road');
+console.log('ok: 0.25 baselines, equal-count penetration, wall sliding, curb rest, traffic sweep, forest boundary');
 `;
-vm.runInContext(mocks+from('function blocked(', 'function unstick(')+from('/* ================= physics ================= */','function steerTo(')+
+vm.runInContext(mocks+from('const WOODS=', 'const DIST=')+from('function addRect(', 'function unstick(')+from('/* ================= physics ================= */','function steerTo(')+
  from('function groundY(', 'function startWreck(')+verify,ctx);
