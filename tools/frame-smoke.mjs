@@ -38,15 +38,16 @@ function run(hash) {
    addEventListener(type,fn){K.set(type,fn);},console:{warn:nop,log:nop}};
  vm.runInNewContext(moduleText,ctx,{filename:'index.html:module'});
  assert(window.__G?.player&&renders>0,hash||'city first frame');
- document.getElementById(hash==='#race'?'bRace':'bNew').click();
+ document.getElementById(hash==='#mountain'?'bMountain':hash==='#race'?'bRace':'bNew').click();
  document.getElementById('dbg').style.display='block';
  const old=window.__G.player.z;
  K.get('keydown')({code:'KeyW',preventDefault:nop,repeat:false});
- for(let i=0;i<21;i++){const fn=raf.shift();assert(fn,'animation frame scheduled');now+=100;fn();}
+ for(let i=0;i<(hash==='#mountain'?110:21);i++){const fn=raf.shift();assert(fn,'animation frame scheduled');now+=100;fn();}
  K.get('keyup')({code:'KeyW'});
  assert(renders>=21);
  assert(window.DBG&&window.DBG.fps<12&&window.DBG.fps>9,'F3 is wall time, not capped sim delta');
- if(hash!=='#race')assert(Math.abs(window.__G.player.z-old)>.3,'real city input advances along the route');
+ if(hash!=='#race')assert(Math.abs(window.__G.player.z-old)>.3,'input advances along the route');
+ if(hash==='#mountain'){assert.equal(window.__G.mode,'mountain');assert(window.__G.player.y>10&&window.__G.scene.getObjectByName('MountainPass'));}
  if(!hash){
    const camera=window.__G.cameraRead,canvas=document.getElementById('game');
    canvas.dispatch('pointerdown',{button:2,pointerId:3,pointerType:'mouse',clientX:400,clientY:300,preventDefault:nop});
@@ -79,4 +80,4 @@ function run(hash) {
  }
  console.log('ok: boot, start, input and real FPS counter:',hash||'city');
 }
-for(const mode of ['', '#race', '#bench'])run(mode);
+for(const mode of ['', '#race', '#bench', '#mountain'])run(mode);

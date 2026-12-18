@@ -6,7 +6,7 @@ const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const from=(a,b)=>{const i=html.indexOf(a),j=html.indexOf(b,i+1);assert(i>=0&&j>i);return html.slice(i,j);};
 let ctx=vm.createContext({Math,assert,console});
 const mocks=String.raw`
-const RACE=false,P=60,B=44,LIM=217,T=0,rects=new Map(),inRiver=()=>false;
+const RACE=false,MOUNTAIN=false,P=60,B=44,LIM=217,T=0,rects=new Map(),inRiver=()=>false;
 const wrapA=a=>Math.atan2(Math.sin(a),Math.cos(a)),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),wrEase=(t,a,b)=>clamp((t-a)/(b-a),0,1);
 const onWalk=(x,z)=>Math.abs(x)<22&&Math.abs(z)<22;
 function bike(x,z,h=0,rolled=false){

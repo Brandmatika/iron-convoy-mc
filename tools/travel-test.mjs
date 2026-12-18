@@ -5,7 +5,7 @@ import vm from 'node:vm';
 const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const grab=(a,b)=>{const i=html.indexOf(a),j=html.indexOf(b,i+1);assert(i>=0&&j>i,[a,b]);return html.slice(i,j);};
 const mocks=`
-let agg=0;const traffic=[],addHeat=()=>{},streetReaction=(p,k)=>{p.event=k;};const aggro=()=>agg++,removeEnemy=o=>{enemies.splice(enemies.indexOf(o),1);};const started=false,enemies=[],wrapA=x=>Math.atan2(Math.sin(x),Math.cos(x)),RACE=false,LIM=217,P=60,B=44,T=0,rects=new Map(),onWalk=(x,z)=>Math.abs(x)<22&&Math.abs(z)<22,
+let agg=0;const traffic=[],addHeat=()=>{},streetReaction=(p,k)=>{p.event=k;};const aggro=()=>agg++,removeEnemy=o=>{enemies.splice(enemies.indexOf(o),1);};const started=false,enemies=[],wrapA=x=>Math.atan2(Math.sin(x),Math.cos(x)),RACE=false,MOUNTAIN=false,LIM=217,P=60,B=44,T=0,rects=new Map(),onWalk=(x,z)=>Math.abs(x)<22&&Math.abs(z)<22,
   inRiver=()=>false,clamp=(v,a,b)=>Math.min(b,Math.max(a,v)),D=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),toast=()=>{};
 const GARAGE={x:30,z:-113},RIV={z0:38,z1:82},BRIDGES=[-90,30,150],RC=[-210,-150,-90,-30,30,90,150,210],DIRS=[[0,1],[1,0],[0,-1],[-1,0]];
 const BIKES=[],WR={on:true},DRIVE={retrieve:false},ownBike={x:145,z:45,wheels:[],root:{position:{set(){}},rotation:{}},lean:{rotation:{z:0,set(){}},position:{}}};
@@ -104,5 +104,5 @@ console.log('ok: terrain support, grounded jump, contextual auto-mount, car swee
 `;
 vm.runInNewContext(mocks+grab('const WOODS=','const DIST=')+grab('function addRect(','function unstick(')
   +grab('/* ================= physics ================= */','function steerTo(')+grab('function footVertical(','function wrFootMove(')
-  +grab('function wrEase(', 'function wrPose(')+grab('function shouldAutoMount(','function wrPickupPoint(')+grab('function carPairDepth(','/* ===== компактная геометрия салона')+grab('function knockFixture(','function hitPoles(')
+  +grab('function wrEase(', 'function wrPose(')+grab('function shouldAutoMount(','function wrPickupPoint(')+grab('function carPairDepth(','/* ===== 3D-кабина')+grab('function knockFixture(','function hitPoles(')
   +grab('function garageSpot(','function clubReturn(')+grab('function edgeOK(','function lanePt(')+suite,{assert,Math,console});
