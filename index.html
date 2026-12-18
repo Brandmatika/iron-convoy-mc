@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Iron Convoy MC — 0.30</title>
+<title>Iron Convoy MC — 0.31</title>
 <meta name="claude:search" content="Браузерная 3D-игра про мотоклуб: игрок ведёт колонну чопперов, бэггеров и мотоциклов с колясками по ночному городу, собирает байкеров-одиночек, держит строй и отстреливается от враждебного клуба Black Vultures. Есть трафик, сбиваемые фонари, бонусы, задания, погони и сохранение в гараже клубхауса. Похоже на аркадный байкерский экшен в духе GTA.">
 <style>
 /* VOICE: ночной байкерский клуб, грубо и тепло
@@ -162,7 +162,7 @@ body.mob #mHand{right:168px;bottom:120px;width:56px;height:56px;border:2px solid
 </style>
 <div id="loader"><div>IRON CONVOY<small id="ldtxt">Загружаю 3D-модели…</small><div class="ldb"><button id="ldRe">Обновить страницу</button><button id="ldGo">Играть так</button></div></div></div>
 <div id="intro"><div class="card">
-  <h1>IRON CONVOY<span>версия 0.30 · колонна против Black Vultures</span></h1>
+  <h1>IRON CONVOY<span>версия 0.31 · колонна против Black Vultures</span></h1>
   <p>Собирай одиночек, держи строй и выполняй задания. Black Vultures патрулируют город и охраняют свой клубхаус. Авария рассыпает колонну: если быстро не собрать строй, кто-то потеряется в городе. Машину перед собой можно расстрелять. Прогресс сохраняется, только если колонна заехала в гараж клубхауса целой.</p>
   <p id="visualLoad" hidden></p><div class="btns"><button class="main" id="bCont" style="display:none">Продолжить</button><button id="bNew">Новая игра</button><button id="bRace">Гонка по трассе</button><button id="bMountain">Горный перевал</button></div>
   <small id="mload">Загружаю 3D-модели байков…</small>
@@ -1587,13 +1587,14 @@ function hullHits(b,x,z,roll,yaw=b.h){
     if(cr*w>.035){if(blocked(x+cs*x0+sn*d,z-sn*x0+cs*d,r))hits++;
       if(blocked(x+cs*x1+sn*d,z-sn*x1+cs*d,r))hits++;}}
   return hits;}
-function hullDepth(b,x,z,roll,yaw=b.h,hardOnly=false){
+function bikeStaticDepth(b,x,z,roll,yaw=b.h){
   const sn=Math.sin(yaw),cs=Math.cos(yaw),cr=Math.cos(roll),sr=Math.sin(roll);let peak=0,sum=0;
-  const dynamic=bikeDynamicDepth(b,x,z,roll,yaw,hardOnly);
   for(const [w,h,d,r] of bikeHull(b))for(let j=w*Math.abs(cr)>.035?-1:0,stop=-j;j<=stop;j++){
     const q=-h*sr+w*cr*j,k=penetration(x+cs*q+sn*d,z-sn*q+cs*d,r);
     peak=Math.max(peak,k);sum+=k;}
-  return peak+sum*.055+dynamic;}
+  return peak+sum*.055;}
+function hullDepth(b,x,z,roll,yaw=b.h,hardOnly=false){
+  return bikeStaticDepth(b,x,z,roll,yaw)+bikeDynamicDepth(b,x,z,roll,yaw,hardOnly); }
 const depthOK=(a,b)=>b<=a+1e-7;
 function alliedPoseOK(b,x,z,roll,yaw,ox=b.x,oz=b.z,oldRoll=b.lean.rotation.z,oldYaw=b.h){
   if(!b.dynamicHull)return true;
@@ -1609,7 +1610,19 @@ function solidRoll(b,want){
     if(!depthOK(bad,k)||!alliedPoseOK(b,b.x,b.z,v,b.h,b.x,b.z,last,b.h))break;last=v;bad=k;}return last;}
 function contactOf(nx,nz,vx,vz){const n=Math.hypot(nx,nz)||1;
   nx/=n;nz/=n;return {nx,nz,vx,vz,normal:Math.max(0,-nx*vx-nz*vz)};}
-function impactTier(c){return c.soft?'courtesy':c.normal>=14?'split':c.normal>=6.2?'together':'bump';}
+function impactTier(c){
+  if(!c||c.soft)return 'courtesy';
+  // Старые сценарии рига задают синтетическую нормаль без контактного источника.
+  if(c.source&&(!(c.source==='wall'||c.source==='car')||c.face<.84||c.entry<.79))return 'courtesy';
+  return c.normal>=15?'split':c.normal>=8.2?'together':'bump';}
+function surfaceContact(b,nx,nz,vx,vz,source){
+  const c=contactOf(nx,nz,vx,vz),v=Math.hypot(vx,vz);
+  c.source=source;c.face=-(c.nx*Math.sin(b.h)+c.nz*Math.cos(b.h));c.entry=v>0?c.normal/v:0;
+  c.soft=impactTier(c)==='courtesy';return c;}
+function betterBikeContact(a,b){
+  if(!a)return b;const rank=c=>({courtesy:0,bump:1,together:2,split:3}[impactTier(c)]);
+  const ar=rank(a),br=rank(b);return ar===br?(b.normal>a.normal?b:a):br>ar?b:a;
+}
 function hullSegment(b,x,z,tx,tz,roll,yaw=b.h){
   const n=Math.max(1,Math.ceil(Math.hypot(tx-x,tz-z)/.075));let bad=hullDepth(b,x,z,roll,yaw);
   for(let i=1;i<=n;i++){const k=hullDepth(b,x+(tx-x)*i/n,z+(tz-z)*i/n,roll,yaw);
@@ -1661,6 +1674,23 @@ function carBikeDepth(t,x,z,b,bx=b.x,bz=b.z,roll=b.lean.rotation.z,yaw=b.h){
   let p=0;
   for(const [u,v,r] of bikeDiscs(b,bx,bz,roll,yaw))p=Math.max(p,carPointDepth(t,u,v,r,x,z));
   return p;}
+function bikeCarContact(b,t,px,pz,yaw,bx,bz,vx,vz){
+  const e=.036,t1={c:t.c,h:yaw},d=(x,z)=>carBikeDepth(t1,px,pz,b,x,z);
+  let nx=d(bx-e,bz)-d(bx+e,bz),nz=d(bx,bz-e)-d(bx,bz+e);
+  const source=Math.hypot(nx,nz)>1e-6?'car':'unknown';
+  return surfaceContact(b,nx,nz,vx,vz,source);}
+function shapeBikeContact(b,x,z,nx,nz,roll,vx,vz){
+  const s=(a,c)=>bikeStaticDepth(b,a,c,roll);let best=null;
+  if(!depthOK(s(x,z),s(nx,nz))){
+    const e=.037,gx=s(nx-e,nz)-s(nx+e,nz),gz=s(nx,nz-e)-s(nx,nz+e);
+    const fixture=DYN.fixtures.some(p=>p.t<0&&Math.abs(p.x-nx)<2.8&&Math.abs(p.z-nz)<2.8&&
+      bikeDiscs(b,nx,nz,roll).some(([a,c,r])=>Math.hypot(p.x-a,p.z-c)<r+.25));
+    best=surfaceContact(b,gx,gz,vx,vz,fixture?'prop':Math.hypot(gx,gz)>1e-6?'wall':'unknown');}
+  if(b.dynamicHull)for(const t of DYN.cars){
+    if(t===b.ignoreTraffic||!t.c||Math.abs(t.x-nx)>7||Math.abs(t.z-nz)>7)continue;
+    if(!depthOK(carBikeDepth(t,t.x,t.z,b,x,z,roll),carBikeDepth(t,t.x,t.z,b,nx,nz,roll)))
+      best=betterBikeContact(best,bikeCarContact(b,t,t.x,t.z,t.h,nx,nz,vx,vz));}
+  return best;}
 function carRollPastFoot(t,oldX,oldZ,newX,newZ,p){
   const n=Math.max(1,Math.ceil(Math.hypot(newX-oldX,newZ-oldZ)/.10));
   let v=carPointDepth(t,p.x,p.z,.34,oldX,oldZ);
@@ -1715,8 +1745,8 @@ function moveBike(b,dt){
       const e=.065,depth=(a,c)=>bikePairDepth(b,peer,a,c,roll);
       let u=depth(nx-e,nz)-depth(nx+e,nz),v=depth(nx,nz-e)-depth(nx,nz+e);
       if(Math.hypot(u,v)<1e-6){u=x-peer.x;v=z-peer.z;}if(Math.hypot(u,v)<1e-6){u=-sx;v=-sz;}
-      const c=contactOf(u,v,vx,vz);c.soft=true;c.peer=peer;
-      if(!b.contact||b.contact.soft&&c.normal>b.contact.normal)b.contact=c;
+      const c=surfaceContact(b,u,v,vx,vz,'bike');c.peer=peer;
+      b.contact=betterBikeContact(b.contact,c);
       b.courtesy=peer.courtesy=1.35;hit=true;
       const [tx,tz]=courtesyLine(sx,sz,c.nx,c.nz,DYN.allies.has(b)&&DYN.allies.has(peer));
       let moved=false;
@@ -1726,20 +1756,16 @@ function moveBike(b,dt){
       if(!moved)break;
       continue;}
     const alongX=!!dx&&ok(nx,z),alongZ=!!dz&&ok(x,nz);
-    let a=0,c=0;
-    if(alongX&&!alongZ)c=-Math.sign(dz);
-    else if(alongZ&&!alongX)a=-Math.sign(dx);
-    else{const e=.09;a=hullDepth(b,nx-e,nz,roll)-hullDepth(b,nx+e,nz,roll);
-      c=hullDepth(b,nx,nz-e,roll)-hullDepth(b,nx,nz+e,roll);}
-    if(!a&&!c){a=-vx;c=-vz;}
-    const contact=contactOf(a,c,vx,vz);
-    // Касательное касание рельефа не становится аварией; коллизионная грань остаётся твёрдой.
-    if(!terrainCross(x,z,nx,nz)&&depthOK(bad,hullDepth(b,nx,nz,roll))&&(alongX||alongZ)&&contact.normal<Math.hypot(vx,vz)*.55)contact.soft=true;
-    if(!b.contact||b.contact.soft||contact.normal>b.contact.normal)b.contact=contact;
-    hit=true;if(alongX&&(!alongZ||Math.abs(dx)>=Math.abs(dz)))b.x=nx;else if(alongZ)b.z=nz;else break;}
+    let c=shapeBikeContact(b,x,z,nx,nz,roll,vx,vz);
+    if(!c)c=surfaceContact(b,alongZ?-Math.sign(dx):0,alongX?-Math.sign(dz):0,vx,vz,
+      !terrainCross(x,z,nx,nz)?'curb':'unknown');
+    b.contact=betterBikeContact(b.contact,c);hit=true;
+    const [a,d]=courtesyLine(sx,sz,c.nx,c.nz,false);
+    if(c.soft&&Math.hypot(a,d)>.001&&ok(x+a,z+d)){b.x=x+a;b.z=z+d;slid+=Math.hypot(a,d);}
+    else if(alongX&&(!alongZ||Math.abs(dx)>=Math.abs(dz)))b.x=nx;else if(alongZ)b.z=nz;else break;}
   if(hit){
     const c=b.contact,k=Math.hypot(vx+c.nx*c.normal,vz+c.nz*c.normal)/Math.max(Math.abs(b.speed),.01);
-    if(c.soft)b.speed*=clamp(.54+.38*Math.max(k,slid/(Math.hypot(dx,dz)||1)),.54,.93);
+    if(c.soft)b.speed*=c.peer?clamp(.54+.38*Math.max(k,slid/(Math.hypot(dx,dz)||1)),.54,.93):clamp(.31+.66*k,.31,.97);
     else b.speed*=clamp(.17+.79*k,b.fallen?.36:.17,.97);}
   return hit;}
 // Пассивное скольжение сохраняет касательную составляющую, но быстро гаснет на земле.
@@ -2111,9 +2137,12 @@ function sweepTraffic(t,x,z,yaw){
       dep=carFootprint(t,u,v,h);}
     if(!depthOK(prev,dep)||!terrainCross(t.x,t.z,u,v)){
       t.blockedAt={x:u,z:v,h};
-      if(t.c&&started&&!WR.on&&!DRIVE.car&&carBikeDepth({c:t.c,h},u,v,player)>.0001){
-        const sy=Math.sin(h),cy=Math.cos(h),vx=Math.sin(player.vh)*player.speed-sy*t.speed,vz=Math.cos(player.vh)*player.speed-cy*t.speed;
-        const pc=contactOf(player.x-u,player.z-v,vx,vz);if(pc.normal>2.3)crash(pc);}
+      if(t.c&&started&&!WR.on&&!DRIVE.car){
+        const prior=carBikeDepth(t,t.x,t.z,player),next=carBikeDepth({c:t.c,h},u,v,player);
+        if(!depthOK(prior,next)){
+          const sy=Math.sin(h),cy=Math.cos(h),vx=Math.sin(player.vh)*player.speed-sy*t.speed,vz=Math.cos(player.vh)*player.speed-cy*t.speed;
+          const pc=bikeCarContact(player,t,u,v,h,player.x,player.z,vx,vz);
+          if(!pc.soft&&pc.normal>2.3)crash(pc);}}
       t.speed=0;return false;}
     prev=dep;t.x=u;t.z=v;t.h=h;}
   return true;}
@@ -2734,7 +2763,7 @@ function footVertical(state,y,floor,dt,jump){
 function wrFootMove(b,r,dt){
   const forward=(K.gas?1:0)-(K.brake?1:0),turn=(K.left?1:0)-(K.right?1:0);
   WR.walkFacing=(WR.walkFacing??b.h)+turn*dt*2.65;
-  const aim=forward*(K.sprint?5.05:3.65);
+  const aim=forward*(K.sprint?7.25:4.35)*(forward<0?.61:1);
   WR.walkSpeed=(WR.walkSpeed||0)+(aim-(WR.walkSpeed||0))*(1-Math.exp(-dt*9));
   r.quaternion.slerp(new THREE.Quaternion().setFromAxisAngle(UP,WR.walkFacing),1-Math.exp(-dt*12));
   wrSeparate(b,r,dt);
@@ -2751,7 +2780,7 @@ function wrFootMove(b,r,dt){
     rotW(B.calf_l,side,-.65*k);rotW(B.calf_r,side,-.52*k);
   }else{WR.jumpPose=null;
     if(moved){wrClipIf(CHR.clips.Jog_Fwd_Loop?'Jog_Fwd_Loop':'Walk_Loop');
-      if(WR.cur)WR.cur.timeScale=(WR.walkSpeed<0?-1:1)*(K.sprint?1.18:.94);}
+      if(WR.cur)WR.cur.timeScale=(WR.walkSpeed<0?-1:1)*clamp(Math.abs(WR.walkSpeed)/3.9,.54,1.86);}
     else if(!forward||Math.abs(WR.walkSpeed)>.25)wrClipIf(wrIdleClip());}
   return moved;}
 function wrInteract(){
@@ -3236,7 +3265,7 @@ if(RACE){$('heatRow').style.display='none';$('bRace').textContent='Старт г
   document.querySelector('#intro p').textContent='Проведи колонну по ночной трассе до финиша. По двум полосам в твою сторону едут попутные машины, по двум встречным летит встречка. Перестраивай колонну (F), чтобы никто не влетел в машину. Сзади будут догонять Black Vultures, отстреливайся (R). Награда идёт в уважение клуба.';
   if(MOUNTAIN){
     $('bRace').textContent='Ночной серпантин';$('bRace').classList.remove('main');$('bMountain').textContent='Старт на перевале';$('bMountain').classList.add('main');
-    document.querySelector('#intro h1 span').textContent='0.30 · горный перевал';
+    document.querySelector('#intro h1 span').textContent='0.31 · горный перевал';
     document.querySelector('#intro p').textContent='Отдельная лесная трасса: подъёмы, повороты, гребни и обочины, по которым можно проехать. До неё можно доехать из западного леса города.';
     DN.u=.37;
   }}
@@ -3315,9 +3344,8 @@ function knockedOut(){if(RACE){toast('Тебя выбили: +15 секунд ш
   if(WR.on){player.fallen=false;player.manualLean=0;player.lean.rotation.set(0,0,0);syncBike(player,0);
     if(player.offBike)attachRider(player);player.slide=null;WR.on=false;WR.ph='';WR.t=0;WR.parkT=0;}}
 function crash(c){
-  if(c?.soft)return;
   if(!c||WR.on||crashCd>0)return;
-  const tier=impactTier(c);
+  const tier=impactTier(c);if(tier==='courtesy')return;
   if(tier==='bump'){if(c.normal>1.6){crashCd=.14;shake=Math.max(shake,.1);sfx(.11);}return;}
   crashCd=tier==='split'?.9:.62;addHeat(tier==='split'?4:2);
   if(startWreck(c))player.speed*=tier==='split'?.65:.74;else player.speed*=.38;
@@ -3512,7 +3540,7 @@ function frame(){requestAnimationFrame(frame);if(paused){clock.getDelta();return
     const contact=stepPlayerDrive(player,K,dt);
     const drift=Math.abs(wrapA(player.h-player.vh));
     if(drift>.22&&player.speed>7&&Math.random()<.7)emit(smokeP,player.x-Math.sin(player.vh)*1.1+rnd(-.3,.3),.4,player.z-Math.cos(player.vh)*1.1+rnd(-.3,.3),.4,.9,.8,2.6);
-    if(contact&&!contact.soft)crash(contact);
+    if(contact)crash(contact);
     if(hitPoles(player))shake=Math.max(shake,.2);
     if(player.speed>0)trailPush(club,player.x,player.z);else if(player.speed<0){const t=club.trail;while(t.length>10){const L=t[t.length-1],P=t[t.length-2];if((player.x-L.x)*(L.x-P.x)+(player.z-L.z)*(L.z-P.z)<0)t.pop();else break;}}
   }
