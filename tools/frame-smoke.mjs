@@ -47,7 +47,7 @@ function run(hash,scenario='') {
    innerWidth:1280,innerHeight:800,devicePixelRatio:1,navigator:{maxTouchPoints:0},performance:{now:()=>now},Math:math,
    setTimeout:nop,clearTimeout:nop,setInterval:nop,requestAnimationFrame(fn){raf.push(fn);},localStorage:{getItem:()=>stored?JSON.stringify(stored):null,removeItem:nop,setItem:nop},
    addEventListener(type,fn){K.set(type,fn);},console:{warn:nop,log:nop}};
- vm.runInNewContext(scenario?moduleText.replace('window.__G={','window.__fixture={rects,addRect,makeUnit,resetTrail,trackAt,trackNear,raceBodyDepth,raceTrafficSegment,districtOf,navVia,blocked,raceDepth,cityPassProbe,CITY_EDGE037,onWorld,onWalk,curbSupport};window.__G={'):moduleText,ctx,{filename:'index.html:module'});
+ vm.runInNewContext(scenario?moduleText.replace('window.__G={','window.__fixture={rects,addRect,makeUnit,makeBike,resetTrail,trackAt,trackNear,raceBodyDepth,raceTrafficSegment,districtOf,navVia,blocked,raceDepth,cityPassProbe,CITY_EDGE037,onWorld,onWalk,curbSupport};window.__G={'):moduleText,ctx,{filename:'index.html:module'});
  assert(window.__G?.player&&renders>0,hash||'city first frame');
  document.getElementById(scenario==='roster-saved'?'bCont':hash==='#mountain'?'bMountain':hash==='#race'?'bRace':'bNew').click();
  document.getElementById('dbg').style.display='block';
@@ -196,6 +196,17 @@ function run(hash,scenario='') {
    for(let q=0;q<38;q++)G.syncBike(p,1/60);
    assert(p.wheels[0].rotation.y>.1&&Math.abs(p.wheels[0].rotation.y-p.bar.rotation.y)<1e-9);
    assert(Math.abs(p.fixedAxles[0].rotation.y-p.bar.rotation.y)<1e-9&&p.fixedAxles[0].rotation.x===0);
+   const fork=p.body.getObjectByName('FrontFork:original-surfaces');
+   assert(fork&&p.nativeFork038.group===fork&&p.nativeFork038.pieces.length===1&&fork.children.every(o=>o.userData.originalFork038));
+   assert(!p.body.getObjectByName('FrontFork:anchored-crown')&&!p.body.getObjectByName('FrontFork:telescoping-stanchions'));
+   assert(Math.abs(p.nativeFork038.yaw-p.bar.rotation.y)<.0015,'only original fallback-angle tubes steer');
+   for(const style of ['chopper','bobber','bagger']){
+     const b=X.makeBike({style,tank:0x202021});b.x=9;b.z=-93;b.steer=-.9;b.speed=8;const g=b.nativeFork038.group;
+     assert.equal(g.children.length,1);assert(!b.body.getObjectByName('FrontFork:anchored-crown'));
+     assert(!b.body.getObjectByName('FrontFork:telescoping-stanchions')&&b.fixedAxles[0].children.length===(style==='chopper'?0:1));
+     for(let j=0;j<50;j++)G.syncBike(b,1/60);
+     assert(b.nativeFork038.yaw<-.10&&Math.abs(b.nativeFork038.yaw-b.wheels[0].rotation.y)<.0015&&b.fixedAxles[0].rotation.x===0);
+   }
    console.log('ok: 2 navigable gates, genuine physical border and 70 skyline boxes out of all playable shoulders; fallback front and tail mounted',JSON.stringify({spots:trees.length,species:species.size}));return;
  }
  if(scenario==='roster-saved'||scenario==='roster-new'){

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Iron Convoy MC — 0.37</title>
+<title>Iron Convoy MC — 0.38</title>
 <meta name="claude:search" content="Браузерная 3D-игра про мотоклуб: игрок ведёт колонну чопперов, бэггеров и мотоциклов с колясками по ночному городу, собирает байкеров-одиночек, держит строй и отстреливается от враждебного клуба Black Vultures. Есть трафик, сбиваемые фонари, бонусы, задания, погони и сохранение в гараже клубхауса. Похоже на аркадный байкерский экшен в духе GTA.">
 <style>
 /* VOICE: ночной байкерский клуб, грубо и тепло
@@ -170,7 +170,7 @@ body.mob #mHand{right:168px;bottom:120px;width:56px;height:56px;border:2px solid
 </style>
 <div id="loader"><div>IRON CONVOY<small id="ldtxt">Загружаю 3D-модели…</small><div class="ldb"><button id="ldRe">Обновить страницу</button><button id="ldGo">Играть так</button></div></div></div>
 <div id="intro"><div class="card">
-  <h1>IRON CONVOY<span>версия 0.37 · колонна против Black Vultures</span></h1>
+  <h1>IRON CONVOY<span>версия 0.38 · колонна против Black Vultures</span></h1>
   <p>Собирай одиночек, держи строй и выполняй задания. Black Vultures патрулируют город и охраняют свой клубхаус. Авария рассыпает колонну: если быстро не собрать строй, кто-то потеряется в городе. Машину перед собой можно расстрелять. Прогресс сохраняется, только если колонна заехала в гараж клубхауса целой.</p>
   <p id="visualLoad" hidden></p><div class="btns"><button class="main" id="bCont" style="display:none">Продолжить</button><button id="bNew">Новая игра</button><button id="bRace">Гонка по трассе</button><button id="bMountain">Горный перевал</button></div>
   <small id="mload">Загружаю 3D-модели байков…</small>
@@ -868,19 +868,11 @@ function stockStaticAxle(d,i,w){
   const [,width,,iron]=chooseRotor(d,i),a=new THREE.Group();
   a.name=i?'rear-axle-hardware':'front-axle-hardware';a.userData.fixedAxle=i+1;
   a.position.copy(w.position);a.rotation.order='YXZ';
+  if(!i)return a;
   const r=w.userData.r,size=width*.5,cal=V(size*.72,r*.33,-r*.30);
-  const material=new THREE.MeshStandardMaterial({name:'stationary034:fork-caliper',color:iron,metalness:.55,roughness:.44});
-  const block=box(a,.078,r*.22,r*.20,cal.x,cal.y,cal.z,material,-.29);
-  block.userData.domain='stationary-caliper';
-  if(!i){
-    const sy=Math.max(r*.73,Math.min(r*1.20,d.bar[0]-w.position.y-.33)),sz=-r*.35,sep=size+.062;
-    for(const k of [-1,1]){
-      rod(a,V(k*sep,-.025,-.012),V(k*(sep-.011),sy,sz),.031,M.chrome);
-      rod(a,V(k*(sep+.006),r*.17,-.049),V(k*(sep-.004),r*.61,-r*.16),.038,material);
-    }
-    rod(a,V(-sep,sy,sz),V(sep,sy,sz),.024,material);
-    a.userData.fork36=true;a.userData.forkLower=[sep-.011,sy,sz];}
-  else rod(a,V(-size-.027,.015,0),V(size+.033,.015,0),.028,material);
+  const material=new THREE.MeshStandardMaterial({name:'stationary034:rear-caliper',color:iron,metalness:.55,roughness:.44});
+  box(a,.078,r*.22,r*.20,cal.x,cal.y,cal.z,material,-.29);
+  rod(a,V(-size-.027,.015,0),V(size+.033,.015,0),.028,material);
   mergeInto(a);a.traverse(o=>{if(o.isMesh){o.castShadow=true;o.userData.domain='stationary-axle';}});
   return a;
 }
@@ -1008,48 +1000,130 @@ function bikeTailMount(body,ideal,fender){
 function bikeFenderKind(d){
   return d===MODEL_DEFS.fatboy||d===MODEL_DEFS.iron883?'bobber':d===MODEL_DEFS.chopper?'chopper':null;
 }
-/* The low part of the front assembly owns these narrow axle/fork triangles.
-   Preserve headlamps and actual front mudguard geometry above the wheel profile. */
-/* Supported top and bottom fork ends; swept visual struts telescope, they never rotate with the tyre. */
-function makeForkLink036(body,bar,w,carrier){
-  const mesh=new THREE.InstancedMesh(new THREE.CylinderGeometry(.027,.030,1,8),M.chrome,2),crown=new THREE.Group();
-  mesh.name='FrontFork:telescoping-stanchions';mesh.frustumCulled=false;mesh.userData.frontFork=true;
-  const cy=Math.max(w.position.y+(w.userData.r||.56)*1.02,bar[0]-.185),cz=bar[1]+.084,origin=V(0,cy,cz);
-  const seatBody=body.children.filter(o=>o.isMesh),ray=new THREE.Raycaster();body.updateMatrixWorld(true);
-  let contact=null,dist=Infinity;
-  for(const dy of [0,.048,-.048,.094,-.094])for(const dz of [0,.079,-.079,.158]){
-    ray.set(V(3,cy+dy,cz+dz),V(-1,0,0));
-    const q=ray.intersectObjects(seatBody,false)[0]?.point;if(!q||Math.abs(q.x)>.43)continue;
-    const e=q.distanceTo(origin);if(e<dist){contact=q;dist=e;}}
-  const fitted=!!contact;contact??=V(0,bar[0]-.025,bar[1]+.015);
-  const crownW=Math.max(.11,carrier.userData.forkLower?.[0]||.16)-.01,material=M.chrome;
-  rod(crown,V(-crownW,cy,cz),V(crownW,cy,cz),.043,material);
-  rod(crown,V(0,cy,cz),contact,.046,M.black);
-  for(const s of [-1,1])box(crown,.098,.088,.12,s*crownW,cy,cz,material);
-  mergeInto(crown);crown.name='FrontFork:anchored-crown';crown.userData.socket=contact.toArray();crown.userData.fitted=fitted;body.add(crown,mesh);
-  mesh.userData.top=[crownW,cy,cz];return mesh;
-}
-function updateFrontFork036(b){
-  const m=b.frontFork,q=b.fixedAxles?.[0];if(!m||!q?.userData.forkLower)return;
-  const p=m.userData.top,d=q.userData.forkLower,
-    b0=b.frontForkWork||(b.frontForkWork={a:V3(),t:V3(),u:V3(),o:new THREE.Object3D()}),y=q.rotation.y,
-    sn=Math.sin(y),cs=Math.cos(y);
-  for(let i=0;i<2;i++){
-    const s=i?1:-1,a=b0.a.set(q.position.x+s*d[0]*cs+d[2]*sn,q.position.y+d[1],q.position.z-s*d[0]*sn+d[2]*cs),
-      t=b0.t.set(s*p[0],p[1],p[2]),u=b0.u.subVectors(t,a),o=b0.o;
-    o.position.copy(a).addScaledVector(u,.5);o.scale.set(1,Math.max(.02,u.length())+.069,1);
-    o.quaternion.setFromUnitVectors(UP,u.normalize());o.updateMatrix();m.setMatrixAt(i,o.matrix);}
-  m.instanceMatrix.needsUpdate=true;
-}
-function archivedFrontTube(d,P,t,id,nm){
-  const role=id+' '+nm;if(!/fork|suspens|stanchion|slider|front.*shock/i.test(role)||/light|lamp|fender|mudguard|tire|tyre|rim|wheel/i.test(role))return false;
-  const [ay,az,r]=stockAxle(d,0),w=chooseRotor(d,0)[1]*.5;
-  for(let j=0;j<3;j++){
-    const i=t*3+j,y=P.getY(i),z=P.getZ(i),x=Math.abs(P.getX(i));
-    if(y<ay-.045||y>ay+r*.79||z<az-r*.33||z>az+r*.223||x<w*.59||x>w+.177)return false;
+/* ===== 0.38 · articulate only the triangles from the original front end ===== */
+const FORK038={
+  seventy2:[1.27,.505,.43,1.09,.171,.252],
+  fatboy:[1.38,.430,.47,1.034,.165,.291],
+  iron883:[1.225,.435,.40,.863,.126,.209],
+  chopper:[1.211,.222,.335,.953,.098,.193],
+  electra:[1.30,.574,.35,1.081,.162,.267],
+  police:[1.23,.605,.405,1.057,.161,.272]
+};
+// Lower factory islands that shared a material with rim/spoke fragments.
+// Island IDs are minimum triangle ordinals in the original packed primitive.
+const FORK_ISLAND038={
+  chopper:{MaterialStandart__Instance:[30235,[20746,20784,20808,20938,20980,21076],[.09351,1.18006,.23444]]},
+  seventy2:{texture3aluminium:[552,[132,340],[.11763,.65661,.77813]],chrome:[15930,[10277,11959],[.10797,.73933,.75251]]},
+  electra:{bron__env_22_spec:[547,[297,473],[-.13748,.40028,1.02231]],bron__env_18_spec:[818,[24,32],[-.13350,1.11630,.63231]]}
+};
+function exactNativeFork038(k,nm,P){
+  const d=FORK_ISLAND038[k]?.[nm];if(!d||P.count!==d[0]*3)return null;
+  // Ordinal fingerprints of the unmodified pack, independent of GLTF loader mesh aliases.
+  const [n,ids,anchor]=d,i=ids[0]*3;
+  if(Math.hypot(P.getX(i)-anchor[0],P.getY(i)-anchor[1],P.getZ(i)-anchor[2])>.008)return null;
+  const parent=new Int32Array(n),matches=new Map(),keep=new Uint8Array(n);
+  for(let i=0;i<n;i++)parent[i]=i;
+  const root=i=>{while(parent[i]!==i){parent[i]=parent[parent[i]];i=parent[i];}return i;};
+  for(let t=0;t<n;t++)for(let v=0;v<3;v++){
+    const i=t*3+v,q=Math.round(P.getX(i)*7000)+','+Math.round(P.getY(i)*7000)+','+Math.round(P.getZ(i)*7000),orig=matches.get(q);
+    if(orig===undefined)matches.set(q,t);
+    else{const a=root(t),b=root(orig);if(a!==b)parent[Math.max(a,b)]=Math.min(a,b);}
   }
-  return true;
+  const confirmed=new Set(ids.filter(x=>root(x)===x));
+  for(let i=0;i<n;i++)if(confirmed.has(root(i)))keep[i]=1;
+  return keep;
 }
+function forkFade038(x,l,h){const u=Math.min(1,Math.max(0,(x-l)/(h-l)));return u*u*(3-2*u);}
+function nativeForkWeight038(profile,axle,x,y,z){
+  const [ty,tz,by,bz,w,xx]=profile,a=Math.abs(x);
+  if(y<by-.19||y>=ty||a>=xx||z<Math.min(tz,bz)-w||z>axle[1]+.25)return 0;
+  const u=Math.min(1,Math.max(0,(ty-y)/Math.max(.25,ty-by))),line=tz+(bz-tz)*u;
+  const steerWeight=1-forkFade038(Math.abs(z-line),w*.53,w),
+    linkWeight=(1-forkFade038(Math.hypot(y-axle[0],z-axle[1]),.131,.247))*(1-forkFade038(y,by+.15,by+.28));
+  const lateral=forkFade038(a,.023,.049)*(1-forkFade038(a,xx-.037,xx));
+  return Math.max(steerWeight,linkWeight)*lateral*forkFade038(ty-y,0,.39)*(1-forkFade038(by-y,.11,.19));
+}
+function nativeForkGroup038(profile,axle){
+  const g=new THREE.Group();g.name='FrontFork:original-surfaces';g.userData={nativeFork038:true,profile,axle};return g;
+}
+function finishNativeFork038(g,chassis){
+  // modelBody already assigns a common paint to every replaceable paint surface.
+  const paints=new Map();
+  for(const o of g.children)if(o.material.name==='paint'){
+    const m=o.material,key=[m.color.getHex(),m.roughness,m.metalness,m.side].join('/');
+    if(paints.has(key))o.material=paints.get(key);else paints.set(key,m);
+  }
+  mergeInto(g);
+  const {profile,axle}=g.userData,weld=new Map(),p=[],weight=[],tri=[],look=(x,y,z)=>[x,y,z].map(v=>Math.round(v*100000)).join('/');
+  const meshList=g.children.map(o=>{
+    const geo=o.geometry,P=geo.attributes.position,I=new Uint32Array(P.count);
+    for(let i=0;i<P.count;i++){
+      const x=P.getX(i),y=P.getY(i),z=P.getZ(i),key=look(x,y,z);
+      let j=weld.get(key);if(j===undefined){j=p.length;weld.set(key,j);p.push([x,y,z]);weight.push(nativeForkWeight038(profile,axle,x,y,z));}
+      I[i]=j;
+    }
+    for(let i=0;i<I.length;i+=3){
+      for(const [a,b] of [[I[i],I[i+1]],[I[i+1],I[i+2]],[I[i+2],I[i]]]){
+        if(a===b)continue;
+        const A=p[a],B=p[b],r=Math.hypot(A[0]-B[0],A[1]-B[1],A[2]-B[2]);
+        tri.push(a,b,r*4.2);
+      }}
+    return [o,I];
+  });
+  // A duplicated point on a stationary body panel must stay on the same world vertex.
+  for(const o of chassis.children)if(o.isMesh){
+    const P=o.geometry.attributes.position;
+    for(let i=0;i<P.count;i++){const j=weld.get(look(P.getX(i),P.getY(i),P.getZ(i)));if(j!==undefined)weight[j]=0;}
+  }
+  // Limit differential movement along actual welded edges. This only trims pose
+  // weights, never rest geometry, and keeps a hard blend across thin scanned tubes
+  // from unraveling a single stock triangle when the spring travels.
+  for(let q=0;q<18;q++){
+    let changed=false;
+    for(let k=q%2?tri.length-3:0;k>=0&&k<tri.length;k+=q%2?-3:3){
+      const a=tri[k],b=tri[k+1],lim=tri[k+2],d=weight[a]-weight[b];
+      if(d>lim+1e-6){weight[a]=weight[b]+lim;changed=true;}
+      else if(d<-lim-1e-6){weight[b]=weight[a]+lim;changed=true;}
+    }
+    if(!changed)break;
+  }
+  for(const [o,I] of meshList){
+    const geo=o.geometry,W=new Float32Array(I.length);
+    for(let i=0;i<I.length;i++)W[i]=weight[I[i]];
+    geo.setAttribute('originalForkWeight',new THREE.BufferAttribute(W,1));geo.computeBoundingSphere();geo.boundingSphere.radius+=.25;
+    o.name='FrontFork:surface';o.userData.originalFork038=true;
+  }
+}
+function bindNativeFork038(g){
+  if(!g)return null;
+  const pieces=[];
+  for(const o of g.children){
+    const source=o.geometry; if(!source?.attributes.originalForkWeight)continue;
+    o.geometry=source.clone();
+    const P=o.geometry.attributes.position,N=o.geometry.attributes.normal;
+    P.setUsage(THREE.DynamicDrawUsage);if(N)N.setUsage(THREE.DynamicDrawUsage);
+    pieces.push({P,N,base:source.attributes.position.array,normal:source.attributes.normal?.array,weight:source.attributes.originalForkWeight.array});
+  }
+  return {group:g,pieces,yaw:NaN,rise:NaN};
+}
+function updateNativeFork038(b){
+  const d=b.nativeFork038,a=b.fixedAxles?.[0],w=b.wheels?.[0];
+  if(!d||!a||!w||b.root.visible===false)return;
+  const yaw=a.rotation.y,rise=a.position.y-w.userData.axleY;
+  if(Math.abs(yaw-d.yaw)<.00075&&Math.abs(rise-d.rise)<.00065)return;
+  d.yaw=yaw;d.rise=rise;const s=Math.sin(yaw),c=Math.cos(yaw),z0=w.position.z;
+  for(const {P,N,base,normal,weight} of d.pieces){
+    const v=P.array,n=N?.array;
+    for(let i=0,k=0;i<weight.length;i++,k+=3){
+      const w=weight[i];if(w===0)continue;
+      const x=base[k],y=base[k+1],z=base[k+2]-z0;
+      v[k]=x+w*(x*(c-1)+z*s);v[k+1]=y+w*rise;v[k+2]=z+z0+w*(z*(c-1)-x*s);
+      if(n){const x=normal[k],z=normal[k+2];n[k]=x+w*(x*(c-1)+z*s);n[k+2]=z+w*(z*(c-1)-x*s);}
+    }
+    P.needsUpdate=true;if(N)N.needsUpdate=true;
+  }
+}
+/* The carrier only provides the nonspinning reference, not a second set of visible forks. */
 function oldWheelInside036(d,P,t,refs,id,nm){
   const tag=id+' '+nm;if(/fork|strut|caliper|fender|mudguard|spring|shock|swingarm|guardabarros/.test(tag.toLowerCase()))return 0;
   for(let i=0;i<2;i++){
@@ -1078,29 +1152,38 @@ function buildTpl(g,d){
   const tpl=new THREE.Group(),stand=new THREE.Group();stand.userData.stand=1;
   const fatPaint=d===MODEL_DEFS.fatboy?new THREE.MeshStandardMaterial({name:'paint',color:0xffffff,roughness:.37,metalness:.55}):null;
   w.updateMatrixWorld(true);
-  const refs=[stockAxle(d,0),stockAxle(d,1)], audit={kept:0,trimmed:0,archivedFront:0,suppressed:[0,0],rotatingImported:0,protected:[],source:0};
+  const refs=[stockAxle(d,0),stockAxle(d,1)], key=Object.keys(MODEL_DEFS).find(k=>MODEL_DEFS[k]===d),
+    fork=nativeForkGroup038(FORK038[key],refs[0]),
+    audit={kept:0,trimmed:0,nativeFork:0,nativeRecovered:0,suppressed:[0,0],rotatingImported:0,protected:[],source:0};
   w.traverse(o=>{
     if(!o.isMesh)return;
     let geo=gClone(o.geometry);geo.applyMatrix4(o.matrixWorld);
     if(geo.index){const old=geo;geo=old.toNonIndexed();old.dispose();}
-    const P=geo.attributes.position,{nm,id}=tags.get(o),parts=[[],[],[]],c=packedPartRoles(P,id,nm,refs,d);
+    const P=geo.attributes.position,{nm,id}=tags.get(o),parts=[[],[],[],[],[]],c=packedPartRoles(P,id,nm,refs,d),
+      original=exactNativeFork038(key,nm,P), fixed=/headlight|brakelight|brakelamp|lamp|vehiclelights|glass|indicator|gauge|speed|logo/i.test(id+' '+nm);
     audit.source+=P.count/3;
     if(c.protectedRaw)audit.protected.push([id,nm,P.count/3]);
     for(let t=0;t<P.count/3;t++){
-      if(archivedFrontTube(d,P,t,id,nm)){audit.trimmed++;audit.archivedFront++;continue;}
-      const gate=c.res[t]||wheelVolumeCut(d,P,t,refs,id,nm)||oldWheelInside036(d,P,t,refs,id,nm);if(gate){audit.suppressed[gate-1]++;continue;}
+      const native=!!original?.[t],gate=c.res[t]||wheelVolumeCut(d,P,t,refs,id,nm)||oldWheelInside036(d,P,t,refs,id,nm);
+      if(gate&&!native){audit.suppressed[gate-1]++;continue;}
+      if(gate)audit.nativeRecovered++;
       const x=(P.getX(3*t)+P.getX(3*t+1)+P.getX(3*t+2))/3,y=(P.getY(3*t)+P.getY(3*t+1)+P.getY(3*t+2))/3,
             z=(P.getZ(3*t)+P.getZ(3*t+1)+P.getZ(3*t+2))/3;
-      if(!c.protectedRaw&&d.cut.some(q=>z>q[0]&&z<q[1]&&y>q[2]&&y<q[4]&&Math.abs(x)>=q[3])){audit.trimmed++;continue;}
+      if(!native&&!c.protectedRaw&&d.cut.some(q=>z>q[0]&&z<q[1]&&y>q[2]&&y<q[4]&&Math.abs(x)>=q[3])){audit.trimmed++;continue;}
       const panel=fatPaint&&!c.protectedRaw&&(y>.86&&y<1.43&&z>-.25&&z<.48&&Math.abs(x)<.31||
         y>.65&&y<.85&&z<-1.02&&Math.abs(x)<.19||y>.68&&y<.89&&z>.90&&Math.abs(x)<.14);
-      parts[panel?2:!c.protectedRaw&&x>.10&&y<.26&&z>-.8&&z<.6?1:0].push(t);audit.kept++;
+      const front=!fixed||native;
+      let movement=false;
+      if(front)for(let j=0;j<3;j++){
+        const i=t*3+j;if(nativeForkWeight038(fork.userData.profile,refs[0],P.getX(i),P.getY(i),P.getZ(i))>0){movement=true;break;}}
+      if(movement)audit.nativeFork++;
+      parts[movement?(panel?4:3):panel?2:!c.protectedRaw&&x>.10&&y<.26&&z>-.8&&z<.6?1:0].push(t);audit.kept++;
     }
     const flip=o.matrixWorld.determinant()<0;
-    for(let k=0;k<3;k++)if(parts[k].length)(k===1?stand:tpl).add(new THREE.Mesh(sliceBodyMesh(geo,parts[k],flip),k===2?fatPaint:o.material));
+    for(let k=0;k<parts.length;k++)if(parts[k].length)(k>2?fork:k===1?stand:tpl).add(new THREE.Mesh(sliceBodyMesh(geo,parts[k],flip),k===2||k===4?fatPaint:o.material));
     geo.dispose();
   });
-  bakeVC(tpl);mergeInto(tpl);
+  bakeVC(tpl);mergeInto(tpl);bakeVC(fork);finishNativeFork038(fork,tpl);tpl.add(fork);
   if(stand.children.length){bakeVC(stand);mergeInto(stand);tpl.add(stand);}
   tpl.userData.partAudit=audit;
   const wheels=[makeStockRotor(d,0),makeStockRotor(d,1)];
@@ -1109,7 +1192,7 @@ function buildTpl(g,d){
   if(shell)tpl.add(shell);
   bikeTailMount(tpl,[refs[1][0]+refs[1][2]*.87,refs[1][1]-.28],shell);
   const front=stockStaticAxle(d,0,wheels[0]),rear=stockStaticAxle(d,1,wheels[1]);
-  tpl.add(front,rear,wheels[0],wheels[1]);makeForkLink036(tpl,d.bar,wheels[0],front);
+  tpl.add(front,rear,wheels[0],wheels[1]);
   // ape hangers
   const ap=new THREE.Group(),grip=gripOf(d),[gx,gy,gz]=grip,[by,bz]=d.bar;
   const rise=gy-by,u=gx-.119;
@@ -1130,13 +1213,16 @@ function makeBody(o,st,S){
     for(let k=0;k<16;k++){const a=k/16*Math.PI*2,sx=(k%2?.035:-.035);rod(w,V(sx,Math.sin(a)*.08,Math.cos(a)*.08),V(-sx*.5,Math.sin(a+.25)*.36,Math.cos(a+.25)*.36),.007,M.chrome);}
     mergeInto(w);body.add(w);wheels.push(w);}
   paint.side=THREE.DoubleSide;
-  front.name='FrontFork:procedural';front.position.copy(wheels[0].position);front.userData.fixedAxle=1;front.userData.keep=true;front.userData.fork36=true;const leg=.14*S.fw+.063;front.userData.forkLower=[leg-.022,S.hy-.10-.56,S.hz+.12-S.fz];
+  front.name='front-axle-reference';front.position.copy(wheels[0].position);front.userData.fixedAxle=1;front.userData.keep=true;
+  const fork=nativeForkGroup038([S.hy+.085,S.hz+.04,.56,S.fz,.155,.30],[.56,S.fz,.56]);
   ap.position.set(0,S.hy,S.hz);ap.name='FrontBar:procedural';ap.userData.keep=true;ap.userData.bar=true;
-  if(st!=='chopper')front.add(new THREE.Mesh(new THREE.CylinderGeometry(.63,.63,.30,16,1,true,Math.PI*.20,Math.PI*.56).rotateZ(Math.PI/2),paint));
+  if(st!=='chopper'){
+    const mudguard=new THREE.Mesh(new THREE.CylinderGeometry(.63,.63,.30,16,1,true,Math.PI*.20,Math.PI*.56).rotateZ(Math.PI/2),paint);
+    front.add(mudguard);}
   rod(body,V(0,1.02,-.5),V(0,S.hy,S.hz),.05,M.black);rod(body,V(0,S.hy,S.hz),V(0,.42,.36),.05,M.black);
-  const F=(x,y,z)=>V(x,y-.56,z-S.fz),A=(x,y,z)=>V(x,y-S.hy,z-S.hz);
+  const A=(x,y,z)=>V(x,y-S.hy,z-S.hz);
   for(const s of [-1,1]){
-    rod(front,F(s*(leg-.022),S.hy-.10,S.hz+.12),F(s*leg,.56,S.fz),st==='chopper'?.032:.046,M.chrome);
+    rod(fork,V(s*.11,S.hy+.04,S.hz+.04),V(s*.11,.56,S.fz),st==='chopper'?.032:.045,M.chrome);
     rod(body,V(s*.12,.56,-.86),V(s*.12,.48,-.1),.035,M.black);rod(body,V(s*.12,.56,-.86),V(s*.1,.96,-.45),.03,M.black);
     rod(ap,A(s*.1,S.hy+.06,S.hz),A(s*S.bar[0],S.bar[1],S.bar[2]),.025,M.chrome);
     rod(ap,A(s*S.bar[0],S.bar[1],S.bar[2]),A(s*S.grip[0],S.grip[1],S.grip[2]),.032,M.black);}
@@ -1155,14 +1241,15 @@ function makeBody(o,st,S){
   } else if(st==='chopper'){rod(body,V(0,1.0,-.95),V(0,1.78,-1.02),.025,M.chrome);if(Math.random()<.5)for(const s of [-1,1])box(body,.18,.3,.42,s*.3,.96,-.76,mat(0x2a1a10,.7,0));}
   sph(body,.13,0,hlY,hlZ,M.head);
   mergeInto(body);body.traverse(o=>{if(o.isMesh)o.castShadow=true;});
-  const shell=bikeRearFender([.56,-.86,.56],.30,st,paint);body.add(shell);bikeTailMount(body,[1.12,-1.16],shell);makeForkLink036(body,[S.hy,S.hz],wheels[0],front);
+  const shell=bikeRearFender([.56,-.86,.56],.30,st,paint);body.add(shell);bikeTailMount(body,[1.12,-1.16],shell);
+  finishNativeFork038(fork,body);body.add(fork);
   return {body,wheels,hl:[hlY,hlZ]};}
 function modelBody(key,tank){const body=MODELS[key].tpl.clone(true),wheels=[];const pm=new THREE.MeshStandardMaterial({color:tank,metalness:.45,roughness:.28,vertexColors:true});
   body.traverse(o=>{if(o.userData.wheel)wheels[o.userData.axle]=o;if(o.isMesh&&o.material.name==='paint'){if(MODEL_DEFS[key].black){}else o.material=pm;}});
   return {body,wheels,hl:MODEL_DEFS[key].hl};}
 function setBody(b,key){
   const phase=b.wheels?.map(w=>w.rotation.x)||[];
-  if(b.body)b.lean.remove(b.body);if(b.rg)b.lean.remove(b.rg);
+  if(b.body){for(const o of b.nativeFork038?.group.children||[])o.geometry.dispose();b.lean.remove(b.body);}if(b.rg)b.lean.remove(b.rg);
   const S=STY[b.style],d=key?MODEL_DEFS[key]:null;
   const r=key?modelBody(key,b.tank):makeBody({tank:b.tank},b.style,S);b.bar=null;r.body.traverse(o=>{if(o.userData.bar)b.bar=o;});
   b.body=r.body;b.wheels=r.wheels;b.shape=null;b.fixedAxles=[];r.body.traverse(o=>{if(o.userData.fixedAxle)b.fixedAxles[o.userData.fixedAxle-1]=o;});
@@ -1175,7 +1262,7 @@ function setBody(b,key){
   b.rg=rd.g;b.patch=rd.patch;b.patch.visible=b.patchOn;b.lean.add(rd.g);
   if(b.ch){const rz=b.lean.rotation.z;b.lean.rotation.z=0;b.root.updateMatrixWorld(true);poseRider(b);b.lean.rotation.z=rz;}
   dimSpots(b.root);b.stand=null;b.body.traverse(o=>{if(o.userData.stand){b.stand=o;o.visible=false;}});
-  b.frontFork=b.body.getObjectByName('FrontFork:telescoping-stanchions');updateFrontFork036(b);
+  b.nativeFork038=bindNativeFork038(b.body.getObjectByName('FrontFork:original-surfaces'));updateNativeFork038(b);
   b.hg.position.set(0,r.hl[0],r.hl[1]+.1);
   b.tailMount=b.body.getObjectByName('BikeFrame:tail-socket');b.tailMount.add(b.tg);b.tg.position.fromArray(b.tailMount.userData.lens);
   b.rv.position.set(0,-.060,.021);b.modelKey=key;}
@@ -2832,7 +2919,7 @@ function syncBike(b,dt){
     b.lean.rotation.z=v;b.lean.rotation.x*=Math.exp(-dt*9);b.y=fallenY(b,v);
     b.lean.position.y=0;b.root.position.y=b.y;
     for(let i=0;i<(b.wheels?.length||0);i++){const w=b.wheels[i];if(w.userData?.axleY!==undefined)w.position.y=w.userData.axleY;if(b.fixedAxles?.[i])b.fixedAxles[i].position.y=w.position.y;}
-    if(b.frontFork)updateFrontFork036(b);return;}
+    if(b.nativeFork038)updateNativeFork038(b);return;}
   const sf=Math.min(1,Math.abs(b.speed)/13);
   if(b.bar){const steer=b.offBike?0:b.steer*(.102+.13*(1-sf));b.bar.rotation.y+=(steer-b.bar.rotation.y)*(1-Math.exp(-(8-2*sf)*dt));}
   if(b.wheels[0]&&(b.bar||b.wheels[0].userData.certifiedRotor))b.wheels[0].rotation.y=b.bar?.rotation.y||0;
@@ -2862,7 +2949,7 @@ function syncBike(b,dt){
     else if(pose.support&&w.userData.axleY!==undefined&&b.manualLean===undefined){const p=b.lean.rotation.x;
       w.position.y=(pose.support[i]+w.userData.axleY-b.y-b.lean.position.y+w.position.z*Math.sin(p))/Math.max(.68,Math.cos(p)*Math.cos(b.lean.rotation.z));}
     const fixed=b.fixedAxles?.[i];if(fixed){fixed.position.y=w.position.y;fixed.rotation.y=w.rotation.y;}}
-  if(b.frontFork)updateFrontFork036(b);
+  if(b.nativeFork038)updateNativeFork038(b);
 }
 function stepPlayerDrive(b,K,dt){
   const s=(K.left?1:0)-(K.right?1:0),f=Math.min(1,Math.abs(b.speed)/13);
@@ -4766,7 +4853,7 @@ if(RACE){$('heatRow').style.display='none';$('bRace').textContent='Старт г
   document.querySelector('#intro p').textContent='Проведи колонну по ночной трассе до финиша. По двум полосам в твою сторону едут попутные машины, по двум встречным летит встречка. Перестраивай колонну (F), чтобы никто не влетел в машину. Сзади будут догонять Black Vultures, отстреливайся (R). Награда идёт в уважение клуба.';
   if(MOUNTAIN){
     $('bRace').textContent='Ночной серпантин';$('bRace').classList.remove('main');$('bMountain').textContent='Старт на перевале';$('bMountain').classList.add('main');
-    document.querySelector('#intro h1 span').textContent='0.37 · горный перевал';
+    document.querySelector('#intro h1 span').textContent='0.38 · горный перевал';
     document.querySelector('#intro p').textContent='Отдельная лесная трасса: подъёмы, повороты, гребни и обочины, по которым можно проехать. Отдельный длинный маршрут. В городе есть свой западный перевал между Литейным и Даунтауном.';
     DN.u=.37;
   }}

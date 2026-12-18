@@ -29,7 +29,7 @@ const source=helper+ext('function rod(', 'function glowSprite(')+ext('function g
 const physics=`const MOUNTAIN=false,T=0,wrapA=a=>Math.atan2(Math.sin(a),Math.cos(a)),solidRoll=(_b,w)=>w,
 wrEase=(t,a,b)=>Math.max(0,Math.min(1,(t-a)/(b-a))),fallenY=()=>0;
 const terrainHeight=()=>0,curbSupport=(x,z,r)=>z>.2?.13:0;`+ext('function axlePose(', '// Опоры опрокинутого')+ext('function syncBike(', 'function stepPlayerDrive(');
-const call=new Function('THREE',source+physics+`return {syncBike,model:(key,g)=>{const d=MODEL_DEFS[key];MODELS[key]={tpl:buildTpl(g,d)};return [modelBody(key,0x47494a),modelBody(key,0x503227),d];}};`)(raw);
+const call=new Function('THREE',source+physics+`return {syncBike,bindNativeFork038,updateNativeFork038,model:(key,g)=>{const d=MODEL_DEFS[key];MODELS[key]={tpl:buildTpl(g,d)};return [modelBody(key,0x47494a),modelBody(key,0x503227),d];}};`)(raw);
 const report=[];
 const v=()=>new raw.Vector3();
 function poseTuple(g){g.updateWorldMatrix(true,false);return g.matrixWorld.elements.slice();}
@@ -88,21 +88,100 @@ for(const [name,data] of Object.entries(packed)){
    name+' front steer and lower unsprung fork match, rear not steered');
  assert(q.fixedAxles.every((x,i)=>Math.abs(x.position.y-q.wheels[i].position.y)<1e-9&&Math.abs(x.rotation.x)<1e-12),name+' independent suspension with no rotating caliper');
  if(a.body.getObjectByName('BikeFrame:tail-socket')){
-   q.frontFork=b.body.getObjectByName('FrontFork:telescoping-stanchions');
-   const crown=b.body.getObjectByName('FrontFork:anchored-crown'),mk=new raw.Matrix4(),anc=q.frontFork.userData.top,low=q.fixedAxles[0].userData.forkLower;
-   assert(q.frontFork.parent===b.body&&crown.parent===b.body&&crown.children.length>0&&!q.wheels[0].getObjectByName(q.frontFork.name));
-   // Real transform at both steering extremes and a forced height difference on the stock curb fixture.
+  const fork=b.body.getObjectByName('FrontFork:original-surfaces'),child=a.body.getObjectByName('FrontFork:original-surfaces');
+   assert(fork&&child&&fork.parent===b.body&&child.parent===a.body&&q.fixedAxles[0].children.length===0,
+     name+' original geometry only; empty front carrier is a transform, not an overlay');
+   assert(!b.body.getObjectByName('FrontFork:anchored-crown')&&!b.body.getObjectByName('FrontFork:telescoping-stanchions'));
+   assert(fork.children.length<=4&&fork.children.length&&fork.children.every(o=>o.userData.originalFork038&&!o.isInstancedMesh));
+   const geom=(key,g,d)=>{
+     const root=new raw.Group();root.add(g.scene);if(d.flip)g.scene.rotation.y=Math.PI;root.updateMatrixWorld(true);
+     const bounds=new raw.Box3().setFromObject(root);root.scale.setScalar(2.9/(bounds.max.z-bounds.min.z));root.updateMatrixWorld(true);
+     bounds.setFromObject(root);const center=bounds.getCenter(v());
+     root.position.set(d.keepX?0:-center.x,-bounds.min.y+d.yoff,-center.z);root.updateMatrixWorld(true);
+     const coords=(a,i)=>[a.getX(i),a.getY(i),a.getZ(i)].map(x=>Math.round(x*100000)).join('/');
+     const keyTri=(a,i)=>[coords(a,i),coords(a,i+1),coords(a,i+2)].sort().join('|');
+     const original=new Map(),closedTop=new Map();
+     root.traverse(o=>{if(!o.isMesh||d.hide?.test(o.material.name))return;
+       const f=(o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone()).applyMatrix4(o.matrixWorld),p=f.attributes.position;
+       for(let i=0;i<p.count;i+=3){const t=keyTri(p,i);original.set(t,(original.get(t)||0)+1);}
+       if(key==='chopper')for(const [start,n] of [[20746,38],[20784,24],[20808,96],[20938,42],[20980,96],[21076,26]])
+         for(let i=start;i<start+n;i++)closedTop.set(keyTri(p,i*3),0);});
+     const rendered=new Map();
+     for(const o of [...gather(fork),...b.body.children.filter(o=>o.isMesh)]){
+       const p=o.geometry.attributes.position;
+       for(let i=0;i<p.count;i+=3){const k=keyTri(p,i);rendered.set(k,(rendered.get(k)||0)+1);}}
+     let rawTris=0,full=0,mixed=0,anchored=0;
+     for(const o of fork.children){const p=o.geometry.attributes.position,w=o.geometry.attributes.originalForkWeight;
+       for(let i=0;i<p.count;i+=3){
+         const k=keyTri(p,i);assert(original.has(k),name+' not one new triangle in the fork '+k);
+         assert(rendered.get(k)<=original.get(k),name+' no duplicate visible native triangle '+k);rawTris++;
+       }
+       for(let i=0;i<w.count;i++){const v=w.getX(i);if(v>.93)full++;else if(v>0)mixed++;else anchored++;}
+     }
+     if(key==='chopper')assert([...closedTop.keys()].filter(k=>rendered.has(k)).length>=closedTop.size*.98,
+       'long-rake dark original tubes, sleeves and links preserved even where they overlap the wheel mask');
+     assert(rawTris===audit.nativeFork&&full>15&&mixed>50&&anchored>10,[name,rawTris,full,mixed,anchored].join('/'));
+     return {rawTris,full,mixed,anchored};
+   };
+   function gather(g){const a=[];g.traverse(o=>{if(o.isMesh)a.push(o);});return a;}
+   const native=geom(name,decode(data,raw),d);
+   // Source geometry stays exactly in authored placement at the bind pose, including local material.
+   assert(native.rawTris>75&&[...fork.children].every((o,i)=>o.material===child.children[i].material||o.material.vertexColors));
+   const cant=seenAngle=>{
+     b.body.updateMatrixWorld(true);
+     const r=new raw.Raycaster(),samples=fork.children.flatMap(o=>{const p=o.geometry.attributes.position,w=o.geometry.attributes.originalForkWeight,a=[];
+       for(let i=1;i<p.count;i+=9)if(w.getX(i)>.60)a.push(v().fromBufferAttribute(p,i).addScaledVector(v().fromBufferAttribute(p,i-1).sub(v().fromBufferAttribute(p,i)),.25));return a;});
+     let hits=0;for(let i=0;i<samples.length;i+=Math.max(1,Math.floor(samples.length/45))){
+       const p=samples[i],m=v().set(Math.cos(seenAngle),.027,Math.sin(seenAngle)).normalize();
+       r.set(p.clone().addScaledVector(m,2),m.clone().negate());r.far=2.12;
+       if(r.intersectObjects(fork.children,false).length)hits++;
+     }
+     return hits;
+   };
+   assert(cant(0)>12&&cant(.66)>12&&cant(Math.PI-.64)>12,name+' actual side and both three-quarter original surface ray samples');
+   q.nativeFork038=call.bindNativeFork038(fork);
+   const toKey=(x,y,z)=>[x,y,z].map(v=>Math.round(v*100000)).join('/'),bodyKeys=new Set();
+   for(const o of b.body.children)if(o.isMesh){const P=o.geometry.attributes.position;
+     for(let i=0;i<P.count;i++)bodyKeys.add(toKey(P.getX(i),P.getY(i),P.getZ(i)));}
+   let changed=0,maxLocal=0,greatestRideDelta=0,maxSeam=0,maxStretch=0;
+   function sampleWeld(){
+     for(const {P,base} of q.nativeFork038.pieces)for(let i=0,k=0;i<P.count;i++,k+=3){
+       if(bodyKeys.has(toKey(base[k],base[k+1],base[k+2])))maxSeam=Math.max(maxSeam,
+         Math.hypot(P.getX(i)-base[k],P.getY(i)-base[k+1],P.getZ(i)-base[k+2]));
+       if(i%3===2)for(const [a,b] of [[i,i-1],[i,i-2],[i-1,i-2]]){
+         const u=a*3,w=b*3,l=Math.hypot(base[u]-base[w],base[u+1]-base[w+1],base[u+2]-base[w+2]);
+         if(l>.018)maxStretch=Math.max(maxStretch,Math.hypot(P.getX(a)-P.getX(b),P.getY(a)-P.getY(b),P.getZ(a)-P.getZ(b))/l);
+       }}
+   }
    for(const [steer,x,z] of [[.93,0,-.32],[-.93,0,-.32],[.93,0,.41],[-.93,0,.41]]){
      Object.assign(q,{h:0,x,z,steer,speed:8});
-     for(let i=0;i<24;i++)call.syncBike(q,1/60);
-     const f=q.fixedAxles[0],S=Math.sin(f.rotation.y),C=Math.cos(f.rotation.y);
-     for(let i=0;i<2;i++){
-       const s=i?1:-1;q.frontFork.getMatrixAt(i,mk);
-       const lower=v().set(f.position.x+s*low[0]*C+low[2]*S,f.position.y+low[1],f.position.z-s*low[0]*S+low[2]*C);
-       const top=v().set(s*anc[0],anc[1],anc[2]);
-       assert(v().set(0,-.5,0).applyMatrix4(mk).distanceTo(lower)<.036&&v().set(0,.5,0).applyMatrix4(mk).distanceTo(top)<.036,
-         name+' load and steer ends overlap both sockets physically');
-     }}
+     for(let i=0;i<24;i++){q.speed=8-i*.22;call.syncBike(q,1/60);}
+     const f=q.fixedAxles[0],w0=q.wheels[0],s=Math.sin(f.rotation.y),c=Math.cos(f.rotation.y),rise=f.position.y-w0.userData.axleY;
+     const snapshot=q.nativeFork038.pieces.map(({P})=>P.array.slice());
+     greatestRideDelta=Math.max(greatestRideDelta,Math.abs(rise));
+     assert(Math.abs(f.rotation.y-w0.rotation.y)<1e-10&&Math.abs(f.position.y-w0.position.y)<1e-10&&f.rotation.x===0);
+     for(let j=0;j<q.nativeFork038.pieces.length;j++){
+       const {P,base,weight}=q.nativeFork038.pieces[j],wz=w0.position.z;assert(P.array!==child.children[j].geometry.attributes.position.array);
+       for(let i=0,k=0;i<weight.length;i++,k+=3){
+         const t=weight[i],bx=base[k],by=base[k+1],bz=base[k+2],dz=bz-wz,dx=bx*(c-1)+dz*s,dy=rise,dz2=dz*(c-1)-bx*s,
+           p=v().fromBufferAttribute(P,i),e=p.distanceTo(v().set(bx+t*dx,by+t*dy,bz+t*dz2));
+         maxLocal=Math.max(maxLocal,e);if(t>.93&&Math.abs(p.y-by)>.013)changed++;
+         if(t===0)assert(p.distanceTo(v().set(bx,by,bz))<1e-7,'neck/crown vertices never detach');
+       }}
+     const phase=w0.rotation.x;w0.rotation.x+=1.73;
+     // Rotor phase cannot alter any original fork vertex or carrier.
+     call.updateNativeFork038(q);snapshot.forEach((vertices,j)=>assert.deepEqual(q.nativeFork038.pieces[j].P.array,vertices));
+     w0.rotation.x=phase;
+   }
+   assert(maxLocal<.002&&greatestRideDelta>.014&&changed>12,name+' stock material carries real steering/suspension/body motion '+[maxLocal,greatestRideDelta,changed]);
+   // A moving player braking over the established curb gives sharper rebound
+   // than a static pose. Keep welded seams exact and bound stretching under it.
+   for(const sign of [-1,1])for(let i=0;i<36;i++){
+     Object.assign(q,{z:-1.3+i*.055,steer:.90*sign,speed:Math.max(.1,8-i*.25)});
+     call.syncBike(q,1/60);sampleWeld();
+   }
+   assert(maxSeam<.000002&&maxStretch<2.2,name+' adjacent original vertices do not split or overstretch '+[maxSeam,maxStretch]);
+   console.log('ok: exact authored fork, side and both three-quarter rays',name,JSON.stringify({...native,recovered:audit.nativeRecovered,ride:greatestRideDelta,error:maxLocal,maxSeam,maxStretch}));
    const tail=b.body.getObjectByName('BikeFrame:tail-socket'),f=b.body.getObjectByName('RearFender:fixed');
    if(['fatboy','iron883','chopper'].includes(name))assert(f&&f.parent===b.body&&tail.position.distanceTo(v().fromArray(f.userData.mountTip))<1e-10);
    else assert(!f,'do not add a second fender to good stock variants');
