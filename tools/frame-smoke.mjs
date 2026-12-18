@@ -8,10 +8,10 @@ const src=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const moduleText=src.split('<script type="module">')[1].split('</script>')[0]
   .split('\n').filter(l=>!l.startsWith('import ')).join('\n');
 const official=await import('data:text/javascript;base64,'+fs.readFileSync(resolve(process.argv[2])).toString('base64'));
-const nop=()=>{};
-function run(hash) {
+const nop=()=>{},faults=process.argv.includes('--render-faults'),convoyTest=process.argv.includes('--convoy');
+function run(hash,scenario='') {
  const elements=new Map(), raf=[], K=new Map();
- let now=0,renders=0,seed=691;
+ let now=0,renders=0,seed=691,postFail=false,mirrorFail=false,lost=false,post=0,direct=0,reset=0;
  const math=Object.create(Math);math.random=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/2**32);
  function el(){
    const attrs=new Set(),listeners=new Map(),link={};
@@ -26,20 +26,69 @@ function run(hash) {
    getElementById(k){if(!elements.has(k))elements.set(k,el());return elements.get(k);},querySelector(k){return this.getElementById(k);}};
  class Renderer {
    constructor({canvas}){this.domElement=canvas;this.shadowMap={};this.info={reset:nop,render:{calls:11,triangles:200},memory:{textures:0,geometries:0}};}
-   setPixelRatio(){} setSize(){} render(){renders++;}
+   setPixelRatio(){} setSize(){} setRenderTarget(target){this.target=target;} getRenderTarget(){return this.target??null;}
+   getContext(){return {isContextLost:()=>lost};} resetState(){reset++;this.target=null;}
+   render(){if(this.target&&mirrorFail){mirrorFail=false;throw Error('fixture: reflection failure');}renders++;if(!this.target)direct++;}
+   clear(){}
  }
+ class Composer {
+   constructor(renderer){this.renderer=renderer;this.passes=[];}
+   addPass(pass){this.passes.push(pass);} setPixelRatio(){} setSize(){} reset(){reset++;}
+   render(){if(postFail){postFail=false;throw Error('fixture: optional postprocess failed');}
+     post++;this.renderer.render(this.passes[0].scene,this.passes[0].camera);}
+ }
+ class Pass {constructor(scene,camera){this.scene=scene;this.camera=camera;} setSize(){}}
  class TextureLoader {load(){return new official.Texture();}}
  class PMREMGenerator {fromScene(){return {texture:new official.Texture()};} fromEquirectangular(){return this.fromScene();} dispose(){}}
  const T={...official,ShaderChunk:new Proxy({...official.ShaderChunk},{get:(o,k)=>o[k]??''}),ColorManagement:{enabled:false},WebGLRenderer:Renderer,TextureLoader,PMREMGenerator};
  const window={},location={hash,protocol:'http:',reload:nop};
- const ctx={T,GLTFLoader:null,SkeletonUtils:null,EffectComposer:null,RenderPass:null,ShaderPass:null,UnrealBloomPass:null,window,location,document,
+ const ctx={T,GLTFLoader:null,SkeletonUtils:null,EffectComposer:faults?Composer:null,RenderPass:faults?Pass:null,ShaderPass:faults?Pass:null,UnrealBloomPass:faults?Pass:null,window,location,document,
    innerWidth:1280,innerHeight:800,devicePixelRatio:1,navigator:{maxTouchPoints:0},performance:{now:()=>now},Math:math,
    setTimeout:nop,clearTimeout:nop,setInterval:nop,requestAnimationFrame(fn){raf.push(fn);},localStorage:{getItem:()=>null,removeItem:nop,setItem:nop},
    addEventListener(type,fn){K.set(type,fn);},console:{warn:nop,log:nop}};
- vm.runInNewContext(moduleText,ctx,{filename:'index.html:module'});
+ vm.runInNewContext(scenario?moduleText.replace('window.__G={','window.__fixture={rects,addRect,makeUnit,resetTrail};window.__G={'):moduleText,ctx,{filename:'index.html:module'});
  assert(window.__G?.player&&renders>0,hash||'city first frame');
  document.getElementById(hash==='#mountain'?'bMountain':hash==='#race'?'bRace':'bNew').click();
  document.getElementById('dbg').style.display='block';
+ if(scenario){
+   const G=window.__G,X=window.__fixture,p=G.player,club=G.club;
+   G.traffic.length=0;X.rects.clear();
+   for(const u of G.enemies){u.g.alert=true;u.state='guard';u.fireCd=99;Object.assign(u.b,{x:190,z:190,speed:0});}
+   const unit=X.makeUnit(0,'bagger');unit.state='member';club.members.push(unit);
+   const b=unit.b,place=(o,x,z,h,speed)=>{Object.assign(o,{x,z,h,vh:h,speed,steer:0});G.syncBike(o,0);};
+   const frame=(n=1)=>{for(let i=0;i<n;i++){now+=50;raf.shift()();assert(G.renderStatus().errors===0,'full frame remains operational');}};
+   const put=(px,pz,bx,bz,sp)=>{place(p,px,pz,0,sp);place(b,bx,bz,0,0);X.resetTrail(club);};
+   const distance=()=>Math.hypot(b.x-p.x,b.z-p.z),check=()=>assert(club.members.includes(unit)&&unit.hp===unit.maxHp,'intact member kept, no teleport or false crash');
+   if(scenario==='straight'){
+     put(-90,-110,-90,-165,32);const start=b.z;
+     K.get('keydown')({code:'KeyW',preventDefault:nop,repeat:false});
+     frame(20);const gap=distance();frame(60);check();
+     assert(distance()<gap-13&&b.z>start+75&&b.speed>35,'fast direct regroup, no backwards snap '+[gap,distance(),b.z,b.speed]);
+   }else if(scenario==='wall'){
+     put(-90,-104,-90,-114,3.55);X.addRect(-94,-85,-112.5,-112);
+     const d0=distance();let maxDepth=0,sawSide=false;
+     for(let i=0;i<250;i++){
+       p.speed=i<120?3.55:0;frame();check();
+       const q=G.hullDepth(b,b.x,b.z,b.lean.rotation.z);maxDepth=Math.max(maxDepth,q);sawSide||=Math.abs(b.x+90)>2.0;
+     }
+     assert(maxDepth<1e-6&&sawSide&&distance()<17&&d0<17,'takes a side around wall and rejoins '+[maxDepth,sawSide,distance()]);
+   }else{
+     put(-90,-151,-90,-173,14);
+     for(const [x,z,w,k] of [[-84,-145,-36,-96],[-84,-84,-36,-36],[-24,-84,24,-36]])X.addRect(x,w,z,k);
+     const goals=[[-90,-92],[-30,-92],[-30,-30],[30,-30]];
+     let i=0,step=0,most=distance();
+     for(;i<goals.length&&step<500;step++){
+       const [x,z]=goals[i],v=Math.hypot(x-p.x,z-p.z);if(v<1.4){i++;continue;}
+       const h=Math.atan2(x-p.x,z-p.z);p.h=p.vh=h;p.speed=14.2;frame();check();most=Math.max(most,distance());
+       assert(G.hullDepth(b,b.x,b.z,b.lean.rotation.z)<1e-6,'turn around buildings without clipping');
+     }
+     assert.equal(i,goals.length,'scripted leader finishes three corners');p.speed=0;
+     for(let k=0;k<180;k++){frame();check();}
+     assert(distance()<15&&most<77,'corner route plus stopped regroup '+[most,distance(),b.x,b.z]);
+   }
+   console.log('ok: real city frame convoy '+scenario,JSON.stringify({gap:distance(),member:unit.state,hp:unit.hp}));
+   return;
+ }
  const old=window.__G.player.z;
  K.get('keydown')({code:'KeyW',preventDefault:nop,repeat:false});
  for(let i=0;i<(hash==='#mountain'?110:21);i++){const fn=raf.shift();assert(fn,'animation frame scheduled');now+=100;fn();}
@@ -96,6 +145,26 @@ function run(hash) {
    now+=50;raf.shift()();assert(camera().mode===3&&!document.getElementById('cockpit').hidden&&!t.c.g.visible,'cockpit shows road not car mesh occlusion');
    assert(t.c.cockpit?.wheel.children.length>=4&&t.c.cockpit.g.visible,'3D wheel in the cockpit');
    assert.equal(t.c.cockpit.mirrors.length,1,'one central rear-view camera, no interior duplicate');
+   if(faults){
+     const state0=G.renderStatus(),direct0=direct;
+     assert(state0.post&&post>0);
+     mirrorFail=true;
+     for(let i=0;i<4;i++){now+=50;raf.shift()();}
+     assert(!G.renderStatus().mirror&&G.renderStatus().post&&direct>direct0&&G.renderer.getRenderTarget()===null,
+       'a failed optional mirror pass restores primary view, target and post processing');
+     const d1=direct;postFail=true;now+=50;raf.shift()();
+     assert(!G.renderStatus().post&&direct>d1&&G.renderStatus().last==='main-pass','postprocess failure falls back during that frame');
+     const before=G.player.z,seen=renders;
+     lost=true;let owned=false;canvas.dispatch('webglcontextlost',{preventDefault:()=>{owned=true;}});
+     K.get('keydown')({code:'KeyW',preventDefault:nop,repeat:false});
+     for(let i=0;i<8;i++){now+=50;raf.shift()();}
+     K.get('keyup')({code:'KeyW'});
+     assert(owned&&G.renderStatus().lost&&renders===seen&&G.player.z===before&&!document.getElementById('renderState').hidden,
+       'context loss preserves game and reports it while waiting');
+     lost=false;canvas.dispatch('webglcontextrestored',{});now+=50;raf.shift()();
+     assert(!G.renderStatus().lost&&renders>seen&&reset>=2&&document.getElementById('renderState').hidden,
+       'one scene fallback frame after restore, no game reload');
+   }
    const g0=G.camera.quaternion.clone();
    canvas.dispatch('pointerdown',{pointerType:'mouse',pointerId:7,button:2,clientX:200,clientY:220,preventDefault:nop});
    K.get('pointermove')({pointerId:7,buttons:2,clientX:345,clientY:237});
@@ -110,4 +179,5 @@ function run(hash) {
  }
  console.log('ok: boot, start, input and real FPS counter:',hash||'city');
 }
-for(const mode of ['', '#race', '#bench', '#mountain'])run(mode);
+if(convoyTest){for(const scenario of ['straight','wall','corners'])run('',scenario);}
+else for(const mode of (faults?['']:['', '#race', '#bench', '#mountain']))run(mode);
