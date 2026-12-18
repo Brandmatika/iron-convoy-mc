@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Iron Convoy MC — 0.29</title>
+<title>Iron Convoy MC — 0.30</title>
 <meta name="claude:search" content="Браузерная 3D-игра про мотоклуб: игрок ведёт колонну чопперов, бэггеров и мотоциклов с колясками по ночному городу, собирает байкеров-одиночек, держит строй и отстреливается от враждебного клуба Black Vultures. Есть трафик, сбиваемые фонари, бонусы, задания, погони и сохранение в гараже клубхауса. Похоже на аркадный байкерский экшен в духе GTA.">
 <style>
 /* VOICE: ночной байкерский клуб, грубо и тепло
@@ -18,6 +18,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:#140f1c;color:var(--in
 canvas#game{display:block;position:fixed;inset:0;width:100%;height:100%}
 #cockpit{position:fixed;inset:0;pointer-events:none;z-index:1;overflow:hidden;background:linear-gradient(164deg,#b5d4e70b,transparent 35%)}
 #cockpit[hidden]{display:none}
+#vehicleStatus{position:fixed;z-index:3;left:14px;top:149px;padding:6px 9px;width:144px;background:#11181ee0;border:1px solid #70bac466;border-radius:8px;color:#d2e9ee;font:700 12px/1.3 Arial,sans-serif;pointer-events:none}
+#vehicleStatus i{background:linear-gradient(90deg,#477f91,#82e3e9)}
+#vehicleStatus.low i{background:#f25851}#vehicleStatus b{float:right}
+body.mob #vehicleStatus{top:47px}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;600;700&display=swap" rel="stylesheet">
 </head>
@@ -59,7 +63,10 @@ kbd{display:inline-block;padding:0 6px;border:1px solid #6b5f55;border-radius:4p
 .hudline{display:flex;align-items:center;gap:8px}.hudline+.hudline{margin-top:7px}
 .hudline svg,.mapcash svg{width:18px;height:18px;fill:currentColor;flex:none}
 .hud .hp{flex:1;margin:0;height:7px}
-.hud .hp i{background:linear-gradient(90deg,#b91e31,#ff785e)}
+.hud .hp i,.bar.hp.mobileHp i{background:linear-gradient(90deg,#277e63,#64cf9a)}
+body.lowHp .bar.hp i{background:#ff4659}body.lowHp #hpVal{color:#ff8790}
+#hurt{transition:opacity .27s ease-out}
+@media(prefers-reduced-motion:reduce){#hurt{transition:none!important}}
 .hud .pill{display:flex;align-items:center;gap:6px;min-height:27px;color:#ffcba0;font-size:12px;cursor:pointer;border:1px solid #ff7a1a55;background:#0d0b0d;border-radius:6px;padding:2px 6px}
 .hud .pill b{font:inherit;color:#f6e5ce}.hud .pill .formIcon{width:23px;height:21px;color:#ff9352}.hud .fireCount{margin-left:auto;text-align:right;color:#fff;display:flex;align-items:center;gap:4px;font:700 14px Arial,sans-serif}
 .hud details{font:12px/1.25 Arial,sans-serif;margin-top:7px;color:#b9aa9d}
@@ -152,7 +159,7 @@ body.mob #mHand{right:168px;bottom:120px;width:56px;height:56px;border:2px solid
 </style>
 <div id="loader"><div>IRON CONVOY<small id="ldtxt">Загружаю 3D-модели…</small><div class="ldb"><button id="ldRe">Обновить страницу</button><button id="ldGo">Играть так</button></div></div></div>
 <div id="intro"><div class="card">
-  <h1>IRON CONVOY<span>версия 0.29 · колонна против Black Vultures</span></h1>
+  <h1>IRON CONVOY<span>версия 0.30 · колонна против Black Vultures</span></h1>
   <p>Собирай одиночек, держи строй и выполняй задания. Black Vultures патрулируют город и охраняют свой клубхаус. Авария рассыпает колонну: если быстро не собрать строй, кто-то потеряется в городе. Машину перед собой можно расстрелять. Прогресс сохраняется, только если колонна заехала в гараж клубхауса целой.</p>
   <p id="visualLoad" hidden></p><div class="btns"><button class="main" id="bCont" style="display:none">Продолжить</button><button id="bNew">Новая игра</button><button id="bRace">Гонка по трассе</button></div>
   <small id="mload">Загружаю 3D-модели байков…</small>
@@ -168,6 +175,7 @@ body.mob #mHand{right:168px;bottom:120px;width:56px;height:56px;border:2px solid
 <div id="raceEnd" style="position:fixed;inset:0;display:none;place-items:center;background:rgba(12,8,18,.86);z-index:6;padding:20px"><div style="text-align:center;max-width:520px">
   <h2 style="margin:0;font-size:46px;color:#ff7a1a;line-height:1">ФИНИШ</h2><p id="rStats" style="font-size:18px;color:#e8dccb;line-height:1.6"></p>
   <div class="btns" style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap"><button id="rAgain" style="min-height:48px;padding:10px 26px;border:2px solid #ff7a1a;border-radius:999px;background:#ff7a1a;color:#1a0f08;font:600 17px Oswald,Arial,sans-serif">Ещё заезд</button><button id="rCity" style="min-height:48px;padding:10px 26px;border:2px solid #ff7a1a;border-radius:999px;background:transparent;color:#fff;font:600 17px Oswald,Arial,sans-serif">В город</button></div></div></div>
+<div id="vehicleStatus" hidden aria-label="Прочность автомобиля"><span>Автомобиль</span> <b id="vehicleVal">100</b><div class="bar"><i id="vehicleHP"></i></div></div>
 <div id="topbar"><div class="bar hp mobileHp" aria-label="Здоровье"><i id="tbHP"></i></div><span>👥 <b id="tbM">1</b></span><span hidden><b id="tbR">0</b></span><span title="Патроны"><svg aria-hidden="true"><use href="#icAmmo"/></svg> <b id="tbA">120</b></span><span id="tbD"></span><span class="tm" id="tbT"></span><button id="tbCam">КАМ</button><button id="tbF">F</button><button id="tbP">II</button></div>
 <div id="joy"><i id="joyK"></i></div><button id="mFire">ОГОНЬ</button><button id="mHand">РУЧ</button><button id="mAct">СЛЕЗТЬ</button>
 <div id="touch">
@@ -1544,7 +1552,7 @@ function bikeDynamicDepth(b,x,z,roll,yaw,hardOnly=false){
   if(!b.dynamicHull)return 0;
   let peak=0,sum=0;const add=k=>{peak=Math.max(peak,k);sum+=k;};
   for(const t of DYN.cars)if(t!==b.ignoreTraffic)add(carBikeDepth(t,t.x,t.z,b,x,z,roll,yaw));
-  for(const o of DYN.bikes)if(o!==b&&!(hardOnly&&DYN.allies.has(b)&&DYN.allies.has(o)))add(bikePairDepth(b,o,x,z,roll,yaw));
+  for(const o of DYN.bikes)if(o!==b&&!hardOnly)add(bikePairDepth(b,o,x,z,roll,yaw));
   const p=targetFootForBike(b);if(p&&Math.abs(x-p.x)<3.2&&Math.abs(z-p.z)<3.2)add(Math.max(0,riderBikeOverlap(b,p.x,p.z,x,z,roll,yaw)));
   return peak+sum*.055;}
 function carPointDepth(t,x,z,r=.30,px=t.x,pz=t.z,yaw=t.h){
@@ -1587,10 +1595,10 @@ function courtesyLine(dx,dz,nx,nz,allowTurn=true){
   const ux=-nz,uz=nx,pick=(ux*dz-uz*dx)>0?-1:1;
   return [px*.35+ux*pick*m*.59,pz*.35+uz*pick*m*.59];}
 function clubBikeBlock(b,x,z,nx,nz,roll){
-  if(!b.dynamicHull||!DYN.allies.has(b))return null;
+  if(!b.dynamicHull)return null;
   if(!depthOK(hullDepth(b,x,z,roll,b.h,true),hullDepth(b,nx,nz,roll,b.h,true)))return null;
-  let peer=null,debt=1e-6;
-  for(const o of DYN.allies){
+  let peer=null,debt=1e-7;
+  for(const o of DYN.bikes){
     if(o===b||Math.abs(o.x-nx)>4.5||Math.abs(o.z-nz)>4.5)continue;
     const k=bikePairDepth(b,o,nx,nz,roll)-bikePairDepth(b,o,x,z,roll);
     if(k>debt){debt=k;peer=o;}}
@@ -1613,7 +1621,7 @@ function moveBike(b,dt){
       const c=contactOf(u,v,vx,vz);c.soft=true;c.peer=peer;
       if(!b.contact||b.contact.soft&&c.normal>b.contact.normal)b.contact=c;
       b.courtesy=peer.courtesy=1.35;hit=true;
-      const [tx,tz]=courtesyLine(sx,sz,c.nx,c.nz);
+      const [tx,tz]=courtesyLine(sx,sz,c.nx,c.nz,DYN.allies.has(b)&&DYN.allies.has(peer));
       let moved=false;
       for(const [a,d] of [[tx,tz],[tx+c.nx*.016,tz+c.nz*.016],[-tx*.63,-tz*.63]]){
         if(Math.hypot(a,d)<1e-5||!ok(x+a,z+d)||!depthOK(depth(x,z),depth(x+a,z+d)))continue;
@@ -1628,6 +1636,8 @@ function moveBike(b,dt){
       c=hullDepth(b,nx,nz-e,roll)-hullDepth(b,nx,nz+e,roll);}
     if(!a&&!c){a=-vx;c=-vz;}
     const contact=contactOf(a,c,vx,vz);
+    // Касательное касание рельефа не становится аварией; коллизионная грань остаётся твёрдой.
+    if(!terrainCross(x,z,nx,nz)&&depthOK(bad,hullDepth(b,nx,nz,roll))&&(alongX||alongZ)&&contact.normal<Math.hypot(vx,vz)*.55)contact.soft=true;
     if(!b.contact||b.contact.soft||contact.normal>b.contact.normal)b.contact=contact;
     hit=true;if(alongX&&(!alongZ||Math.abs(dx)>=Math.abs(dz)))b.x=nx;else if(alongZ)b.z=nz;else break;}
   if(hit){
@@ -2124,7 +2134,7 @@ function cabinDriver(t,hero=false){
     sph(g,.126,0,.34,.017,mat(0x2d2524,.91,0),.96,.66,.94);
     bakeVC(g);mergeInto(g);g.position.set(-Math.min(.40,(c.W||1)*.4),(c.H||1.72)*.62,(c.L||2.2)*.14);
     c.cabin=g;c.root.add(g);}
-  c.cabin.visible=hero||!t.mode&&!t.dead;}
+  c.cabin.visible=!t.dead&&(hero||!t.mode);}
 function loanTrafficTarget(r){
   let best=null,score=1.65;
   for(const t of traffic){
@@ -2188,7 +2198,7 @@ function exitCar(){
   const t=DRIVE.car;if(!t)return false;
   if(Math.abs(t.speed)>1.15){toast('Сначала остановись');return false;}
   const q=carExitPoint(t);if(!q){toast('Нет свободного места для выхода');return false;}
-  t.speed=0;t.mode='vacant';DRIVE.car=null;cabinDriver(t);animateGameDoor(t,q);
+  t.speed=0;t.mode=t.dead?'disabled':'vacant';DRIVE.car=null;cabinDriver(t);animateGameDoor(t,q);
   const r=player.ch.root;r.visible=true;r.position.set(q.x,groundY(q.x,q.z),q.z);
   r.quaternion.setFromAxisAngle(UP,q.h);WR.walkFacing=q.h;WR.kind='park';wrFoot(player);
   K.gas=K.brake=K.left=K.right=false;toast('Ты пешком');return true;}
@@ -2309,7 +2319,12 @@ function updateVehicle(dt){
       if(Math.hypot(r.position.x-a.door.x,r.position.z-a.door.z)>.72||pedestrianDepth(player,a.door.x,a.door.z,true,a.t)>0){
         a.t.mode=a.didLeave&&!a.previous?'vacant':a.previous;r.visible=true;wrFoot(player);toast('Вход заблокирован');}
       else{a.t.mode='controlled';DRIVE.car=a.t;a.t.seenBy=new Set();a.t.vh=a.t.h;cabinDriver(a.t,true);r.visible=false;WR.ph='car';K.gas=K.brake=K.left=K.right=false;toast('Ты за рулём');}}}
-  if(DRIVE.car){driveCar(DRIVE.car,K,dt);cabinDriver(DRIVE.car,true);}
+  if(DRIVE.car){
+    const t=DRIVE.car;
+    if(t.dead){t.speed=0;syncDriveCar(t,dt);if(carExitPoint(t))exitCar();}
+    else driveCar(t,K,dt);
+    if(DRIVE.car)cabinDriver(t,true);
+  }
   updateDepartures(dt);
   if(player.loan){player.loan.x=player.x;player.loan.z=player.z;player.loan.h=player.h;}}
 function wrClips(){if(CHR.clips)return CHR.clips;if(!window.ANIM2_B64||!THREE.GLTFLoader||!CHR.ready)return null;CHR.clips={};for(const a of CHR.anims||[])CHR.clips[a.name]=a;
@@ -2547,6 +2562,7 @@ function wrInteract(){
     return true;}
   return true;}
 const REC29={lift:1.36,mount:1.02,up:1.83};
+const recoveryIntent=()=>!!(WR.action||WR.kind==='crash'&&WR.autoMount)&&!K.left&&!K.right&&!K.brake&&!WR.wantJump;
 function wrBeginLift(b,r){
   const target=recoverySpot(b,WR.normal);
   if(!target){wrFoot(b);toast('Байк зажат. Подойди с другой стороны и нажми E');return false;}
@@ -2661,6 +2677,7 @@ function updWreck(dt){if(!WR.on)return;const b=player,r=b.ch.root;WR.t+=dt;
     else{WR.stuck=(WR.stuck||0)+dt;if(WR.stuck>.42){WR.pickup=null;WR.stuck=0;}}
     if(WR.t>5.5){wrFoot(b);toast('Подойди с другой стороны и нажми E');}}
   else if(WR.ph==='lift'){
+    if(K.left||K.right||K.brake||WR.wantJump)WR.action=WR.autoMount=false;
     WR.liftElapsed=(WR.liftElapsed||0)+dt;
     if(WR.liftElapsed>5){b.manualLean=undefined;WR.autoMount=false;wrFoot(b);toast('Байк зажат. Подойди с другой стороны');return;}
     const q=WR.recover,oldX=b.x,oldZ=b.z,oldH=b.h,moved=wrMoveRecovery(b,dt),dist=q?Math.hypot(q.x-b.x,q.z-b.z):Infinity;
@@ -2698,12 +2715,25 @@ function updWreck(dt){if(!WR.on)return;const b=player,r=b.ch.root;WR.t+=dt;
       const pole=r.position.clone().addScaledVector(UP,.72).addScaledVector(V(Math.sin(b.h),0,Math.cos(b.h)),near?.52:-.52);
       const w=wrEase(t,near?.08:.14,near?.25:.31)*(1-wrEase(t,near?.45:.68,near?.68:.9));
       wrReach(B,sd,g,pole,w);}
-    if(t>=1){b.manualLean=0;
+    if(t>=.90){
+      b.manualLean=0;
       const aligned=q&&Math.abs(wrapA(q.yaw-b.h))<.023;
-      const valid=Math.abs(b.lean.rotation.z)<.045&&dist<.025&&aligned&&hullDepth(b,b.x,b.z,0)===0;
-      WR.upright=valid?WR.upright+dt:0;
-      if(WR.upright>.16){b.fallen=false;WR.walkFacing=b.h;wrFoot(b,'ready');if(!WR.autoMount)toast('Байк стоит. E или W — сесть');}
-      else if(WR.t>2.8){b.manualLean=undefined;wrFoot(b);toast('Байк не встал ровно. Подойди и повтори');}}}
+      const valid=Math.abs(b.lean.rotation.z)<.032&&dist<.025&&aligned&&hullDepth(b,b.x,b.z,0)===0;
+      // Та же поза на стыке: никакого сброса в idle и второго нажатия E.
+      if(valid){
+        b.fallen=false;b.lz=0;syncBike(b,0);WR.walkFacing=b.h;
+        if(recoveryIntent()){
+          if(wrMount()){if(WR.cur)WR.cur.paused=true;return;}
+          WR.ph='recoverApproach';WR.t=0;WR.walkSpeed=0;WR.walkFacing=b.h;
+        }else{wrFoot(b);toast('Байк стоит. E — сесть');}
+      }else if(WR.t>2.8){b.manualLean=undefined;wrFoot(b);toast('Байк не встал ровно. Подойди и повтори');}}}
+  else if(WR.ph==='recoverApproach'){
+    if(!recoveryIntent()){WR.autoMount=false;wrFoot(b);return;}
+    wrSeparate(b,r,dt);
+    if(wrMount()){if(WR.cur)WR.cur.paused=true;return;}
+    wrMountApproach(b,r,dt);
+    if(WR.t>1.6){WR.autoMount=false;wrFoot(b);toast('Подойди к седлу сбоку');}
+  }
   else if(WR.ph==='off'){const t=clamp(WR.t/1.38,0,1);b.manualLean=-.12*wrEase(t,.08,.6);wrTransfer(b,t);
     if(t>=1){const garage=b.parkDismount;b.manualLean=0;WR.walkFacing=b.h;wrFoot(b,garage?'ready':'foot');toast(garage?'E или W — сесть':'WASD — идти · E — сесть');}}
   else if(WR.ph==='ready'){
@@ -3025,7 +3055,21 @@ function damageEnemy(u,d){u.hp-=d;aggro(u.g);if(u.police)addHeat(2);emit(sparkP,
   if(u.hp<=0&&u.state!=='fallen'){u.state='fallen';u.b.fallen=true;u.b.fallDir=pick([-1,1]);u.fallT=6;kills++;respect+=15;addHeat(u.police?20:5);if(!RACE&&!u.police)addInf(districtOf(u.b.x,u.b.z),u.g&&u.g.raid?6:4);
     if(Math.random()<.35)spawnPickup(Math.random()<.6?'ammo':'repair',u.b.x+rnd(-2,2),u.b.z+rnd(-2,2));}}
 function damageMember(u,d){u.hp-=d;emit(sparkP,u.b.x,1.4,u.b.z,.25,.8,1);if(u.hp<=0)dropMember(u,'ранен и отбился от колонны');}
-function damagePlayer(d){hp-=d;hurtA=.7;if(hp<=0)knockedOut();}
+function damagePlayer(d){hp-=d;hurtA=.57;if(hp<=0)knockedOut();}
+function damageControlledVehicle(t,d){
+  if(t!==DRIVE.car||t.dead)return false;
+  const was=vehicleHP(t);t.integrity=Math.max(0,was-d);t.hp=Math.ceil(t.integrity/100*(t.maxHp||3));
+  if(!t.integrity){t.dead=true;t.deadT=4;t.speed=0;t.vh=t.h;toast('Машина обездвижена');}
+  else t.armorHit=T+.30;
+  return true;}
+function vehicleHP(t){return t?.integrity??Math.max(0,Math.min(100,(t?.hp??3)/(t?.maxHp||3)*100));}
+function hitControlledActor(b,d){
+  if(DRIVE.car&&b===DRIVE.car){
+    if(damageControlledVehicle(b,d))emit(sparkP,b.x,(b.y||0)+1.03,b.z,.23,.55,1);
+    return;
+  }
+  if(!DRIVE.car){damagePlayer(d);emit(sparkP,b.x,(b.y||0)+1.24,b.z,.25,.8,1);}
+}
 function knockedOut(){if(RACE){toast('Тебя выбили: +15 секунд штрафа');raceT+=15;hp=100;for(const u of [...enemies])removeEnemy(u);return;}toast('Тебя выбили. Колонна отходит к клубхаусу');respect=Math.floor(respect*.8);
   for(let n=Math.min(2,club.members.length);n>0;n--){const u=club.members.pop();becomeLoner(u,randRoadPoint(AVOID),true);}
   for(const u of [...enemies])if(u.state==='chase')removeEnemy(u);groups.forEach(g=>g.alert=false);POL.heat=0;POL.lvl=0;
@@ -3057,7 +3101,7 @@ function damageCar(t){t.hp--;addHeat(t.c&&t.c.police?8:3);emit(sparkP,t.x,1.2,t.
   for(let k=0;k<6;k++)emit(flashP,t.x+rnd(-1.5,1.5),1+rnd(0,1.5),t.z+rnd(-1.5,1.5),.4,2.5,4);sfx(.35);}
 function shotFX(x1,z1,x2,z2,col,vol,y1=1.6,y2=1.35){addTracer(x1,y1,z1,x2,y2,z2,col);emit(flashP,x1,y1,z1,.07,.7,.4);sfx(vol);}
 function clubTargets(g){const allies=club.members.map(u=>({b:u.b,u}));
-  return carRecognized(DRIVE.car,g)?[{b:activeActor(),isP:true},...allies]:allies;}
+  return !DRIVE.car?.dead&&carRecognized(DRIVE.car,g)?[{b:activeActor(),isP:true},...allies]:allies;}
 
 /* ================= loop ================= */
 const mapC=$('map'),mg=mapC.getContext('2d');
@@ -3273,7 +3317,7 @@ function frame(){requestAnimationFrame(frame);if(paused){clock.getDelta();return
       u.lostT=pd>170?u.lostT+dt:0;if(u.lostT>6){removeEnemy(u);continue;}
       u.fireCd-=dt;if(u.fireCd<=0&&started){u.fireCd=rnd(.9,1.6);let best=null,bd=34;const cts=clubTargets(u.g);for(const t of cts){if(t.b.fallen)continue;const d=D(t.b,b);if(d<bd){bd=d;best=t;}}if(best&&u.tgt&&u.tgt!==best&&cts.some(t=>t.b===u.tgt.b)&&!u.tgt.b.fallen&&D(u.tgt.b,b)<bd+3){best=u.tgt;bd=D(best.b,b);}u.tgt=best;
         if(best){const hit=Math.random()<clamp(.55-bd/90-best.b.speed*.007,.12,.5);const ex=best.b.x+(hit?0:rnd(-2.5,2.5)),ez=best.b.z+(hit?0:rnd(-2.5,2.5));
-          {const mz=muzzle(b,ex,ez,best.b);shotFX(mz.x,mz.z,ex,ez,[1,.3,.25],.12*clamp(1-bd/60,.2,1),mz.y);}if(hit){if(best.isP){damagePlayer(5);emit(sparkP,player.x,1.4,player.z,.25,.8,1);}else damageMember(best.u,8);}}}}
+          {const mz=muzzle(b,ex,ez,best.b);shotFX(mz.x,mz.z,ex,ez,[1,.3,.25],.12*clamp(1-bd/60,.2,1),mz.y);}if(hit){if(best.isP){hitControlledActor(best.b,DRIVE.car?12:5);}else damageMember(best.u,8);}}}}
     hitPoles(b);syncBike(b,dt);}
   /* --- player fire --- */
   const st=shotState(player),org=st.origin;
@@ -3310,7 +3354,7 @@ function frame(){requestAnimationFrame(frame);if(paused){clock.getDelta();return
     else if(t.c?.cabin&&t.mode!=='entry')t.c.cabin.visible=false;
     if(t.mode==='bumped'&&t.tumble){
       updateCarTumble(t.tumble,dt);t.x=t.b.x;t.z=t.b.z;t.h=t.b.h;t.speed=t.b.speed;continue;}
-    if(t.mode==='controlled'||t.mode==='entry'||t.mode==='vacant'||t.mode==='service')continue;
+    if(t.mode==='controlled'||t.mode==='entry'||t.mode==='vacant'||t.mode==='disabled'||t.mode==='service')continue;
     if(t.dead){t.deadT-=dt;t.speed*=Math.exp(-4*dt);sweepTraffic(t,t.x+Math.sin(t.h)*t.speed*dt,t.z+Math.cos(t.h)*t.speed*dt,t.h);syncDriveCar(t,dt);
       if(Math.random()<.5)emit(smokeP,t.x+rnd(-1,1),1.5,t.z+rnd(-1,1),1.4,1.5,4);if(t.deadT<=0){scene.remove(t.c.root);traffic.splice(traffic.indexOf(t),1);const c=CARLIST.indexOf(t.c);if(c>=0)CARLIST.splice(c,1);spawnTraffic(t.police?'police':'car');}continue;}
     let p=lanePt(t);
@@ -3392,7 +3436,11 @@ function frame(){requestAnimationFrame(frame);if(paused){clock.getDelta();return
   if(toastT>0){toastT-=dt;if(toastT<=0)toastEl.classList.remove('on');}
   hurtA=Math.max(0,hurtA-dt*1.4);
   hudT-=dt;if(hudT<=0){hudT=.1;updAudio();
-    $('hurt').style.opacity=hurtA;$('spd').textContent=(focus.speed<-.3?'R ':'')+Math.round(Math.abs(focus.speed)*3.6);$('members').textContent=1+club.members.length;$('left').textContent=loners.length;
+    document.body.classList.toggle('lowHp',hp<=28);
+    $('hurt').style.opacity=Math.max(hp<=28?.28+(28-clamp(hp,0,28))*.012:0,Math.min(.38,hurtA));
+    const carStatus=$('vehicleStatus');carStatus.hidden=!DRIVE.car;
+    if(DRIVE.car){const chp=vehicleHP(DRIVE.car);carStatus.classList.toggle('low',chp<=28);$('vehicleHP').style.width=chp+'%';$('vehicleVal').textContent=Math.round(chp);}
+    $('spd').textContent=(focus.speed<-.3?'R ':'')+Math.round(Math.abs(focus.speed)*3.6);$('members').textContent=1+club.members.length;$('left').textContent=loners.length;
     $('resp').textContent=Math.floor(respect);$('kills').textContent=kills;$('ammo').textContent=ammo;$('hp').style.width=$('tbHP').style.width=clamp(hp,0,100)+'%';$('hpVal').textContent=Math.round(clamp(hp,0,100));
     $('cash').textContent=walletCash;$('mAct').textContent=DRIVE.car?'ВЫЙТИ':WR.on?'СЕСТЬ':'СЛЕЗТЬ';$('mHand').textContent=WR.on&&!DRIVE.car?'ПРЫГ':'РУЧ';
     $('coh').style.width=(club.members.length?coh*100:0)+'%';

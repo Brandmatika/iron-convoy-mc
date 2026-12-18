@@ -61,7 +61,7 @@ function sample(key,dt,dir,wall=false,tier=dir===0?'park':'split'){world=[];rect
    assert(startWreck(hit));assert.equal(WR.ph,tier==='together'?'together':'fly');b.fallDir=dir;b.lz=dir*1.45;}
  stage=true;
  assert(WR.on);
- let prev='',idle=0;
+ let prev='',idle=0,handoff=0,autoReady=0;
  const marker=()=>['pelvis','Head','hand_l','hand_r','calf_l','calf_r','foot_l','foot_r','ball_l','ball_r'].map(k=>pos(k));
  let last=marker(),lastphase='',worst=[],clearance=Infinity,total=0;let j=0;let wT=[];
  while(WR.on&&j<19/dt){if(WR.ph==='ready'&&(idle+=dt)>.3){assert(wrCanMount(b),'ready means stood upright'); if(!dir)K.gas=true;}tick();j++;
@@ -69,9 +69,9 @@ function sample(key,dt,dir,wall=false,tier=dir===0?'park':'split'){world=[];rect
  if(['mount','off','lift'].includes(lastphase)){let e=now.map((v,i)=>v.distanceTo(last[i]));const mx=Math.max(...e);moves.push([WR.ph,WR.t,mx,e.indexOf(mx)]);if(mx>max){max=mx;worst=[WR.ph,WR.t.toFixed(3),e.indexOf(mx),values[e.indexOf(mx)],last[e.indexOf(mx)].toArray().map(x=>x.toFixed(3))]}}
  if(WR.ph==='off'||WR.ph==='mount'){const foot=now[WR.side===1?7:6];if(Math.abs(foot.x)<.13&&Math.abs(foot.z-P.seatZ)<.22){if(foot.y-P.seatY<clearance&&foot.y-P.seatY<.10) console.log('LOW',key,dir,WR.ph,WR.t.toFixed(2),foot.toArray().map(v=>v.toFixed(2)), 'side',WR.side,'out',b.root.worldToLocal(WR.out.p.clone()).toArray(),'actor',b.root.worldToLocal(riderRoot()).toArray(),'L', now[6].toArray(),'R',now[7].toArray());clearance=Math.min(clearance,foot.y-P.seatY);}}
  if(j%Math.ceil(.105/dt)===0||WR.ph!==lastphase)rows.push([WR.ph,+WR.t.toFixed(3),values]);
- last=now;lastphase=WR.ph;
+ if(dir&&WR.ph==='ready')autoReady++;if(dir&&lastphase==='lift'&&WR.ph==='mount'){handoff++;assert(now[0].distanceTo(last[0])<.18,'continuous pelvis at handoff');}last=now;lastphase=WR.ph;
  }
- if(WR.on){console.log('STUCK',key,dir,wT.slice(-6));}if(dir){assert(!WR.on&&!b.fallen&&Math.abs(b.lean.rotation.z)<.046,'mount requires actual upright bike');const q=[b.x,b.z,b.h];for(let i=0;i<Math.ceil(.4/dt);i++){stepPlayerDrive(b,{gas:true,right:true},dt);syncBike(b,dt);}
+ if(dir){assert.equal(autoReady,0,'no idle/ready interruption after crash');assert.equal(handoff,1,'single lift-to-saddle sequence');}if(WR.on){console.log('STUCK',key,dir,wT.slice(-6));}if(dir){assert(!WR.on&&!b.fallen&&Math.abs(b.lean.rotation.z)<.046,'mount requires actual upright bike');const q=[b.x,b.z,b.h];for(let i=0;i<Math.ceil(.4/dt);i++){stepPlayerDrive(b,{gas:true,right:true},dt);syncBike(b,dt);}
  assert(Math.hypot(q[0]-b.x,q[1]-b.z)>.26,'W moves bike after attaching');
  assert(Math.abs(b.h-q[2])>.035,'steer moves after attaching');
  assert(hullHits(b,b.x,b.z,b.lean.rotation.z)===0,'no clipped hull near wall');b.speed=0;b.steer=0;}
