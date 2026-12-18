@@ -2653,6 +2653,32 @@ function drawMap(t){const W=360,c=W/2;mg.clearRect(0,0,W,W);mg.save();mg.beginPa
   const mt=mission&&mission.target();if(mt){mg.save();mg.translate(mx(mt.x),mz(mt.z));mg.rotate(Math.PI/4);mg.fillStyle='#5dff9e';mg.fillRect(-7,-7,14,14);mg.restore();}
   mg.save();mg.setTransform(1,0,0,1,c,c);mg.fillStyle='#ff7a1a';mg.beginPath();mg.moveTo(0,-12);mg.lineTo(9,10);mg.lineTo(-9,10);mg.closePath();mg.fill();mg.restore();mg.restore();}
 
+/* ===== отдельный бюджет движущихся теней ===== */
+function lodActorView(x,z,cp,fx,fz,range,top){
+  const dx=x-cp.x,dz=z-cp.z,d2=dx*dx+dz*dz;
+  return d2<range*range&&(top||d2<16*16||dx*fx+dz*fz>Math.sqrt(d2)*.34-5.5);}
+function lodActorShadow(o,on,stamp){
+  if(o.lodShadow===on&&o.lodMark===stamp)return;
+  o.lodShadow=on;o.lodMark=stamp;
+  o.root.traverse(m=>{if(m.isMesh){m.userData.riderCast??=m.castShadow;m.castShadow=on&&m.userData.riderCast;}});}
+function lodActors(cp,fx,fz,top){
+  const bike=[],car=[];
+  for(const b of BIKES){const v=lodActorView(b.x,b.z,cp,fx,fz,126,top);
+    if(b.root.visible!==v)b.root.visible=v;
+    if(v)bike.push([b,(b.x-cp.x)**2+(b.z-cp.z)**2]);
+    else if(b.lodShadow!==false)lodActorShadow(b,false,b.ch?.root||b.lean);}
+  for(const c of CARLIST){const r=c.root.position,v=lodActorView(r.x,r.z,cp,fx,fz,120,top);
+    if(c.root.visible!==v)c.root.visible=v;
+    if(v)car.push([c,(r.x-cp.x)**2+(r.z-cp.z)**2]);
+    else if(c.lodShadow!==false)lodActorShadow(c,false,c.g);}
+  bike.sort((a,b)=>a[1]-b[1]);car.sort((a,b)=>a[1]-b[1]);
+  // Сохранить чёткую тень героя, а в удалённой части колонны использовать штатную контактную тень.
+  let count=0;
+  for(const [b,d] of bike){const use=b===player&&!DRIVE.car||count<3&&d<26*26;
+    if(use&&b!==player)count++;lodActorShadow(b,use,b.ch?.root||b.lean);}
+  for(let i=0;i<car.length;i++){const [c,d]=car[i];
+    lodActorShadow(c,i<2&&d<25*25,c.g);}
+}
 let fpsAcc=0,fpsN=0,dbgN=0,dbgT=0;let lastT=performance.now();const clock={getDelta(){const n=performance.now(),d=(n-lastT)/1000;lastT=n;return d;}};let T=0,hudT=0,pickT=20;
 const camPos=new THREE.Vector3(START.x,6,START.z-12),look=new THREE.Vector3(START.x,1,START.z),tmp=new THREE.Vector3();camera.position.copy(camPos);
 const MILES=[[60,'Город замечает колонну'],[200,'О вас говорят в барах'],[500,'Vultures нервничают'],[1000,'Iron Convoy — сила района']];let mileIdx=0;
@@ -2878,8 +2904,7 @@ function frame(){requestAnimationFrame(frame);if(paused){clock.getDelta();return
   tmp.set(px+cx*(foot?2.6:6),(near?1.45:1.3)+py,pz+cz*(foot?2.6:6));look.lerp(tmp,1-Math.exp(-dt*(back?12:7)));camera.lookAt(look);
   const fov=60+Math.abs(focus.speed)*.35;if(Math.abs(camera.fov-fov)>.05){camera.fov+=(fov-camera.fov)*Math.min(1,dt*3);camera.updateProjectionMatrix();}
   if(SKYM)SKYM.position.copy(camera.position);updDayNight(dt);updWeather(dt);moon.position.set(player.x+DN.lx,DN.ly,player.z+DN.lz);moon.target.position.set(player.x,0,player.z);
-  {const cp=camera.position;for(const b of BIKES){const v=(b.x-cp.x)**2+(b.z-cp.z)**2<130*130;if(b.root.visible!==v)b.root.visible=v;}
-   for(const c of CARLIST){const r=c.root.position,v=(r.x-cp.x)**2+(r.z-cp.z)**2<130*130;if(c.root.visible!==v)c.root.visible=v;}}
+  lodActors(camera.position,cx,cz,camMode===2);
   fpsAcc+=wallDt;fpsN++;if(fpsAcc>2){const fps=fpsN/fpsAcc;fpsAcc=0;fpsN=0;if(fps<38&&PR>.75){PR=Math.max(.75,PR-.25);renderer.setPixelRatio(PR);resize();}else if(fps>57&&PR<Math.min(devicePixelRatio,1.5)){PR=Math.min(PR+.25,Math.min(devicePixelRatio,1.5));renderer.setPixelRatio(PR);resize();}}
   renderer.info.reset();if(composer)composer.render();else renderer.render(scene,camera);
   dbgN++;dbgT+=wallDt;if(dbgT>.5){const d=$('dbg');if(d.style.display!=='none'){const I=renderer.info;d.textContent='FPS '+(dbgN/dbgT).toFixed(0)+'  pixelRatio '+PR.toFixed(2)+'\ndraw calls '+I.render.calls+'  треугольников '+(I.render.triangles/1000).toFixed(0)+' тыс.\nтекстур '+I.memory.textures+'  геометрий '+I.memory.geometries+'\nвремя суток '+dnClock()+'  дождь '+WX.rain.toFixed(2)+'  мокро '+WX.wet.toFixed(2)+'\nполиция: шум '+POL.heat.toFixed(0)+'  звёзд '+POL.lvl+'  байков '+POL.g.units.length;window.DBG={fps:dbgN/dbgT,calls:I.render.calls,tris:I.render.triangles,tex:I.memory.textures,geo:I.memory.geometries};}dbgN=0;dbgT=0;}
