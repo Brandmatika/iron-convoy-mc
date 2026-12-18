@@ -5,7 +5,7 @@ const read=f=>fs.readFileSync(new URL('../'+f,import.meta.url),'utf8');
 const html=read('index.html'),i=html.indexOf('function civilianRegion('),j=html.indexOf('function makeCivilian(',i);
 const ctx=vm.createContext({Math});vm.runInContext(html.slice(i,j),ctx);
 const region=ctx.civilianRegion,volume=ctx.civilianVolume;
-assert(/const m=new THREE\.MeshStandardMaterial\(\{color:0xffffff,vertexColors:true,roughness:\.91,metalness:0,transparent:false,depthWrite:true\}\)/.test(html),'clothing uses an opaque material without the printed body texture');
+assert(/const STREET_PAL=new THREE\.MeshStandardMaterial\(\{[^}]*transparent:false,depthWrite:true/.test(html)&&/o\.material=STREET_PAL/.test(html),'clothing retains an opaque material without the printed body texture');
 let samples=[];
 for(const [file,asset] of [['m/people.js','body'],['m/female.js','Female']]){
  const m=read(file).match(new RegExp(asset+'[\x22\x27]?'+'\\s*:\\s*["\\x27]([A-Za-z0-9+/=]+)'));assert(m,file);
