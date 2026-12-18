@@ -3177,11 +3177,16 @@ function footTrackAim(b,tx,tz,dt,marked){
   const angle=marked?wrapA(wanted-base):0;
   // Ноги продолжают отвечать WASD; стоя, герой разворачивается всем корпусом.
   const moving=Math.abs(WR.walkSpeed||0)>1.15,range=moving?.91:Math.PI;
-  const prev=WR.aimYaw||0,target=clamp(angle,-range,range);
-  WR.aimYaw=prev+clamp(wrapA(target-prev),-3.85*dt,3.85*dt);
-  if(Math.abs(WR.aimYaw)<.001)return marked?Math.max(0,Math.abs(angle)-.7):0;
-  const body=WR.aimYaw*(moving?.43:.86),shoulders=WR.aimYaw-body;
+  const prev=wrapA(WR.aimYaw||0),target=moving&&Math.abs(angle)>2.86&&Math.abs(prev)>.25
+    ?Math.sign(prev)*range:clamp(angle,-range,range);
+  WR.aimYaw=wrapA(prev+clamp(wrapA(target-prev),-3.85*dt,3.85*dt));
+  // Таз следует круговому углу, плечи имеют свой предел и скорость.
+  // За полный круг не накапливаем оборот и не рвём позу на стыке ±π.
+  const shoulderGoal=clamp(WR.aimYaw*(moving?.57:.14),-.47,.47),oldShoulder=WR.aimShoulder||0;
+  const shoulders=WR.aimShoulder=oldShoulder+clamp(shoulderGoal-oldShoulder,-dt*2.8,dt*2.8);
+  const body=WR.aimYaw-shoulders;
   r.quaternion.setFromAxisAngle(UP,base+body);r.updateMatrixWorld(true);
+  if(Math.abs(WR.aimYaw)<.001&&Math.abs(shoulders)<.001)return marked?Math.max(0,Math.abs(angle)-.7):0;
   WR.aimBase=[];
   for(const [n,k] of [['spine_01',.22],['spine_02',.30],['spine_03',.31],['neck_01',.11],['Head',.06]]){
     const o=B[n];if(!o)continue;WR.aimBase.push([o,o.quaternion.clone()]);rotW(o,UP,shoulders*k);}
@@ -3742,7 +3747,7 @@ function frame(){requestAnimationFrame(frame);if(paused){clock.getDelta();return
   if(started&&firing&&st.ready&&ammo>0&&player.offBike){WR.armedUntil=T+1.22;if(fireCd<=0)WR.pendingShot=T+.25;}
   if(!st.ready||!player.offBike){WR.pendingShot=0;WR.armedUntil=0;}
   const footMark=aiming&&player.offBike&&WR.ph==='foot'&&player.ch?.B;
-  const poseGap=footMark||WR.ph==='foot'&&player.ch?.B&&Math.abs(WR.aimYaw||0)>.015
+  const poseGap=footMark||WR.ph==='foot'&&player.ch?.B&&(Math.abs(WR.aimYaw||0)+Math.abs(WR.aimShoulder||0)>.004)
     ?footTrackAim(player,aimMark.x,aimMark.z,dt,footMark):0;
   if(started&&aiming&&marked&&!player.offBike&&player.ch)aimArm(player,aimMark.x,aimMark.z,marked.b);
   const raised=player.offBike&&st.ready?Math.max(footMark?clamp(1-poseGap*.60,.15,1):0,clamp(((WR.armedUntil||0)-T)/.28,0,1)):0;

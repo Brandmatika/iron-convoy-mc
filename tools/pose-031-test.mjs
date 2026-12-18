@@ -36,6 +36,20 @@ for(const hz of [20,60]){
   for(let i=0;i<hz;i++)tick();
   assert(r.quaternion.angleTo(root0)>2.1&&B.Head.getWorldQuaternion(_rq).angleTo(stand)>2.4,'actual pelvis/head face rear selection');
   assert(tick()<.04);
+  for(const sign of [-1,1]){
+    const restore=()=>{for(const [o,q] of WR.aimBase||[])o.quaternion.copy(q);WR.aimBase=null;};
+    restore();r.quaternion.identity();WR.aimYaw=WR.aimShoulder=0;r.updateMatrixWorld(true);
+    let last=B.Head.getWorldQuaternion(_rq).clone();
+    for(let i=0;i<hz*8;i++){
+      const a=sign*i/(hz*8-1)*Math.PI*2.4;
+      restore();footTrackAim(b,Math.sin(a)*22,Math.cos(a)*22,dt,true);
+      const next=B.Head.getWorldQuaternion(_rq).clone();
+      assert(next.angleTo(last)<Math.max(.12,7*dt),'no head flip when crossing rear wrap '+[hz,sign,i,next.angleTo(last)]);last=next;
+    }
+    for(let i=0;i<hz*2;i++){restore();footTrackAim(b,0,18,dt,false);}
+    assert(Math.abs(WR.aimYaw)<.002&&Math.abs(WR.aimShoulder)<.002&&r.quaternion.angleTo(root0)<.012,
+           'Q releases full-circle torso and shoulder pose '+[hz,sign,WR.aimYaw,WR.aimShoulder]);
+  }
 }
-console.log('ok: independent original skeleton rear rotation at 20/60; faster jog, sprint and stable speed');
+console.log('ok: original skeleton rear rotation/full-circle release (both directions, 20/60), faster jog and sprint');
 `)(THREE,assert,glb);
