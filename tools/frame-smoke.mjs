@@ -50,11 +50,14 @@ function run(hash) {
  if(!hash){
    const camera=window.__G.cameraRead,canvas=document.getElementById('game');
    canvas.dispatch('pointerdown',{button:2,pointerId:3,pointerType:'mouse',clientX:400,clientY:300,preventDefault:nop});
-   canvas.dispatch('pointermove',{pointerId:3,clientX:496,clientY:325});
+   K.get('pointermove')({pointerId:3,clientX:496,clientY:325});
    assert(camera().drag&&Math.abs(camera().yaw)>.5);
    K.get('pointerup')({pointerType:'mouse',button:2,pointerId:3});
    for(let i=0;i<50;i++){now+=50;raf.shift()();}
    assert(!camera().drag&&Math.abs(camera().yaw)<.002,'camera recenters after right mouse release');
+   K.get('pointermove')({target:canvas,pointerType:'mouse',clientX:550,clientY:300,buttons:0,movementX:120,movementY:20});
+   assert(!camera().drag&&Math.abs(camera().yaw)>.6,'hover movement rotates without button or browser capture');
+   K.get('keydown')({code:'KeyQ',preventDefault:nop,repeat:false});assert.equal(camera().yaw,0);
    const G=window.__G,t=G.traffic.find(t=>t.c);
    Object.assign(t,{mode:'controlled',x:-90,z:-90,h:0,speed:0});G.DRIVE.car=t;
    Object.assign(G.WR,{on:true,ph:'car'});
