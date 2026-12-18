@@ -28,10 +28,16 @@ for(const hz of [20,60]){
  }
  for(const sign of [-1,1]){
    rects.clear();addRect(...(sign>0?[-88.9,-88]:[-92,-91.1]),-130,-65);
+   DYN.fixtures=[{x:-90+sign*1.22,z:-96,t:-1}];
    const b=placeBike(makeBike(-90-sign*3.5,-96,sign*Math.PI/2,23));
    for(let i=0;i<hz*.24&&!hits.length;i++){const c=stepPlayerDrive(b,{gas:true},dt);if(c)crash(c);}
    assert(hits.length===1&&hits[0].source==='wall','hard direct wall keeps crash');
  }
+ rects.clear();DYN.fixtures=[];
+ addRect(-88.9,-88,-99,-91,'prop');
+ const prop=placeBike(makeBike(-93.5,-96,Math.PI/2,23));
+ let ph=0;for(let i=0;i<hz*.26;i++){const c=stepPlayerDrive(prop,{gas:true},dt);if(c){ph++;assert(c.source==='prop'&&c.soft);crash(c);}}
+ assert(ph&&hits.length===0,'tagged fixture stays solid and never throws rider');
  rects.clear();
  const b=placeBike(makeBike(-88.36,hz===20?-86.59:-86.50,0,3));
  const ca={x:-90,z:-90,h:.1,speed:12,c:{L:2.3,W:1.07}};
