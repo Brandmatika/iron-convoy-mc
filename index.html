@@ -1745,7 +1745,7 @@ const guards={kind:'guards',units:[],respawn:0};
 groups.push(guards);ROUTES.forEach(r=>groups.push({kind:'patrol',route:r,units:[],respawn:0}));
 if(!RACE)groups.forEach(spawnGroup);else buildRaceWorld();
 function removeEnemy(u){scene.remove(u.b.root);const bi=BIKES.indexOf(u.b);if(bi>-1)BIKES.splice(bi,1);if(u.b.pistol)scene.remove(u.b.pistol);enemies.splice(enemies.indexOf(u),1);const g=u.g;g.units.splice(g.units.indexOf(u),1);if(!g.units.length){if(g.raid)raidEnd(g);if(g.raid||g.once){const k=groups.indexOf(g);if(k>-1)groups.splice(k,1);}else g.respawn=g.kind==='guards'?80:45;}}
-function aggro(g,quiet){if(g.alert||!g.units.length)return;g.alert=true;g.units.forEach(u=>{if(u.state!=='fallen')u.state='chase';});
+function aggro(g,quiet){if(g.alert||!g.units.length)return;g.alert=true;g.units.forEach(u=>{if(u.state!=='fallen'&&u.state!=='tumbled')u.state='chase';});
   if(!quiet)toast(g.kind==='guards'?'Vultures подняты по тревоге. Погоня!':'Патруль Vultures атакует!');}
 
 /* ================= traffic ================= */
@@ -1867,12 +1867,14 @@ function carFootprint(t,x,z,yaw){
   return v+total*.04;}
 function sweepTraffic(t,x,z,yaw){
   const b=t.b,ox=t.x,oz=t.z,oh=t.h,angle=wrapA(yaw-oh),dx=x-ox,dz=z-oz;
+  t.blockedAt=null;
   let prev=b?hullDepth(b,ox,oz,b.lean.rotation.z,oh):carFootprint(t,ox,oz,oh);
   const n=Math.max(1,Math.ceil(Math.max(Math.hypot(dx,dz)/.067,Math.abs(angle)/.025)));
   for(let i=1;i<=n;i++){
     const a=i/n,u=ox+dx*a,v=oz+dz*a,h=oh+angle*a;
     const dep=b?hullDepth(b,u,v,b.lean.rotation.z,h):carFootprint(t,u,v,h);
     if(!depthOK(prev,dep)||!terrainCross(t.x,t.z,u,v)){
+      t.blockedAt={x:u,z:v,h};
       if(t.c&&started&&!WR.on&&!DRIVE.car&&carBikeDepth({c:t.c,h},u,v,player)>.0001){
         const sy=Math.sin(h),cy=Math.cos(h),vx=Math.sin(player.vh)*player.speed-sy*t.speed,vz=Math.cos(player.vh)*player.speed-cy*t.speed;
         const pc=contactOf(player.x-u,player.z-v,vx,vz);if(pc.normal>2.3)crash(pc);}
@@ -1909,6 +1911,27 @@ function recognizeCarContact(t,b,closing){
   const u=enemies.find(o=>o.b===b&&o.state!=='fallen');
   if(!u||carRecognized(t,u.g))return false;(t.seenBy??=new Set()).add(u.g);
   aggro(u.g,true);toast('Соперники заметили машину · погоня');return true;}
+/* ===== короткая условная реакция соперника на игровой контакт ===== */
+function rivalCarImpact(t,b,closing){
+  const seen=recognizeCarContact(t,b,closing);
+  if(Math.abs(closing)<9.5)return seen;
+  const u=enemies.find(o=>o.b===b&&!o.police&&o.state!=='fallen'&&o.state!=='tumbled');
+  if(!u||b.fallen)return seen;
+  const side=Math.cos(b.h)*(b.x-t.x)-Math.sin(b.h)*(b.z-t.z);
+  u.state='tumbled';u.tumbleT=0;b.fallen=true;b.fallDir=side<0?-1:1;
+  b.aimT=b.aimW=0;b.manualLean=undefined;b.speed*=.22;
+  b.slide=[Math.sin(b.h)*b.speed,Math.cos(b.h)*b.speed];
+  return true;}
+function updateCarTumble(u,dt){
+  const b=u.b;u.tumbleT=(u.tumbleT||0)+dt;
+  stepFallenBike(b,dt);
+  if(u.tumbleT>.66&&Math.abs(b.speed)<.6)
+    b.manualLean=b.lean.rotation.z*Math.exp(-dt*5.4);
+  syncBike(b,dt);
+  if(u.tumbleT>1.25&&Math.abs(b.lean.rotation.z)<.06&&hullDepth(b,b.x,b.z,0)<.001){
+    b.fallen=false;b.manualLean=undefined;b.slide=null;b.speed=b.lz=0;b.susp=null;b.noLean=false;u.state='chase';u.fireCd=.75;syncBike(b,0);return true;}
+  // Не оставлять в проезде навсегда зажатого игрового NPC.
+  if(u.tumbleT>4.6){removeEnemy(u);return true;}return false;}
 function driveCar(t,k,dt){
   const input=(k.gas?1:0)-(k.brake?1:0),initial=t.speed||0,hand=!!k.hand;
   let v=initial;
@@ -1921,8 +1944,9 @@ function driveCar(t,k,dt){
     old=t.vh??t.h,slip=old+wrapA(yaw-old)*(1-Math.exp(-dt*(hand?6:15)));
   const x=t.x+Math.sin(slip)*v*dt,z=t.z+Math.cos(slip)*v*dt;t.vh=slip;t.speed=v;
   if(!sweepTraffic(t,x,z,yaw)){
-    let revealed=false;
-    if(Math.abs(v)>3.2)for(const b of DYN.bikes)if(carBikeDepth({c:t.c,h:yaw},x,z,b)>.002)revealed=recognizeCarContact(t,b,v)||revealed;
+    let revealed=false;const hit=t.blockedAt;
+    if(hit&&Math.abs(v)>3.2)for(const b of DYN.bikes)
+      if(carBikeDepth({c:t.c,h:hit.h},hit.x,hit.z,b)>.002)revealed=rivalCarImpact(t,b,v)||revealed;
     if(Math.abs(v)>6&&T>(t.bumpAt||0)){t.bumpAt=T+.6;shake=Math.max(shake,.24);if(!revealed)toast('Машина упёрлась');}
     t.vh=t.h;}
   syncDriveCar(t,dt);}
@@ -3000,6 +3024,7 @@ function frame(){requestAnimationFrame(frame);if(paused){clock.getDelta();return
   updPolice(dt);
   const fx=Math.sin(focus.vh??focus.h),fz=Math.cos(focus.vh??focus.h);
   for(const u of [...enemies]){const b=u.b;
+    if(u.state==='tumbled'){updateCarTumble(u,dt);continue;}
     if(u.state==='fallen'){u.fallT-=dt;b.speed*=Math.exp(-3*dt);moveBike(b,dt);syncBike(b,dt);if(u.fallT<=0)removeEnemy(u);continue;}
     if(u.state==='patrol'){const g=u.g;
       if(u===g.leader){const w=g.route[g.wp];if(Math.hypot(w.x-b.x,w.z-b.z)<7)g.wp=(g.wp+1)%g.route.length;const w2=g.route[g.wp];const diff=wrapA(Math.atan2(w2.x-b.x,w2.z-b.z)-b.h);steerTo(b,diff,dt,2);drive(b,15*Math.max(.35,Math.cos(diff)),20,dt);}
@@ -3021,8 +3046,8 @@ function frame(){requestAnimationFrame(frame);if(paused){clock.getDelta();return
   /* --- player fire --- */
   const st=shotState(player),org=st.origin;
   const aimA=K.back?st.heading+Math.PI:st.heading;let aimT=null,aimCar=null,as=1e9;
-  for(const u of enemies){if(u.state==='fallen')continue;const dx=u.b.x-org.x,dz=u.b.z-org.z,d=Math.hypot(dx,dz);if(d>65)continue;const ad=Math.abs(wrapA(Math.atan2(dx,dz)-aimA));if(ad>.75)continue;const sc=d+ad*8;if(sc<as){as=sc;aimT=u;}}
-  {const L=player.lockT;if(L&&L!==aimT&&enemies.includes(L)&&L.state!=='fallen'){const dx=L.b.x-org.x,dz=L.b.z-org.z,d=Math.hypot(dx,dz),ad=Math.abs(wrapA(Math.atan2(dx,dz)-aimA));if(d<65&&ad<.9&&d+ad*8<as+3)aimT=L;}}
+  for(const u of enemies){if(u.state==='fallen'||u.state==='tumbled')continue;const dx=u.b.x-org.x,dz=u.b.z-org.z,d=Math.hypot(dx,dz);if(d>65)continue;const ad=Math.abs(wrapA(Math.atan2(dx,dz)-aimA));if(ad>.75)continue;const sc=d+ad*8;if(sc<as){as=sc;aimT=u;}}
+  {const L=player.lockT;if(L&&L!==aimT&&enemies.includes(L)&&L.state!=='fallen'&&L.state!=='tumbled'){const dx=L.b.x-org.x,dz=L.b.z-org.z,d=Math.hypot(dx,dz),ad=Math.abs(wrapA(Math.atan2(dx,dz)-aimA));if(d<65&&ad<.9&&d+ad*8<as+3)aimT=L;}}
   if(!aimT){let cs=1e9;for(const t of (RACE?rTraffic:traffic)){if(!t.c||t.dead)continue;const dx=t.x-org.x,dz=t.z-org.z,d=Math.hypot(dx,dz);if(d>40)continue;const ad=Math.abs(wrapA(Math.atan2(dx,dz)-aimA));if(ad>.35)continue;const sc=ad*40+d;if(sc<cs){cs=sc;aimCar=t;}}}
   const street=RACE||!started||!st.ready?null:streetActorNear(org,aimA,true);
   const targetStreet=street&&street.range<Math.min(aimT?D(org,aimT.b):Infinity,aimCar?D(org,aimCar):Infinity);

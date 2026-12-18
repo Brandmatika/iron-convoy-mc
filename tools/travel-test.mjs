@@ -5,7 +5,7 @@ import vm from 'node:vm';
 const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const grab=(a,b)=>{const i=html.indexOf(a),j=html.indexOf(b,i+1);assert(i>=0&&j>i,[a,b]);return html.slice(i,j);};
 const mocks=`
-let agg=0;const aggro=()=>agg++;const started=false,enemies=[],wrapA=x=>Math.atan2(Math.sin(x),Math.cos(x)),RACE=false,LIM=217,P=60,B=44,T=0,rects=new Map(),onWalk=(x,z)=>Math.abs(x)<22&&Math.abs(z)<22,
+let agg=0;const aggro=()=>agg++,removeEnemy=o=>{enemies.splice(enemies.indexOf(o),1);};const started=false,enemies=[],wrapA=x=>Math.atan2(Math.sin(x),Math.cos(x)),RACE=false,LIM=217,P=60,B=44,T=0,rects=new Map(),onWalk=(x,z)=>Math.abs(x)<22&&Math.abs(z)<22,
   inRiver=()=>false,clamp=(v,a,b)=>Math.min(b,Math.max(a,v)),D=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),toast=()=>{};
 const GARAGE={x:30,z:-113},RIV={z0:38,z1:82},BRIDGES=[-90,30,150],RC=[-210,-150,-90,-30,30,90,150,210],DIRS=[[0,1],[1,0],[0,-1],[-1,0]];
 const BIKES=[],WR={on:true},DRIVE={retrieve:false},ownBike={x:145,z:45,wheels:[],root:{position:{set(){}},rotation:{}},lean:{rotation:{z:0,set(){}},position:{}}};
@@ -48,6 +48,16 @@ assert(!carRecognized(riding,neutral)&&!recognizeCarContact(riding,stranger,20))
 assert(!recognizeCarContact(riding,rival,2)&&agg===0);
 assert(recognizeCarContact(riding,rival,5)&&agg===1&&carRecognized(riding,neutral));
 assert(!recognizeCarContact(riding,rival,5)&&agg===1&&!carRecognized(riding,{}));
+const rb={x:-90,z:-90,h:0,vh:0,speed:2,steer:0,root:{position:{set(){}},rotation:{}},lean:{position:{},rotation:{x:0,z:0}},wheels:[]},
+      npcRival={b:rb,g:{},state:'guard'};
+enemies.push(npcRival);
+assert(rivalCarImpact(riding,rb,5)&&!rb.fallen);
+assert(rivalCarImpact(riding,rb,12)&&rb.fallen&&npcRival.state==='tumbled');
+let maxRoll=0;
+for(let i=0;i<180&&npcRival.state==='tumbled';i++){updateCarTumble(npcRival,1/60);maxRoll=Math.max(maxRoll,Math.abs(rb.lean.rotation.z));}
+assert(maxRoll>.6&&npcRival.state==='chase'&&!rb.fallen&&enemies.includes(npcRival),'visible tumble and safe controlled recovery');
+assert(!rivalCarImpact(riding,{},18),'no reaction from unrelated actor');
+
 const route=routeToClub(-90,150);
 assert(route.length>3&&route.at(-1).x===30&&route.at(-1).z===-90,'rally route reaches garage intersection');
 assert(route.some((p,i)=>i>0&&p.z<=30&&route[i-1].z>=90&&BRIDGES.includes(p.x)),'club must use a legal bridge');
