@@ -60,7 +60,8 @@ function run(hash) {
    assert(!camera().drag&&Math.abs(camera().yaw)>.6,'hover movement rotates without button or browser capture');
    K.get('keydown')({code:'KeyQ',preventDefault:nop,repeat:false});assert.equal(camera().yaw,0);
    const G=window.__G,t=G.traffic.find(t=>t.c);
-   const p=G.player,dir=new official.Vector3(),held=G.camera.getWorldDirection(dir).y;
+   const p=G.player,dir=new official.Vector3();assert(!document.getElementById('aimDot').classList.contains('active'),'normal riding has no live aim reticle');
+   const held=G.camera.getWorldDirection(dir).y;
    K.get('pointermove')({target:canvas,pointerType:'mouse',clientX:500,clientY:244,buttons:0,movementX:0,movementY:-45});
    for(let i=0;i<9;i++){now+=40;raf.shift()();}
    assert(G.camera.getWorldDirection(dir).y>held+.03,'physical mouse up raises world gaze on bike');
@@ -77,9 +78,16 @@ function run(hash) {
    tap(13,39);assert(camera().target===e2,'drag or jitter is not a repeat click');
    now+=42;raf.shift()();
    assert(!document.getElementById('worldLock').hidden&&document.getElementById('aimDot').classList.contains('active'),'separate red mark plus large reticle enabled by tap alone');
-   assert(Math.abs(camera().follow)>.04&&Math.abs(camera().follow)<.35,'target-follow yaw uses rate-limited same-frame motion');
+   assert.equal(camera().follow,0,'rear aiming never redirects the riding camera or bike');
    K.get('keydown')({code:'KeyQ',preventDefault:nop,repeat:false});
    assert(!camera().aim&&camera().target===null);
+   tap(15);for(let i=0;i<57;i++){now+=50;raf.shift()();}
+   assert(!camera().aim&&!document.getElementById('aimDot').classList.contains('active'),'tap times out with no nearby pursuit');
+   canvas.dispatch('pointerdown',{button:2,pointerId:22,pointerType:'mouse',clientX:400,clientY:300,preventDefault:nop});
+   for(let i=0;i<14;i++){now+=40;raf.shift()();}assert(camera().aim,'held right button activates independently of tap');
+   for(let i=0;i<70;i++){now+=40;raf.shift()();}assert(camera().aim,'held mark does not expire before release');
+   K.get('pointerup')({button:2,pointerId:22,pointerType:'mouse'});
+   for(let i=0;i<57;i++){now+=50;raf.shift()();}assert(!camera().aim,'releasing hold eventually clears the mark');
    [e1.b.x,e1.b.z]=old1;[e2.b.x,e2.b.z]=old2;
    Object.assign(t,{mode:'controlled',x:-90,z:-90,h:0,speed:0});G.DRIVE.car=t;
    Object.assign(G.WR,{on:true,ph:'car'});

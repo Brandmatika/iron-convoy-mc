@@ -8,7 +8,7 @@ const THREE=await import('data:text/javascript;base64,'+fs.readFileSync(resolve(
 const ext=(a,b)=>src.slice(src.indexOf(a),src.indexOf(b,src.indexOf(a)+1));
 const body=`const V=(x,y,z)=>new THREE.Vector3(x,y,z),V3=()=>V(0,0,0),UP=V(0,1,0);
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),wrapA=x=>Math.atan2(Math.sin(x),Math.cos(x));
-const _rp=new THREE.Quaternion(),_rq=_rp.clone(),CHR={clips:{Jog_Fwd_Loop:true}},K={};
+const _rp=new THREE.Quaternion(),_rq=_rp.clone(),CHR={clips:{Jog_Fwd_Loop:true}},K={},ORBIT={yaw:0,follow:0};
 const r=new THREE.Group(),s=new THREE.Scene(),B={},b={h:0,ch:{root:r,B}},WR={t:0};
 s.add(r);const bones=glb.nodes.slice(0,65).map(o=>{
   const a=new THREE.Bone();a.name=o.name;B[a.name]=a;

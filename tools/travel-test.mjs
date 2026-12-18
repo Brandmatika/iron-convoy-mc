@@ -5,7 +5,7 @@ import vm from 'node:vm';
 const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const grab=(a,b)=>{const i=html.indexOf(a),j=html.indexOf(b,i+1);assert(i>=0&&j>i,[a,b]);return html.slice(i,j);};
 const mocks=`
-let agg=0;const traffic=[],addHeat=()=>{},streetReaction=(p,k)=>{p.event=k;};const aggro=()=>agg++,removeEnemy=o=>{enemies.splice(enemies.indexOf(o),1);};const started=false,enemies=[],wrapA=x=>Math.atan2(Math.sin(x),Math.cos(x)),RACE=false,MOUNTAIN=false,LIM=217,P=60,B=44,T=0,rects=new Map(),onWalk=(x,z)=>Math.abs(x)<22&&Math.abs(z)<22,
+function clearRiderProp(){} let agg=0;const traffic=[],addHeat=()=>{},streetReaction=(p,k)=>{p.event=k;};const aggro=()=>agg++,removeEnemy=o=>{enemies.splice(enemies.indexOf(o),1);};const started=false,enemies=[],wrapA=x=>Math.atan2(Math.sin(x),Math.cos(x)),RACE=false,MOUNTAIN=false,LIM=217,P=60,B=44,T=0,rects=new Map(),onWalk=(x,z)=>Math.abs(x)<22&&Math.abs(z)<22,
   inRiver=()=>false,clamp=(v,a,b)=>Math.min(b,Math.max(a,v)),D=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),toast=()=>{};
 const GARAGE={x:30,z:-113},RIV={z0:38,z1:82},BRIDGES=[-90,30,150],RC=[-210,-150,-90,-30,30,90,150,210],DIRS=[[0,1],[1,0],[0,-1],[-1,0]];
 const BIKES=[],WR={on:true},DRIVE={retrieve:false},ownBike={x:145,z:45,wheels:[],root:{position:{set(){}},rotation:{}},lean:{rotation:{z:0,set(){}},position:{}}};
@@ -95,6 +95,16 @@ for(const hz of [20,60]){
  DYN.fixtures=[signal];driveCar(c,{gas:true},1/hz);
  assert.equal(signal.t,0,'micro signal contact '+hz);
  DYN.fixtures=[];DYN.cars=[];DRIVE.car=null;
+}
+for(const hz of [20,60]){
+  const self=car(-90,-90),front=car(-90,-85.38),rear=car(-90,-94.62);
+  Object.assign(front,{mode:'parked'});Object.assign(rear,{mode:'parked'});
+  DRIVE.car=self;DYN.cars=[self,front,rear];
+  for(let i=0;i<6*hz;i++){driveCar(self,{gas:true},1/hz);
+    assert(carFootprint(self,self.x,self.z,self.h)<1e-7&&carFootprint(front,front.x,front.z,front.h)<1e-7,'parked actor sweep '+hz);}
+  assert(front.z+85.38>.4&&front.z+85.38<=1.2500001&&self.z+90>.6,'bounded push in tight parking '+hz);
+  assert.equal(rear.z,-94.62);assert(Number.isFinite(front.nudgeOriginX));
+  DYN.cars=[];DRIVE.car=null;
 }
 const route=routeToClub(-90,150);
 assert(route.length>3&&route.at(-1).x===30&&route.at(-1).z===-90,'rally route reaches garage intersection');

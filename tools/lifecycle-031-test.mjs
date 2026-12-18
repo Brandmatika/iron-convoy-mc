@@ -15,7 +15,7 @@ function groundY(){return 0;}
 function wrEase(t,a=0,b=1){const x=clamp((t-a)/(b-a),0,1);return x*x*(3-2*x);}
 const mat=c=>new THREE.MeshStandardMaterial({color:c}),M={shield:mat(0xabc4d0),chrome:mat(0xc2c2c2)};
 const box=(p,w,h,d,x,y,z,m)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);p.add(o);return o;};
-function syncBike(){return;}
+function planBikeBoard(b,r){return wrCanMount(b)&&wrReachSeat(b,r)?{sd:1,steps:[]}:null;} function beginBikeBoard(){return wrMount();} function clearRiderProp(){} function syncBike(){return;}
 function stepFallenBike(){return;}
 function removeEnemy(u,keep){u.stashed=keep;}
 function wrPickupPoint(){return WR_ACTION.allow?{x:0,z:-1.46,sd:1}:null;}

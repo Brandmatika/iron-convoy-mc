@@ -10,6 +10,7 @@ const K={},ORBIT={pointer:null,mouseFire:false,yaw:0,target:null,markOn:false},D
 const wrapA=a=>Math.atan2(Math.sin(a),Math.cos(a)),clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),
   rnd=(a,b)=>(a+b)/2,toast=()=>{},addHeat=()=>{},damageCar=()=>{},aggro=()=>{},groundY=()=>0;
 const focus=player;
+const footViewBasis=b=>b.h;
 let T=1,dt=1/60,started=false,ammo=120,fireCd=0,noAmmoT=0,dot,shots=[],usedHand=0,usedBike=0,hits=0,wall=false;
 const blocked=(x,z)=>wall&&z>14;
 function damageEnemy(){hits++;}
@@ -35,10 +36,10 @@ before=usedHand;T=2.6;step();assert.equal(usedHand,before);
 K.fire=true;WR.ph='fly';fireCd=0;step();assert(!dot.show&&shots.length===2);
 WR.ph='carEntry';step();assert(!dot.show&&shots.length===2);
 WR.ph='car';step();assert(!dot.show&&shots.length===2);
-WR.ph='foot';ORBIT.pointer=2;step();assert(shots.length===2);
+WR.ph='foot';ORBIT.pointer=2;ORBIT.pressedAt=T;step();assert(shots.length===2);
 ORBIT.pointer=null;wall=true;WR.aimWeight=1;T=3;fireCd=0;step();
 assert(dot.target.blocked&&!dot.locked&&dot.target.z<15);assert.equal(shots.at(-1).b,dot.target.z);assert.equal(hits,2);
-const rear={state:'chase',b:{x:4,z:-28,y:0}};enemies.push(rear);ORBIT.target=rear;
+const rear={state:'chase',b:{x:4,z:-28,y:0}};enemies.push(rear);ORBIT.target=rear;ORBIT.markOn=true;ORBIT.until=5;
 wall=false;T=4;fireCd=0;step();assert(dot.locked&&shots.at(-1).b<0&&hits===3,'active virtual rear marker uses same virtual trace without turning avatar');
 `;
 vm.runInNewContext(setup+src('function shotState(', 'function footShotOrigin(')+src('function gameAimTrace(', 'function updShotDot(')+src('function gameMarkValid(', 'function cycleGameMark(')

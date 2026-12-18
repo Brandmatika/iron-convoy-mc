@@ -12,7 +12,7 @@ const t={b:loan,x:loan.x,z:loan.z,h:loan.h,mode:null};
 const car={c:{L:2.1,W:1.02},x:0,z:0,h:0,speed:0,mode:'controlled'};
 let player=ownBike,WR={loc:{},on:true,ph:'foot',t:0},club={leader:ownBike},ready=false,solid=true;
 const DYN={foot:null},DRIVE={car:null},K={gas:true,brake:false,left:false,right:false},CHR={pelvis:{x:0,y:.7,z:0}};
-function animateGameDoor(){} function retireTrafficRider(b){b.ch.root.visible=false;}\nconst UP={},THREE={Quaternion:class{}},V=(x,y,z)=>({x,y,z}),toast=()=>{},resetTrail=()=>{},cabinDriver=()=>{},syncBike=()=>{},groundY=()=>.3,
+function planBikeBoard(b,r){return wrCanMount(b)&&wrReachSeat(b,r)?{sd:1,steps:[]}:null;} function beginBikeBoard(){return wrMount();} function clearRiderProp(){} function animateGameDoor(){} function retireTrafficRider(b){b.ch.root.visible=false;}\nconst UP={},THREE={Quaternion:class{}},V=(x,y,z)=>({x,y,z}),toast=()=>{},resetTrail=()=>{},cabinDriver=()=>{},syncBike=()=>{},groundY=()=>.3,
   wrCanMount=()=>ready,wrReachSeat=()=>ready,pedestrianDepth=()=>Number(solid),wrVisible=()=>!solid,
   wrFoot=()=>{WR.ph='foot';},wrMount=()=>{WR.ph='mount';return true;};
 `;

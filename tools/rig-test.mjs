@@ -63,22 +63,23 @@ function sample(key,dt,dir,wall=false,tier=dir===0?'park':'split'){world=[];rect
  assert(WR.on);
  let prev='',idle=0,handoff=0,autoReady=0;
  const marker=()=>['pelvis','Head','hand_l','hand_r','calf_l','calf_r','foot_l','foot_r','ball_l','ball_r'].map(k=>pos(k));
- let last=marker(),lastphase='',worst=[],clearance=Infinity,total=0;let j=0;let wT=[];
+ let last=marker(),lastphase='',worst=[],clearance=Infinity,total=0;let j=0;let wT=[],liftNear=0,liftFar=0,liftBest=Infinity,liftSeen=0;
  while(WR.on&&j<19/dt){if(WR.ph==='ready'&&(idle+=dt)>.3){assert(wrCanMount(b),'ready means stood upright'); if(!dir)K.gas=true;}tick();j++;
+ if(dir&&WR.ph==='lift'&&WR.t/REC29.lift>=.312&&WR.t/REC29.lift<=.56&&WR.liftGripError){const n=WR.side>0?'l':'r',f=n==='l'?'r':'l';liftNear=Math.max(liftNear,WR.liftGripError[n]);liftFar=Math.max(liftFar,WR.liftGripError[f]);liftBest=Math.min(liftBest,WR.liftGripError[n],WR.liftGripError[f]);liftSeen++;}
  if(j%Math.ceil(.5/dt)===0)wT.push([WR.ph,WR.t,b.ch.root.position.toArray(),b.fallDir,b.lean.rotation.z]);let now=marker(),values=now.map(v=>v.toArray().map(x=>+x.toFixed(3)));
  if(['mount','off','lift'].includes(lastphase)){let e=now.map((v,i)=>v.distanceTo(last[i]));const mx=Math.max(...e);moves.push([WR.ph,WR.t,mx,e.indexOf(mx)]);if(mx>max){max=mx;worst=[WR.ph,WR.t.toFixed(3),e.indexOf(mx),values[e.indexOf(mx)],last[e.indexOf(mx)].toArray().map(x=>x.toFixed(3))]}}
  if(WR.ph==='off'||WR.ph==='mount'){const foot=now[WR.side===1?7:6];if(Math.abs(foot.x)<.13&&Math.abs(foot.z-P.seatZ)<.22){if(foot.y-P.seatY<clearance&&foot.y-P.seatY<.10) console.log('LOW',key,dir,WR.ph,WR.t.toFixed(2),foot.toArray().map(v=>v.toFixed(2)), 'side',WR.side,'out',b.root.worldToLocal(WR.out.p.clone()).toArray(),'actor',b.root.worldToLocal(riderRoot()).toArray(),'L', now[6].toArray(),'R',now[7].toArray());clearance=Math.min(clearance,foot.y-P.seatY);}}
  if(j%Math.ceil(.105/dt)===0||WR.ph!==lastphase)rows.push([WR.ph,+WR.t.toFixed(3),values]);
  if(dir&&WR.ph==='ready')autoReady++;if(dir&&lastphase==='lift'&&WR.ph==='mount'){handoff++;assert(now[0].distanceTo(last[0])<.18,'continuous pelvis at handoff');}last=now;lastphase=WR.ph;
  }
- if(dir){assert.equal(autoReady,0,'no idle/ready interruption after crash');assert.equal(handoff,1,'single lift-to-saddle sequence');}if(WR.on){console.log('STUCK',key,dir,wT.slice(-6));}if(dir){assert(!WR.on&&!b.fallen&&Math.abs(b.lean.rotation.z)<.046,'mount requires actual upright bike');const q=[b.x,b.z,b.h];for(let i=0;i<Math.ceil(.4/dt);i++){stepPlayerDrive(b,{gas:true,right:true},dt);syncBike(b,dt);}
+ if(dir){assert(liftSeen>=6&&liftBest<.05,'at least one hand reaches its anchored point during the hold: '+[key,dir,liftBest]);assert.equal(autoReady,0,'no idle/ready interruption after crash');assert.equal(handoff,1,'single lift-to-saddle sequence');}if(WR.on){console.log('STUCK',key,dir,wT.slice(-6));}if(dir){assert(!WR.on&&!b.fallen&&Math.abs(b.lean.rotation.z)<.046,'mount requires actual upright bike');const q=[b.x,b.z,b.h];for(let i=0;i<Math.ceil(.4/dt);i++){stepPlayerDrive(b,{gas:true,right:true},dt);syncBike(b,dt);}
  assert(Math.hypot(q[0]-b.x,q[1]-b.z)>.26,'W moves bike after attaching');
  assert(Math.abs(b.h-q[2])>.035,'steer moves after attaching');
  assert(hullHits(b,b.x,b.z,b.lean.rotation.z)===0,'no clipped hull near wall');b.speed=0;b.steer=0;}
  assert(!WR.on&&c.parent===b.lean&&!b.offBike&&b.manualLean===undefined,'reattach');K.gas=false;WR.ph='';
  for(let i=0;i<.5/dt;i++)tick();
  assert(Math.abs(b.lean.rotation.z)<.04,'lean reset');
- const res={timeSec:+(j*dt).toFixed(3),key,dir,hz:Math.round(1/dt),max:+max.toFixed(3),worst,clearance:+clearance.toFixed(3),gripErr:+gripErr.toFixed(3),wall,tier};
+ const res={timeSec:+(j*dt).toFixed(3),key,dir,hz:Math.round(1/dt),max:+max.toFixed(3),worst,clearance:+clearance.toFixed(3),gripErr:+gripErr.toFixed(3),wall,tier,liftNear:+liftNear.toFixed(3),liftFar:+liftFar.toFixed(3),liftBest:+liftBest.toFixed(3),liftSeen};
  console.log(JSON.stringify({...res,transfer:+Math.max(...moves.filter(v=>v[0]==='mount'||v[0]==='off').map(v=>v[2])).toFixed(3)}));
  assert(clearance>.065,'swing boot clears the saddle');scene.remove(b.root);
 }
