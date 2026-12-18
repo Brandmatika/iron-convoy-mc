@@ -3065,6 +3065,21 @@ function liftLeanToward(B,goal,t){
   to.normalize();const q=V3().crossVectors(from,to),len=q.length(),angle=Math.atan2(len,from.dot(to));
   if(len>.0001)rotW(B.spine_01,q.divideScalar(len),Math.min(angle,1.12)*t);
 }
+function alignLiftShoulder(b,B,t){
+  if(!WR.liftHands||!B.spine_02)return;
+  let chosen=null,best=Infinity;
+  // Use the shoulder already closest to a secure contact. Extend the torso, never the arm bones.
+  for(const sd of ['l','r']){
+    const a=B['upperarm_'+sd],e=B['lowerarm_'+sd],hand=B['hand_'+sd],sh=a.getWorldPosition(V3()),el=e.getWorldPosition(V3());
+    const anchor=liftContactWorld(b,WR.liftHands[sd]),reach=sh.distanceTo(el)+el.distanceTo(hand.getWorldPosition(V3()));
+    const gap=sh.distanceTo(anchor)-reach;
+    if(gap<best){best=gap;chosen={sh,anchor};}}
+  if(!chosen||best<-.013)return;
+  const pivot=B.spine_02.getWorldPosition(V3()),from=chosen.sh.sub(pivot).normalize(),to=chosen.anchor.sub(pivot).normalize();
+  const axis=V3().crossVectors(from,to),len=axis.length();if(len<1e-5)return;
+  const bias=wrEase(t,.25,.34)*(1-wrEase(t,.58,.73)),angle=Math.atan2(len,from.dot(to));
+  rotW(B.spine_02,axis.divideScalar(len),Math.min(angle,best*3.8+.053,.39)*bias);
+}
 function wrBeginLift(b,r){
   const target=recoverySpot(b,WR.normal);
   if(!target){wrFoot(b);toast('Байк зажат. Подойди с другой стороны и нажми E');return false;}
@@ -3228,6 +3243,7 @@ function updWreck(dt){if(!WR.on)return;const b=player,r=b.ch.root;WR.t+=dt;
         if(wrVisible(b,p.x,p.z,p.x,nz))p.z=nz;
         p.y+=clamp(need.y*k,-.14,.08);}
       r.updateMatrixWorld(true);}
+    alignLiftShoulder(b,B,t);
     for(const sd of ['l','r']){const a=sd==='l'?1:-1,near=a===s;
       const stride=wrEase(t,near?.43:.33,near?.85:.75);
       const foot=b.root.localToWorld(V(s*(1.86-stride),0,P.seatZ+.22+(near?.18:-.2)));
