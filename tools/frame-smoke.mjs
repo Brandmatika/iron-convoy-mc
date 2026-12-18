@@ -20,7 +20,7 @@ function run(hash) {
      {get(o,k){return k in o?o[k]:nop;}});
    return {style:{},width:360,height:360,textContent:'',classList:{add(...a){for(const k of a)attrs.add(k);},remove(...a){for(const k of a)attrs.delete(k);},toggle:nop,contains:k=>attrs.has(k)},
      append:nop,appendChild:nop,replaceChildren:nop,remove:nop,setAttribute(k,v){link[k]=v;},getContext:()=>gfx,parentNode:{classList:{toggle:nop}},
-     addEventListener(type,fn){listeners.set(type,fn)},click(){listeners.get('click')?.({preventDefault:nop,stopImmediatePropagation:nop});}};
+     addEventListener(type,fn){listeners.set(type,fn)},dispatch(type,e){listeners.get(type)?.(e);},click(){listeners.get('click')?.({preventDefault:nop,stopImmediatePropagation:nop});}};
  }
  const document={readyState:'loading',hidden:false,head:el(),body:el(),createElement:el,createTextNode:nop,addEventListener:nop,
    getElementById(k){if(!elements.has(k))elements.set(k,el());return elements.get(k);},querySelector(k){return this.getElementById(k);}};
@@ -47,6 +47,23 @@ function run(hash) {
  assert(renders>=21);
  assert(window.DBG&&window.DBG.fps<12&&window.DBG.fps>9,'F3 is wall time, not capped sim delta');
  if(hash!=='#race')assert(Math.abs(window.__G.player.z-old)>.3,'real city input advances along the route');
+ if(!hash){
+   const camera=window.__G.cameraRead,canvas=document.getElementById('game');
+   canvas.dispatch('pointerdown',{button:2,pointerId:3,pointerType:'mouse',clientX:400,clientY:300,preventDefault:nop});
+   canvas.dispatch('pointermove',{pointerId:3,clientX:496,clientY:325});
+   assert(camera().drag&&Math.abs(camera().yaw)>.5);
+   K.get('pointerup')({pointerType:'mouse',button:2,pointerId:3});
+   for(let i=0;i<50;i++){now+=50;raf.shift()();}
+   assert(!camera().drag&&Math.abs(camera().yaw)<.002,'camera recenters after right mouse release');
+   const G=window.__G,t=G.traffic.find(t=>t.c);
+   Object.assign(t,{mode:'controlled',x:-90,z:-90,h:0,speed:0});G.DRIVE.car=t;
+   Object.assign(G.WR,{on:true,ph:'car'});
+   G.player.ch={root:new official.Group()};G.player.offBike=true;
+   for(let i=0;i<3;i++)K.get('keydown')({code:'KeyC',preventDefault:nop,repeat:false});
+   now+=50;raf.shift()();assert(camera().mode===3&&!document.getElementById('cockpit').hidden&&!t.c.g.visible,'cockpit shows road not car mesh occlusion');
+   K.get('keydown')({code:'KeyC',preventDefault:nop,repeat:false});
+   now+=50;raf.shift()();assert(camera().mode===0&&document.getElementById('cockpit').hidden&&t.c.g.visible,'leaving cockpit restores car body');
+ }
  console.log('ok: boot, start, input and real FPS counter:',hash||'city');
 }
 for(const mode of ['', '#race', '#bench'])run(mode);

@@ -43,6 +43,17 @@ const sk=bike(-.47,2,Math.PI*.84,1.12);DYN.bikes=[sk];sk.slide=[-3.4,3.55];
 wall=-1.65;const q0=hullDepth(sk,sk.x,sk.z,sk.lean.rotation.z);
 for(let i=0;i<60;i++){stepFallenBike(sk,1/60);assert(hullDepth(sk,sk.x,sk.z,sk.lean.rotation.z)<=q0+.0001);}
 assert(sk.z>2.28&&Math.abs(sk.speed)<.18,'fallen bike slides along wall and settles');
+for(const hz of [20,60])for(const sign of [-1,1]){
+  const jam=bike(.3,3.5,0,1.42),actor=foot(-.275,4.025),ally=bike(3,5);
+  wall=-1.6;DYN.cars=[{x:1.25,z:1.75,h:0,c:{W:1.07,L:2.3}}];DYN.bikes=[jam,ally];
+  assert(hullDepth(jam,jam.x,jam.z,jam.lean.rotation.z)===0);
+  for(let i=0;i<hz*7;i++){
+    wrSeparate(jam,actor,1/hz);
+    if(sign>0){const a=(i%12)*Math.PI/6,d=3.65/hz;wrSweep(jam,actor,actor.position.x+Math.sin(a)*d,actor.position.z+Math.cos(a)*d);}
+    assert(!footStatic(actor.position.x,actor.position.z)&&carPointDepth(DYN.cars[0],actor.position.x,actor.position.z)===0,'no new wall or car overlap');
+  }
+  assert(pedestrianDepth(jam,actor.position.x,actor.position.z)<.001,'mixed-corner escape '+hz+' '+sign+' '+JSON.stringify(actor));
+}
 console.log('ok: exact 0.27 fallen-bike plateau, left/right repeat, ally sweep, head-on, coincident recovery, wall + terrain slide');
 `;
 vm.runInNewContext(ctx+src('/* ================= physics ================= */','function steerTo(')
