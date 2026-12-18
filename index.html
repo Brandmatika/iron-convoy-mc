@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Iron Convoy MC — 0.26</title>
+<title>Iron Convoy MC — 0.27</title>
 <meta name="claude:search" content="Браузерная 3D-игра про мотоклуб: игрок ведёт колонну чопперов, бэггеров и мотоциклов с колясками по ночному городу, собирает байкеров-одиночек, держит строй и отстреливается от враждебного клуба Black Vultures. Есть трафик, сбиваемые фонари, бонусы, задания, погони и сохранение в гараже клубхауса. Похоже на аркадный байкерский экшен в духе GTA.">
 <style>
 /* VOICE: ночной байкерский клуб, грубо и тепло
@@ -150,7 +150,7 @@ body.mob #mHand{right:168px;bottom:120px;width:56px;height:56px;border:2px solid
 </style>
 <div id="loader"><div>IRON CONVOY<small id="ldtxt">Загружаю 3D-модели…</small><div class="ldb"><button id="ldRe">Обновить страницу</button><button id="ldGo">Играть так</button></div></div></div>
 <div id="intro"><div class="card">
-  <h1>IRON CONVOY<span>версия 0.26 · колонна против Black Vultures</span></h1>
+  <h1>IRON CONVOY<span>версия 0.27 · колонна против Black Vultures</span></h1>
   <p>Собирай одиночек, держи строй и выполняй задания. Black Vultures патрулируют город и охраняют свой клубхаус. Авария рассыпает колонну: если быстро не собрать строй, кто-то потеряется в городе. Машину перед собой можно расстрелять. Прогресс сохраняется, только если колонна заехала в гараж клубхауса целой.</p>
   <p id="visualLoad" hidden></p><div class="btns"><button class="main" id="bCont" style="display:none">Продолжить</button><button id="bNew">Новая игра</button><button id="bRace">Гонка по трассе</button></div>
   <small id="mload">Загружаю 3D-модели байков…</small>
@@ -972,7 +972,23 @@ function inRiver(x,z,m=0){return !RACE&&z>RIV.z0-m&&z<RIV.z1+m&&!BRIDGES.some(b=
 function districtOf(x,z){
   if(z>RIV.z1-1)return x<11*Math.sin((z-RIV.z1)*.046)?'port':'vult';
   return z<-90+9*Math.sin(x*.022)+4*Math.sin(x*.059)?'home':'down';}
-const WOODS={min:-281,entry:-213,z:-150,width:22};
+const WOODS={min:-281,entry:-213,z:-150,width:22,
+  road:[[-211,-150],[-227,-150],[-242,-154],[-253,-157],[-268,-154],[-271,-144],[-258,-139],[-242,-143],[-227,-150],[-211,-150]],
+  hills:[[-268,-168,16,15,3.9],[-242,-132,18,13,3.1],[-286,-147,16,21,4.1],[-264,-126,24,9,2.4]]};
+function woodsRoadDistance(x,z){
+  let low=Infinity;for(let i=1;i<WOODS.road.length;i++){
+    const [a,b]=WOODS.road[i-1],[c,d]=WOODS.road[i],w=c-a,e=d-b,t=clamp(((x-a)*w+(z-b)*e)/(w*w+e*e),0,1);
+    low=Math.min(low,Math.hypot(x-a-w*t,z-b-e*t));}return low;}
+function woodsHeight(x,z){
+  if(x>WOODS.entry||x<WOODS.min-26||Math.abs(z-WOODS.z)>35)return 0;
+  const a=clamp((woodsRoadDistance(x,z)-4.5)/7.2,0,1);
+  let y=0;for(const [u,v,rx,rz,h] of WOODS.hills){
+    const r=Math.min(1,Math.hypot((x-u)/rx,(z-v)/rz)),rise=(1+Math.cos(r*Math.PI))*.5;
+    y=Math.max(y,h*rise);}
+  return y*a*a*(3-2*a);}
+function terrainHeight(x,z){return RACE?0:Math.max(onWalk(x,z)?.3:0,woodsHeight(x,z));}
+function terrainCross(x,z,nx,nz,max=.78){
+  const d=Math.hypot(nx-x,nz-z);return Math.abs(terrainHeight(nx,nz)-terrainHeight(x,z))<=.31+max*d;}
 function onWorld(x,z){
   return Math.abs(z)<=LIM&&x<=LIM&&(x>=-LIM||x>=WOODS.min&&Math.abs(z-WOODS.z)<=WOODS.width);}
 function edgeDepth(x,z){
@@ -1040,7 +1056,7 @@ function loadTrees(cb){const N=Object.assign({},window.NATURE_B64||{},window.NAT
 function plantTrees(){if(!Object.keys(TREEM).length){return;}if(treeGroup){scene.remove(treeGroup);}treeGroup=new THREE.Group();scene.add(treeGroup);const o=new THREE.Object3D(),c=new THREE.Color();
   const by={};for(const t of TREESPOTS)(by[t.k]=by[t.k]||[]).push(t);
   for(const k in by){const list=by[k],parts=TREEM[k];if(!parts)continue;const rot=list.map(()=>Math.random()*6.28),tint=list.map(()=>[rnd(-.04,.04),rnd(.75,1.1)]);
-    const mats=list.map((t,i)=>{o.position.set(t.x,RACE?0:(onWalk(t.x,t.z)?.3:.32),t.z);o.rotation.set(0,rot[i],0);o.scale.setScalar(t.s);o.updateMatrix();return o.matrix.clone();});
+    const mats=list.map((t,i)=>{o.position.set(t.x,RACE?0:Math.max(terrainHeight(t.x,t.z),.025),t.z);o.rotation.set(0,rot[i],0);o.scale.setScalar(t.s);o.updateMatrix();return o.matrix.clone();});
     for(const p of parts){const im=new THREE.InstancedMesh(p.geo,p.mt,list.length);im.userData={list,mats,tint,leaf:p.leaf,small:p.small};if(p.leaf){for(let i=0;i<list.length;i++)im.setColorAt(i,c.setHSL(.26,.38,.39));}im.count=0;im.castShadow=!p.small;im.receiveShadow=!p.leaf;im.frustumCulled=false;treeGroup.add(im);}}
   treeT=0;
   treesPlanted=true;}
@@ -1248,8 +1264,15 @@ if(!RACE){
 /* Лесной выезд с разворотом: прежние улицы и табличка выезда на трассу не меняются. */
 if(!RACE){
   const earth=mat(0x263420,.92,0),trail=mat(0x52483d,.94,0),v=WOODS.z;
-  box(STATIC,68,.045,WOODS.width*2,-247,-.012,v,earth);
-  const points=[[-211,v],[-227,v],[-242,v-4],[-253,v-7],[-268,v-4],[-271,v+6],[-258,v+11],[-242,v+7],[-227,v],[-211,v]];
+  const geo=new THREE.PlaneGeometry(86,56,72,48).rotateX(-Math.PI/2).translate(-256,.019,v),
+    pos=geo.attributes.position,cols=new Float32Array(pos.count*3),color=new THREE.Color();
+  for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getZ(i),y=woodsHeight(x,z);
+    pos.setY(i,y+.019);
+    const noise=Math.sin(x*.57+z*.42)*.043+Math.cos(z*.16-x*.27)*.04;color.setRGB(.18+y*.023+noise,.24+y*.012+noise,.122+noise*.7);
+    cols.set([color.r,color.g,color.b],i*3);}
+  geo.setAttribute('color',new THREE.BufferAttribute(cols,3));geo.computeVertexNormals();
+  const forest=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:0xb2ad92,roughness:.96,vertexColors:true}));forest.receiveShadow=true;STATIC.add(forest);
+  const points=WOODS.road;
   for(let i=1;i<points.length;i++){
     const [ax,az]=points[i-1],[bx,bz]=points[i],dx=bx-ax,dz=bz-az;
     const m=box(STATIC,7.8,.028,Math.hypot(dx,dz)+.9,(ax+bx)/2,.02,(az+bz)/2,trail);m.rotation.y=Math.atan2(dx,dz);
@@ -1259,9 +1282,6 @@ if(!RACE){
     if(points.some(([a,b],k)=>{if(k===points.length-1)return false;const [c,d]=points[k+1],w=c-a,e=d-b,t=clamp(((x-a)*w+(z-b)*e)/(w*w+e*e),0,1);return Math.hypot(x-a-w*t,z-b-e*t)<6.3;}))continue;
     TREESPOTS.push({x,z,s:rnd(.7,1.23),k:i%3?'Pine_1':'Pine_3'});addRect(x-.39,x+.39,z-.39,z+.39);
     if(i%2===0)TREESPOTS.push({x:x+.9,z:z-.7,s:rnd(.75,1.4),k:'Fern_1'});}
-  const ridge=mat(0x202b20,.94,0);
-  for(const [x,z,w,h] of [[-275,-178,34,15],[-288,-146,20,18],[-264,-121,38,17],[-301,-162,49,24]]){
-    const a=new THREE.Mesh(new THREE.SphereGeometry(1,12,6),ridge);a.scale.set(w,h,w*.68);a.position.set(x,-h*.59,z);STATIC.add(a);}
   addSign(-219,3.9,v-6.5,'px','PINE PASS','#aacc88',6.4,1.35);
 }
 plantTrees();
@@ -1445,6 +1465,8 @@ function hullHits(b,x,z,roll,yaw=b.h){
   return hits;}
 function hullDepth(b,x,z,roll,yaw=b.h){
   const sn=Math.sin(yaw),cs=Math.cos(yaw),cr=Math.cos(roll),sr=Math.sin(roll);let peak=0,sum=0;
+  if(b.dynamicHull)for(const t of DYN.cars){
+    if(t.z!==undefined&&t!==b.ignoreTraffic){const k=carBikeDepth(t,t.x,t.z,b,x,z,roll,yaw);peak=Math.max(k,peak);sum+=k;}}
   for(const [w,h,d,r] of bikeHull(b))for(let j=w*Math.abs(cr)>.035?-1:0,stop=-j;j<=stop;j++){
     const q=-h*sr+w*cr*j,k=penetration(x+cs*q+sn*d,z-sn*q+cs*d,r);
     peak=Math.max(peak,k);sum+=k;}
@@ -1468,14 +1490,19 @@ function turnSegment(b,x,z,roll,from,to){
 function rollSegment(b,x,z,from,to,yaw=b.h){
   const n=Math.max(1,Math.ceil(Math.abs(to-from)/.045));let bad=hullDepth(b,x,z,from,yaw);
   for(let i=1;i<=n;i++){const k=hullDepth(b,x,z,from+(to-from)*i/n,yaw);if(!depthOK(bad,k))return false;bad=k;}return true;}
-function carBikeDepth(t,x,z,b){
-  if(!t.c||Math.abs(x-b.x)>7||Math.abs(z-b.z)>7)return 0;
-  const st=Math.sin(t.h),ct=Math.cos(t.h),sb=Math.sin(b.h),cb=Math.cos(b.h),
-    sr=Math.sin(b.lean.rotation.z),cr=Math.cos(b.lean.rotation.z);
+const DYN={cars:[]};
+function carPointDepth(t,x,z,r=.30,px=t.x,pz=t.z,yaw=t.h){
+  const st=Math.sin(yaw),ct=Math.cos(yaw),dx=x-px,dz=z-pz,
+    a=Math.abs(dx*st+dz*ct),b=Math.abs(dx*ct-dz*st);
+  return Math.max(0,Math.min((t.c.L||2.3)+r-a,(t.c.W||1.07)+r-b));}
+function carBikeDepth(t,x,z,b,bx=b.x,bz=b.z,roll=b.lean.rotation.z,yaw=b.h){
+  if(!t.c||Math.abs(x-bx)>7||Math.abs(z-bz)>7)return 0;
+  const st=Math.sin(t.h),ct=Math.cos(t.h),sb=Math.sin(yaw),cb=Math.cos(yaw),
+    sr=Math.sin(roll),cr=Math.cos(roll);
   let p=0;for(const [w,h,d,r] of bikeHull(b))for(let j=-1;j<=1;j++){
-    const a=-h*sr+w*cr*j,dx=b.x+cb*a+sb*d-x,dz=b.z-sb*a+cb*d-z,
+    const a=-h*sr+w*cr*j,dx=bx+cb*a+sb*d-x,dz=bz-sb*a+cb*d-z,
       f=dx*st+dz*ct,l=dx*ct-dz*st;
-    p=Math.max(p,Math.min((t.c.L||2.4)+r-Math.abs(f),1.07+r-Math.abs(l)));}
+    p=Math.max(p,Math.min((t.c.L||2.4)+r-Math.abs(f),(t.c.W||1.07)+r-Math.abs(l)));}
   return p;}
 function carRollPastBike(t,oldX,oldZ,newX,newZ,b){
   let p=carBikeDepth(t,oldX,oldZ,b);
@@ -1548,14 +1575,14 @@ function recoverySpot(b,normal){
   return pick||stand;}
 // Окружность катится по ребру бордюра: высота колеса растёт ещё до того, как ось пересечёт край.
 function curbSupport(x,z,r){
-  if(RACE||onWalk(x,z))return RACE?0:.3;
+  if(RACE||onWalk(x,z)||x<WOODS.entry)return terrainHeight(x,z);
   const ix=Math.round(x/P),iz=Math.round(z/P),h=.3;let best=r;
   for(let i=Math.max(-3,ix-1);i<=Math.min(3,ix+1);i++)for(let j=Math.max(-3,iz-1);j<=Math.min(3,iz+1);j++){
     if(j===1)continue;const dx=Math.max(0,Math.abs(x-i*P)-B/2),dz=Math.max(0,Math.abs(z-j*P)-B/2);
     if(dx<r&&dz<r)best=Math.min(best,Math.hypot(dx,dz));}
   return best<r?Math.max(0,h+Math.sqrt(Math.max(0,r*r-best*best))-r):0;}
 function axlePose(b){
-  const f=b.wheels[0],r=b.wheels[1];if(!f||!r||b.fallen)return {y:onWalk(b.x,b.z)?.3:0,pitch:0,support:null};
+  const f=b.wheels[0],r=b.wheels[1];if(!f||!r||b.fallen)return {y:terrainHeight(b.x,b.z),pitch:0,support:null};
   const a=f.position.z,c=r.position.z,s=Math.sin(b.h),q=Math.cos(b.h),gap=Math.max(.5,a-c);
   const hf=curbSupport(b.x+s*a,b.z+q*a,b.wheelR?.[0]||.42),hr=curbSupport(b.x+s*c,b.z+q*c,b.wheelR?.[1]||.42);
   return {y:hr+(hf-hr)*(-c)/gap,pitch:-Math.atan2(hf-hr,gap),support:[hf,hr],levers:[a,c],gap};}
@@ -1791,13 +1818,20 @@ function attachRider(b){const r=b.ch.root;b.lean.add(r);r.position.copy(WR.loc.p
   const rz=b.lean.rotation.z,rx=b.lean.rotation.x;b.lean.rotation.set(0,0,0);b.root.updateMatrixWorld(true);poseRider(b);b.lean.rotation.set(rx,0,rz);
   b.offBike=false;b.fallen=false;b.slide=null;b.motion=null;b.susp=null;b.contact=null;b.vh=b.h;b.rPrev=b.psp=b.speed;b.lz=b.px=b.pv=b.pacc=0;
   b.walkA=0;b.footW=1;b.footApplied=-1;b.manualLean=undefined;b.noLean=false;if(b.stand)b.stand.visible=false;}
-function groundY(x,z){return onWalk(x,z)?.3:0;}
+function groundY(x,z){return terrainHeight(x,z);}
 function riderBikeOverlap(b,x,z){
   const cs=Math.cos(b.h),sn=Math.sin(b.h),dx=x-b.x,dz=z-b.z,lx=cs*dx-sn*dz,lz=sn*dx+cs*dz;
   const cr=Math.cos(b.lean.rotation.z),sr=Math.sin(b.lean.rotation.z);let reach=-1;
   for(const [w,h,z,r] of bikeHull(b)){const side=Math.max(0,Math.abs(lx+h*sr)-Math.abs(cr*w)),over=r+.27-Math.hypot(side,lz-z);reach=Math.max(reach,over);}
   return reach;}
-function wrWalkable(b,x,z,x0,z0){return !blocked(x,z,.3)&&riderBikeOverlap(b,x,z)<=Math.max(0,riderBikeOverlap(b,x0,z0)-1e-4);}
+function pedestrianDepth(b,x,z,own=true,skip=null){
+  let p=blocked(x,z,.30)?Math.max(.005,penetration(x,z,.30)):0;
+  if(own)p=Math.max(p,riderBikeOverlap(b,x,z));
+  for(const t of DYN.cars)if(t!==skip&&Math.abs(x-t.x)<5&&Math.abs(z-t.z)<5)
+    p=Math.max(p,carPointDepth(t,x,z));
+  return Math.max(0,p);}
+function wrWalkable(b,x,z,x0,z0){
+  return terrainCross(x0,z0,x,z)&&pedestrianDepth(b,x,z)<=Math.max(0,pedestrianDepth(b,x0,z0)-.0001);}
 function wrVisible(b,x,z,tx,tz){const n=Math.max(1,Math.ceil(Math.hypot(tx-x,tz-z)/.16));let a=x,c=z;
   for(let i=1;i<=n;i++){const nx=x+(tx-x)*i/n,nz=z+(tz-z)*i/n;if(!wrWalkable(b,nx,nz,a,c))return false;a=nx;c=nz;}return true;}
 function wrRoute(b,x,z,tx,tz){
@@ -1829,7 +1863,7 @@ function startWreck(c){const b=player;
   const tier=impactTier(c);
   if(tier==='bump'||WR.on||!b.ch||!wrClips()||!CHR.clips.LayToIdle)return false;
   WR.on=true;WR.kind='crash';WR.ph=tier==='split'?'fly':'together';WR.t=0;WR.normal=c;
-  WR.pickup=WR.recover=null;WR.upright=WR.stuck=WR.pickT=0;WR.walkSpeed=0;WR.action=false;WR.walkFacing=b.h;
+  WR.pickup=WR.recover=null;WR.upright=WR.stuck=WR.pickT=0;WR.walkSpeed=0;WR.action=false;WR.walkFacing=b.h;WR.autoMount=true;WR.wantJump=false;
   b.fallen=true;b.fallDir=riderImpactNormal(b,c);b.lz=b.fallDir*1.42;
   // Движение байка отдельно от частоты кадров и поворота руля; остаток удара идёт вдоль стены.
   b.slide=[(c.vx+c.nx*c.normal*1.02)*.72,(c.vz+c.nz*c.normal*1.02)*.72];
@@ -1846,7 +1880,25 @@ function wrGround(b,slide){
   WR.land=r.quaternion.clone();
   WR.slideQ=new THREE.Quaternion().setFromAxisAngle(UP,slide?Math.atan2(WR.v.x,WR.v.z)+Math.PI:b.h+b.fallDir*1.17);
   const a=wrAct('LayToIdle',true,.19);if(a){a.paused=true;a.time=0;}}
-function wrCanMount(b){return !b.fallen&&Math.abs(b.lean.rotation.z)<.045&&Math.abs(b.speed)<.14&&hullHits(b,b.x,b.z,0)===0;}
+function wrCanMount(b){return !b.fallen&&Math.abs(b.lean.rotation.z)<.045&&Math.abs(b.speed)<.14&&hullDepth(b,b.x,b.z,0)===0;}
+function wrReachSeat(b,r){
+  const S=seatWorld(b).p,x=r.position.x,z=r.position.z,d=Math.hypot(S.x-x,S.z-z);
+  if(d>1.65||Math.abs(r.position.y-groundY(x,z))>.095)return false;
+  const n=Math.max(1,Math.ceil(d/.11));let prev=pedestrianDepth(b,x,z,false);
+  for(let i=1;i<=n;i++){const a=i/n,y=pedestrianDepth(b,x+(S.x-x)*a,z+(S.z-z)*a,false);
+    if(!depthOK(prev,y))return false;prev=y;}return prev===0;}
+function wrMountApproach(b,r,dt){
+  if(!wrCanMount(b))return false;
+  const sn=Math.sin(b.h),cs=Math.cos(b.h),p=b.posture;let best=null,score=Infinity;
+  for(const a of [-1,1])for(const [r0,y] of [[.88,.2],[1.04,.0],[.89,-.32],[1.18,.42]]){
+    const x=b.x+cs*a*r0+sn*(p.seatZ+y),z=b.z-sn*a*r0+cs*(p.seatZ+y);
+    if(pedestrianDepth(b,x,z)>0||!wrReachSeat(b,{position:V(x,groundY(x,z),z)})||!wrRoute(b,r.position.x,r.position.z,x,z))continue;
+    const d=Math.hypot(x-r.position.x,z-r.position.z);if(d<score){score=d;best=[x,z];}}
+  if(!best||score<.03)return false;
+  const moved=wrWalkToward(b,r,best[0],best[1],dt*2.5);
+  if(moved){WR.walkFacing=moved[2];r.quaternion.slerp(new THREE.Quaternion().setFromAxisAngle(UP,moved[2]),1-Math.exp(-dt*8));wrClipIf('Walk_Loop');}
+  return !!moved;}
+function shouldAutoMount(w,k){return w.kind==='crash'&&w.autoMount&&!k.left&&!k.right&&!k.brake&&w.t>.42;}
 function wrPickupPoint(b,r){
   const right=V(Math.cos(b.h),0,-Math.sin(b.h)),fw=V(Math.sin(b.h),0,Math.cos(b.h));let best=null,score=Infinity;
   const s=-b.fallDir,start=b.posture.seatZ-.19;
@@ -1857,26 +1909,44 @@ function wrPickupPoint(b,r){
     if(q<score){best={x,z,sd};score=q;}}return best;}
 function wrIdleClip(){return CHR.clips.Idle_Loop?'Idle_Loop':'Idle_FoldArms_Loop';}
 function wrFoot(b,phase='foot'){
-  WR.ph=phase;WR.t=0;WR.walkSpeed=0;WR.pickup=null;WR.halt=0;WR.liftPose=null;WR.action=false;
+  WR.ph=phase;WR.t=0;WR.walkSpeed=0;WR.pickup=null;WR.halt=0;WR.liftPose=null;WR.action=false;WR.vert=0;WR.inAir=false;WR.wantJump=false;
   wrAct(wrIdleClip(),false,.2);}
 function wrClipIf(name,fade=.18){
   if(WR.cur?.getClip().name!==name&&CHR.clips[name])wrAct(name,false,fade);}
+function footVertical(state,y,floor,dt,jump){
+  let v=state.vert??0;
+  if(jump&&!state.inAir&&y<=floor+.06){v=4.95;state.inAir=true;}
+  if(!state.inAir){if(y-floor>.39){state.inAir=true;v=0;}else{state.vert=0;return floor;}}
+  v-=12.5*dt;y+=v*dt;
+  if(y<=floor&&v<=0){state.inAir=false;state.vert=0;return floor;}
+  state.vert=v;return Math.max(floor,y);}
 function wrFootMove(b,r,dt){
   const forward=(K.gas?1:0)-(K.brake?1:0),turn=(K.left?1:0)-(K.right?1:0);
   WR.walkFacing=(WR.walkFacing??b.h)+turn*dt*2.65;
-  const aim=forward*(K.hand?3.65:2.15);
+  const aim=forward*(K.sprint?5.05:3.65);
   WR.walkSpeed=(WR.walkSpeed||0)+(aim-(WR.walkSpeed||0))*(1-Math.exp(-dt*9));
   r.quaternion.slerp(new THREE.Quaternion().setFromAxisAngle(UP,WR.walkFacing),1-Math.exp(-dt*12));
   const d=WR.walkSpeed*dt,nx=r.position.x+Math.sin(WR.walkFacing)*d,nz=r.position.z+Math.cos(WR.walkFacing)*d;
   const moved=Math.abs(d)>.001&&wrVisible(b,r.position.x,r.position.z,nx,nz);
-  if(moved){r.position.set(nx,groundY(nx,nz),nz);wrClipIf(CHR.clips.Jog_Fwd_Loop&&K.hand?'Jog_Fwd_Loop':'Walk_Loop');
-    if(WR.cur)WR.cur.timeScale=(WR.walkSpeed<0?-1:1)*(K.hand?1.14:.82);}
-  else if(!forward||Math.abs(WR.walkSpeed)>.25)wrClipIf(wrIdleClip());
+  if(moved){r.position.x=nx;r.position.z=nz;}
+  r.position.y=footVertical(WR,r.position.y,groundY(r.position.x,r.position.z),dt,WR.wantJump);
+  WR.wantJump=false;
+  if(WR.inAir){
+    const B=b.ch.B,k=clamp(1-Math.abs(WR.vert)/5,0,1),side=V(Math.cos(WR.walkFacing),0,-Math.sin(WR.walkFacing));
+    if(!WR.jumpPose)WR.jumpPose=wrPose(b.ch);
+    wrBlend(b.ch,WR.jumpPose,WR.jumpPose,0);
+    rotW(B.thigh_l,side,.34+.47*k);rotW(B.thigh_r,side,-.16+.24*k);
+    rotW(B.calf_l,side,-.65*k);rotW(B.calf_r,side,-.52*k);
+  }else{WR.jumpPose=null;
+    if(moved){wrClipIf(CHR.clips.Jog_Fwd_Loop?'Jog_Fwd_Loop':'Walk_Loop');
+      if(WR.cur)WR.cur.timeScale=(WR.walkSpeed<0?-1:1)*(K.sprint?1.18:.94);}
+    else if(!forward||Math.abs(WR.walkSpeed)>.25)wrClipIf(wrIdleClip());}
   return moved;}
 function wrInteract(){
   const b=player;if(!b.ch)return false;
   if(!WR.on){if(Math.abs(b.speed)>.6){toast('Сначала остановись');return true;}startDismount();return true;}
   if(WR.ph==='foot'||WR.ph==='ready'){
+    if(WR.inAir)return true;
     const r=b.ch.root,d=Math.hypot(b.x-r.position.x,b.z-r.position.z);
     if(d>4){toast('Подойди к мотоциклу');return true;}
     WR.action=true;
@@ -1917,7 +1987,7 @@ function startDismount(garage=false){if(WR.on||!player.ch||!wrClips())return;
   const b=player;
   const sideOpen=d=>{const p=b.root.localToWorld(V(d*.91,0,b.posture.seatZ+.18));return !blocked(p.x,p.z,.32);};
   if(!sideOpen(1)&&!sideOpen(-1)){if(!garage)toast('Сбоку нет места, чтобы слезть');return;}
-  b.parkDismount=garage;detachRider(b);WR.on=true;WR.kind='park';WR.ph='off';WR.t=0;
+  b.parkDismount=garage;detachRider(b);WR.on=true;WR.kind='park';WR.ph='off';WR.t=0;WR.autoMount=false;
   WR.side=1;WR.sit=wrPose(b.ch);WR.walkFacing=b.h;WR.walkSpeed=0;b.noLean=true;b.manualLean=0;if(b.stand)b.stand.visible=true;
   // Берём позу из первого кадра idle, не прокручиваем шаги сквозь седло.
   wrAct(idle,false);WR.mx.update(0);WR.cur.paused=true;WR.standPose=wrPose(b.ch);
@@ -1925,7 +1995,7 @@ function startDismount(garage=false){if(WR.on||!player.ch||!wrClips())return;
   if(blocked(p.x,p.z,.3)){WR.side=-1;p=b.root.localToWorld(V(-.91,0,b.posture.seatZ+.18));}
   p.y=groundY(p.x,p.z);
   WR.out={p,q:new THREE.Quaternion().setFromAxisAngle(UP,b.h)};wrTransfer(b,0);}
-function wrMount(){const b=player,r=b.ch.root;if(WR.kind==='crash'&&!wrCanMount(b))return false;
+function wrMount(){const b=player,r=b.ch.root;if(!wrCanMount(b)||!wrReachSeat(b,r))return false;
   const side=Math.cos(b.h)*(r.position.x-b.x)-Math.sin(b.h)*(r.position.z-b.z);
   WR.side=Math.sign(side)||WR.side||1;WR.ph='mount';WR.t=0;WR.action=false;
   WR.out={p:r.position.clone(),q:r.quaternion.clone()};WR.standPose=wrPose(b.ch);
@@ -2028,13 +2098,14 @@ function updWreck(dt){if(!WR.on)return;const b=player,r=b.ch.root;WR.t+=dt;
       const aligned=q&&Math.abs(wrapA(q.yaw-b.h))<.023;
       const valid=Math.abs(b.lean.rotation.z)<.045&&dist<.025&&aligned&&hullDepth(b,b.x,b.z,0)===0;
       WR.upright=valid?WR.upright+dt:0;
-      if(WR.upright>.18){b.fallen=false;WR.walkFacing=b.h;wrFoot(b,'ready');toast('Байк стоит. E или W — сесть');}
+      if(WR.upright>.18){b.fallen=false;WR.walkFacing=b.h;wrFoot(b,'ready');if(!WR.autoMount)toast('Байк стоит. E или W — сесть');}
       else if(WR.t>2.8){b.manualLean=undefined;wrFoot(b);toast('Байк не встал ровно. Подойди и повтори');}}}
   else if(WR.ph==='off'){const t=clamp(WR.t/1.38,0,1);b.manualLean=-.12*wrEase(t,.08,.6);wrTransfer(b,t);
     if(t>=1){const garage=b.parkDismount;b.manualLean=0;WR.walkFacing=b.h;wrFoot(b,garage?'ready':'foot');toast(garage?'E или W — сесть':'WASD — идти · E — сесть');}}
   else if(WR.ph==='ready'){
-    if(WR.t>.22&&(K.gas||WR.action)&&wrCanMount(b))wrMount();
-    else if(WR.t>.22&&(K.left||K.right||K.brake))WR.ph='foot';
+    if(WR.t>.14&&(K.left||K.right||K.brake||WR.wantJump)){WR.autoMount=false;WR.ph='foot';}
+    else if(WR.t>.22&&(K.gas||WR.action||shouldAutoMount(WR,K))){
+      if(!wrMount()&&!wrMountApproach(b,r,dt)&&WR.t>2.2){WR.autoMount=false;wrFoot(b);toast('Подойди к седлу сбоку');}}
   }
   else if(WR.ph==='foot')wrFootMove(b,r,dt);
   else if(WR.ph==='mount'){
@@ -2143,10 +2214,10 @@ function shotState(b){
   const offset=WR.on&&b.offBike&&b.ch,phase=WR.ph;
   return {origin:offset?b.ch.root.position:b,heading:offset?WR.walkFacing??b.h:b.h,
     ready:!WR.on||!!offset&&(phase==='foot'||phase==='ready'||phase==='walk'||phase==='slide'&&WR.t>=.18)};}
-function footShotOrigin(b,tx,tz){
+function footShotOrigin(b,tx,tz,raised=.87){
   const r=b.ch.root,B=b.ch.B,h=B.hand_r,s=B.upperarm_r,p=s.getWorldPosition(V3()),d=V(tx-p.x,0,tz-p.z).normalize();
   const dst=p.clone().addScaledVector(d,.50);dst.y-=.06;
-  wrReach(B,'r',dst,p.clone().add(V(-d.z,-.29,d.x).multiplyScalar(.45)),.87);
+  wrReach(B,'r',dst,p.clone().add(V(-d.z,-.29,d.x).multiplyScalar(.45)),raised);
   const origin=h.getWorldPosition(V3());
   if(!b.pistol){b.pistol=PISTOL_G.clone();scene.add(b.pistol);}
   b.pistol.visible=true;b.pistol.position.copy(origin);b.pistol.quaternion.setFromAxisAngle(UP,Math.atan2(d.x,d.z));
@@ -2167,7 +2238,7 @@ function showForm(){
   $('formShape').setAttribute('d',forms[club.formIdx]);$('form').textContent=FORMS[club.formIdx].name;}
 function cycleForm(){club.formIdx=(club.formIdx+1)%FORMS.length;showForm();toast('Строй: '+FORMS[club.formIdx].name);}
 showForm();$('formBtn').addEventListener('click',()=>{if(started&&!paused)cycleForm();});
-const KEYMAP={KeyW:'gas',ArrowUp:'gas',KeyS:'brake',ArrowDown:'brake',Space:'hand',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',KeyR:'fire',KeyV:'back'};
+const KEYMAP={ShiftLeft:'sprint',ShiftRight:'sprint',KeyW:'gas',ArrowUp:'gas',KeyS:'brake',ArrowDown:'brake',Space:'hand',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',KeyR:'fire',KeyV:'back'};
 /* ===== пауза ===== */
 let paused=false;
 function setPause(v){if(!started||paused===v)return;paused=v;$('pause').style.display=v?'grid':'none';for(const k in K)K[k]=false;
@@ -2183,6 +2254,8 @@ $('mAct').addEventListener('click',vehicleAction);
 addEventListener('keydown',e=>{if(!started){if(e.code==='Enter'||e.code==='Space')start(RACE?true:!!loadSave());return;}
   if(e.code==='KeyP'||e.code==='Escape'){e.preventDefault();if(!e.repeat)setPause(!paused);return;}
   if(paused)return;
+  if(e.code==='Space'&&WR.on&&(WR.ph==='foot'||WR.ph==='ready')){
+    e.preventDefault();if(!e.repeat)WR.wantJump=true;return;}
   if(KEYMAP[e.code]){K[KEYMAP[e.code]]=true;e.preventDefault();}
   if(e.repeat)return;
   if(e.code==='KeyE')vehicleAction();
@@ -2387,6 +2460,9 @@ function pedBatches(dt){
 function frame(){requestAnimationFrame(frame);if(paused){clock.getDelta();return;}const dt=Math.min(clock.getDelta(),.05);T+=dt;
   fireCd-=dt;crashCd-=dt;noAmmoT=Math.max(0,noAmmoT-dt);
   /* --- player --- */
+  const focus=WR.on&&player.offBike?player.ch.root.position:player;
+  DYN.cars=(RACE?rTraffic:traffic).filter(t=>t.c&&Math.abs(t.x-focus.x)<26&&Math.abs(t.z-focus.z)<26);
+  player.dynamicHull=true;
   if(started&&WR.on){player.steer*=Math.exp(-6*dt);if(player.fallen&&WR.ph!=='lift')stepFallenBike(player,dt);else player.speed*=Math.exp(-8*dt);
     if(player.fallen&&player.speed>2.5&&Math.random()<.6)emit(sparkP,player.x+rnd(-.5,.5),.25,player.z+rnd(-.5,.5),.25,.6,1);}
   if(started&&!WR.on){
@@ -2439,7 +2515,9 @@ function frame(){requestAnimationFrame(frame);if(paused){clock.getDelta();return
   if(!aimT){let cs=1e9;for(const t of (RACE?rTraffic:traffic)){if(!t.c||t.dead)continue;const dx=t.x-org.x,dz=t.z-org.z,d=Math.hypot(dx,dz);if(d>40)continue;const ad=Math.abs(wrapA(Math.atan2(dx,dz)-aimA));if(ad>.35)continue;const sc=ad*40+d;if(sc<cs){cs=sc;aimCar=t;}}}
   const tgx=aimT?aimT.b.x:aimCar?aimCar.x:org.x+Math.sin(aimA)*45,tgz=aimT?aimT.b.z:aimCar?aimCar.z:org.z+Math.cos(aimA)*45;
   if(player.offBike&&player.pistol)player.pistol.visible=false;
-  const hand=started&&K.fire&&st.ready&&ammo>0&&player.offBike?footShotOrigin(player,tgx,tgz):null;
+  if(started&&K.fire&&st.ready&&ammo>0&&player.offBike)WR.armedUntil=T+1.22;
+  const raised=clamp(((WR.armedUntil||0)-T)/.28,0,1);
+  const hand=started&&st.ready&&raised>0&&player.offBike?footShotOrigin(player,tgx,tgz,.87*raised):null;
   updShotDot({x:tgx,y:aimT?2+aimT.b.y:aimCar?1.5:1.65,z:tgz},started&&st.ready,!!(aimT||aimCar));
   if(started&&st.ready&&K.fire&&fireCd<=0){if(ammo<=0){if(!noAmmoT){toast('Патроны кончились: ищи жёлтые значки A');noAmmoT=3;}}
     else{ammo--;fireCd=.13;addHeat(.35);player.lockT=aimT;const MZ=hand||muzzle(player,tgx,tgz,aimT?aimT.b:aimCar),sx=MZ.x,sz=MZ.z,sy=MZ.y;

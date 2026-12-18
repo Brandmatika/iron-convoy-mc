@@ -14,7 +14,7 @@ const player={x:0,z:0,h:0,ch:{root:{position:{x:4,z:8}}},offBike:false};
 const K={},WR={on:false,ph:'',t:0},D=()=>5,ENEMY_FRONT={},guards={};
 const wrapA=a=>Math.atan2(Math.sin(a),Math.cos(a)),clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),
   rnd=(a,b)=>(a+b)/2,toast=()=>{},addHeat=()=>{},damageEnemy=()=>{},damageCar=()=>{},aggro=()=>{};
-let started=false,ammo=120,fireCd=0,noAmmoT=0,dot,shots=[],usedHand=0,usedBike=0;
+let T=1,started=false,ammo=120,fireCd=0,noAmmoT=0,dot,shots=[],usedHand=0,usedBike=0;
 function updShotDot(target,show,locked){dot={show,locked};assert(Number.isFinite(target.x));assert(Number.isFinite(target.z));}
 function footShotOrigin(){usedHand++;return {x:4,y:1.2,z:8};}
 function muzzle(){usedBike++;return {x:0,y:1.8,z:0};}
