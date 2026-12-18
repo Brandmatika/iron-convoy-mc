@@ -61,6 +61,16 @@ function run(hash) {
    G.player.ch={root:new official.Group()};G.player.offBike=true;
    for(let i=0;i<3;i++)K.get('keydown')({code:'KeyC',preventDefault:nop,repeat:false});
    now+=50;raf.shift()();assert(camera().mode===3&&!document.getElementById('cockpit').hidden&&!t.c.g.visible,'cockpit shows road not car mesh occlusion');
+   assert(t.c.cockpit?.wheel.children.length>=4&&t.c.cockpit.g.visible,'3D wheel in the cockpit');
+   const g0=G.camera.quaternion.clone();
+   canvas.dispatch('pointerdown',{pointerType:'mouse',pointerId:7,button:2,clientX:200,clientY:220,preventDefault:nop});
+   K.get('pointermove')({pointerId:7,buttons:2,clientX:345,clientY:237});
+   now+=50;raf.shift()();assert(G.camera.quaternion.angleTo(g0)>.5,'right drag outside canvas moves the actual cockpit gaze');
+   let contextBlocked=false;canvas.dispatch('contextmenu',{preventDefault:()=>{contextBlocked=true;}});
+   assert(contextBlocked,'no browser right-click menu inside the live game');
+   K.get('pointerup')({pointerId:7,button:2,pointerType:'mouse'});
+   for(let i=0;i<50;i++){now+=50;raf.shift()();}
+   assert(!camera().drag&&Math.abs(camera().yaw)<.002,'cockpit releases and recenters');
    K.get('keydown')({code:'KeyC',preventDefault:nop,repeat:false});
    now+=50;raf.shift()();assert(camera().mode===0&&document.getElementById('cockpit').hidden&&t.c.g.visible,'leaving cockpit restores car body');
  }

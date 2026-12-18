@@ -5,7 +5,7 @@ import vm from 'node:vm';
 const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const grab=(a,b)=>{const i=html.indexOf(a),j=html.indexOf(b,i+1);assert(i>=0&&j>i,[a,b]);return html.slice(i,j);};
 const mocks=`
-let agg=0;const aggro=()=>agg++,removeEnemy=o=>{enemies.splice(enemies.indexOf(o),1);};const started=false,enemies=[],wrapA=x=>Math.atan2(Math.sin(x),Math.cos(x)),RACE=false,LIM=217,P=60,B=44,T=0,rects=new Map(),onWalk=(x,z)=>Math.abs(x)<22&&Math.abs(z)<22,
+let agg=0;const traffic=[],addHeat=()=>{},streetReaction=(p,k)=>{p.event=k;};const aggro=()=>agg++,removeEnemy=o=>{enemies.splice(enemies.indexOf(o),1);};const started=false,enemies=[],wrapA=x=>Math.atan2(Math.sin(x),Math.cos(x)),RACE=false,LIM=217,P=60,B=44,T=0,rects=new Map(),onWalk=(x,z)=>Math.abs(x)<22&&Math.abs(z)<22,
   inRiver=()=>false,clamp=(v,a,b)=>Math.min(b,Math.max(a,v)),D=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),toast=()=>{};
 const GARAGE={x:30,z:-113},RIV={z0:38,z1:82},BRIDGES=[-90,30,150],RC=[-210,-150,-90,-30,30,90,150,210],DIRS=[[0,1],[1,0],[0,-1],[-1,0]];
 const BIKES=[],WR={on:true},DRIVE={retrieve:false},ownBike={x:145,z:45,wheels:[],root:{position:{set(){}},rotation:{}},lean:{rotation:{z:0,set(){}},position:{}}};
@@ -58,6 +58,44 @@ for(let i=0;i<180&&npcRival.state==='tumbled';i++){updateCarTumble(npcRival,1/60
 assert(maxRoll>.6&&npcRival.state==='chase'&&!rb.fallen&&enemies.includes(npcRival),'visible tumble and safe controlled recovery');
 assert(!rivalCarImpact(riding,{},18),'no reaction from unrelated actor');
 
+const policy={clubMode:'follow',waitT:0};for(let i=0;i<600;i++)policy.clubMode=clubPolicy(policy,1/60,false,false,2);
+assert.equal(policy.clubMode,'wait','club stays by last bike indefinitely when close');
+assert.equal(clubPolicy(policy,1/60,false,false,149),'wait','no premature return before 150m');
+for(let i=0;i<43;i++)policy.clubMode=clubPolicy(policy,1/60,false,false,151);
+assert.equal(policy.clubMode,'home','club rides home after becoming distant');
+assert.equal(clubPolicy(policy,1/60,false,false,135),'home','hysteresis avoids flip near threshold');
+assert.equal(clubPolicy(policy,1/60,true,false,200),'follow','new bike takes convoy even far from clubhouse');
+assert.equal(clubPolicy(policy,1/60,false,true,0),'home','switching to car routes club home');
+for(const hz of [20,60]){
+  const t=car(-90,-98),rb={x:-90,z:-90,h:0,vh:0,speed:0,lean:{rotation:{x:0,z:0}},wheels:[]},
+    chief={b:rb,g:{},state:'chase',police:true};
+  enemies.push(chief);BIKES.push(rb);DYN.bikes=[rb];DYN.cars=[t];DRIVE.car=t;t.speed=18;
+  for(let i=0;i<hz&&chief.state!=='tumbled';i++)driveCar(t,{gas:true},1/hz);
+  assert.equal(chief.state,'tumbled','real first swept contact reacts at '+hz);
+  assert(rb.fallen&&carFootprint(t,t.x,t.z,t.h)<1e-7,'arcade response does not drive into NPC');
+  enemies.splice(enemies.indexOf(chief),1);BIKES.pop();DYN.bikes=[];DYN.cars=[];DRIVE.car=null;
+  const hand=car(-90,-130);hand.speed=18;let peak=0;
+  for(let i=0;i<Math.ceil(hz*.65);i++){driveCar(hand,{gas:true,left:true,hand:true},1/hz);peak=Math.max(peak,Math.abs(hand.skid));}
+  assert(peak>.28&&hand.speed>8,'readable retained handbrake drift '+[hz,peak,hand.speed]);
+  for(let i=0;i<hz*.7;i++)driveCar(hand,{gas:true},1/hz);
+  assert(Math.abs(hand.skid)<.05,'recenter after letting go');
+}
+const signal={x:-90,z:-90,t:-1},auto=car(-90,-96);DRIVE.car=auto;DYN.fixtures=[signal];DYN.cars=[auto];auto.speed=15;
+for(let i=0;i<60&&signal.t<0;i++)driveCar(auto,{gas:true},1/60);
+assert(signal.t===0&&carFootprint(auto,signal.x,signal.z,0)===0,'fallen signal no longer creates invisible barrier');
+assert(!knockFixture(signal,auto.h),'only one knock event until restoration');DYN.fixtures=[];DYN.cars=[];DRIVE.car=null;
+for(const hz of [20,60]){
+ const c=car(-90,-93);c.speed=12;DRIVE.car=c;DYN.cars=[c];
+ const full=(12+8.4/hz)/hz,step=full/Math.ceil(full/.067),actor={},z=c.z;
+ DYN.peds=[{x:c.x,z:z+step+c.c.L+.29-.0005,actor}];
+ driveCar(c,{gas:true},1/hz);
+ assert.equal(actor.event,'fender','micro pedestrian contact '+hz);
+ c.x=-90;c.z=z;c.h=0;c.vh=0;c.speed=12;DYN.peds=[];
+ const signal={x:c.x,z:z+step+c.c.L+.20-.00005,t:-1};
+ DYN.fixtures=[signal];driveCar(c,{gas:true},1/hz);
+ assert.equal(signal.t,0,'micro signal contact '+hz);
+ DYN.fixtures=[];DYN.cars=[];DRIVE.car=null;
+}
 const route=routeToClub(-90,150);
 assert(route.length>3&&route.at(-1).x===30&&route.at(-1).z===-90,'rally route reaches garage intersection');
 assert(route.some((p,i)=>i>0&&p.z<=30&&route[i-1].z>=90&&BRIDGES.includes(p.x)),'club must use a legal bridge');
@@ -66,5 +104,5 @@ console.log('ok: terrain support, grounded jump, contextual auto-mount, car swee
 `;
 vm.runInNewContext(mocks+grab('const WOODS=','const DIST=')+grab('function addRect(','function unstick(')
   +grab('/* ================= physics ================= */','function steerTo(')+grab('function footVertical(','function wrFootMove(')
-  +grab('function wrEase(', 'function wrPose(')+grab('function shouldAutoMount(','function wrPickupPoint(')+grab('function carPairDepth(','function cabinDriver(')
+  +grab('function wrEase(', 'function wrPose(')+grab('function shouldAutoMount(','function wrPickupPoint(')+grab('function carPairDepth(','/* ===== компактная геометрия салона')+grab('function knockFixture(','function hitPoles(')
   +grab('function garageSpot(','function clubReturn(')+grab('function edgeOK(','function lanePt(')+suite,{assert,Math,console});
