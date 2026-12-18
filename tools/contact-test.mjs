@@ -96,7 +96,7 @@ rects.clear();
 const bikeAt=bike(0,0,0,true),t={h:Math.PI/2,c:{L:2.1}};
 assert(!carRollPastBike(t,-5,0,5,0,bikeAt),'vehicle cannot cross a resting motorcycle');
 assert(carRollPastBike(t,-5,5,5,5,bikeAt),'vehicle does not stop outside its lane footprint');
-assert(!blocked(-278,-150,.2)&&blocked(-278,-110,.2)&&blocked(-284,-150,.2),'forest entrance extends only the visible road');
+assert(!blocked(-278,-150,.2)&&blocked(-278,-110,.2)&&!blocked(-284,-155,.2)&&blocked(-284,-193,.2),'forest road joins the pass, distant shoulder still blocks');
 console.log('ok: 0.25 baselines, equal-count penetration, wall sliding, curb rest, traffic sweep, forest boundary');
 `;
 vm.runInContext(mocks+from('const WOODS=', 'const DIST=')+from('function addRect(', 'function unstick(')+from('/* ================= physics ================= */','function steerTo(')+
