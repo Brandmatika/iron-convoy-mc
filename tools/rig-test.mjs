@@ -64,7 +64,7 @@ function sample(key,dt,dir,wall=false,tier=dir===0?'park':'split'){world=[];rect
  let prev='',idle=0;
  const marker=()=>['pelvis','Head','hand_l','hand_r','calf_l','calf_r','foot_l','foot_r','ball_l','ball_r'].map(k=>pos(k));
  let last=marker(),lastphase='',worst=[],clearance=Infinity,total=0;let j=0;let wT=[];
- while(WR.on&&j<19/dt){if(WR.ph==='ready'&&(idle+=dt)>.3){assert(wrCanMount(b),'ready means stood upright'); K.gas=true;}tick();j++;
+ while(WR.on&&j<19/dt){if(WR.ph==='ready'&&(idle+=dt)>.3){assert(wrCanMount(b),'ready means stood upright'); if(!dir)K.gas=true;}tick();j++;
  if(j%Math.ceil(.5/dt)===0)wT.push([WR.ph,WR.t,b.ch.root.position.toArray(),b.fallDir,b.lean.rotation.z]);let now=marker(),values=now.map(v=>v.toArray().map(x=>+x.toFixed(3)));
  if(['mount','off','lift'].includes(lastphase)){let e=now.map((v,i)=>v.distanceTo(last[i]));const mx=Math.max(...e);moves.push([WR.ph,WR.t,mx,e.indexOf(mx)]);if(mx>max){max=mx;worst=[WR.ph,WR.t.toFixed(3),e.indexOf(mx),values[e.indexOf(mx)],last[e.indexOf(mx)].toArray().map(x=>x.toFixed(3))]}}
  if(WR.ph==='off'||WR.ph==='mount'){const foot=now[WR.side===1?7:6];if(Math.abs(foot.x)<.13&&Math.abs(foot.z-P.seatZ)<.22){if(foot.y-P.seatY<clearance&&foot.y-P.seatY<.10) console.log('LOW',key,dir,WR.ph,WR.t.toFixed(2),foot.toArray().map(v=>v.toFixed(2)), 'side',WR.side,'out',b.root.worldToLocal(WR.out.p.clone()).toArray(),'actor',b.root.worldToLocal(riderRoot()).toArray(),'L', now[6].toArray(),'R',now[7].toArray());clearance=Math.min(clearance,foot.y-P.seatY);}}
