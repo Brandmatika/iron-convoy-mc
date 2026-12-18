@@ -6,7 +6,7 @@ const src=(a,b)=>{const i=html.indexOf(a),j=html.indexOf(b,i+1);assert(i>=0&&j>i
 const setup=`
 const enemies=[{state:'patrol',b:{x:2,z:30,y:0}}],RACE=false,rTraffic=[],traffic=[],groups=[];
 const player={x:0,z:0,h:0,ch:{root:{position:{x:4,y:.25,z:8}}},offBike:false};
-const K={},ORBIT={pointer:null,mouseFire:false,yaw:0,target:null},WR={on:false,ph:'',t:0},D=()=>5,ENEMY_FRONT={},guards={};
+const K={},ORBIT={pointer:null,mouseFire:false,yaw:0,target:null,markOn:false},DRIVE={car:null,entry:null},WR={on:false,ph:'',t:0},D=()=>5,ENEMY_FRONT={},guards={};
 const wrapA=a=>Math.atan2(Math.sin(a),Math.cos(a)),clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),
   rnd=(a,b)=>(a+b)/2,toast=()=>{},addHeat=()=>{},damageCar=()=>{},aggro=()=>{},groundY=()=>0;
 const focus=player;

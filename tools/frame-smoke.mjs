@@ -18,7 +18,7 @@ function run(hash) {
    const gfx=new Proxy({getImageData(x,y,w,h){return {data:new Uint8ClampedArray(w*h*4),width:w,height:h}},createImageData(w,h){return this.getImageData(0,0,w,h)},
      createLinearGradient:()=>({addColorStop:nop}),createRadialGradient:()=>({addColorStop:nop}),measureText:txt=>({width:String(txt).length*9})},
      {get(o,k){return k in o?o[k]:nop;}});
-   return {style:{},width:360,height:360,textContent:'',classList:{add(...a){for(const k of a)attrs.add(k);},remove(...a){for(const k of a)attrs.delete(k);},toggle:nop,contains:k=>attrs.has(k)},
+   return {style:{},width:360,height:360,textContent:'',classList:{add(...a){for(const k of a)attrs.add(k);},remove(...a){for(const k of a)attrs.delete(k);},toggle(k,on){if(on??!attrs.has(k))attrs.add(k);else attrs.delete(k);},contains:k=>attrs.has(k)},
      append:nop,appendChild:nop,replaceChildren:nop,remove:nop,setAttribute(k,v){link[k]=v;},getContext:()=>gfx,parentNode:{classList:{toggle:nop}},
      addEventListener(type,fn){listeners.set(type,fn)},dispatch(type,e){listeners.get(type)?.(e);},click(){listeners.get('click')?.({preventDefault:nop,stopImmediatePropagation:nop});}};
  }
@@ -60,12 +60,34 @@ function run(hash) {
    assert(!camera().drag&&Math.abs(camera().yaw)>.6,'hover movement rotates without button or browser capture');
    K.get('keydown')({code:'KeyQ',preventDefault:nop,repeat:false});assert.equal(camera().yaw,0);
    const G=window.__G,t=G.traffic.find(t=>t.c);
+   const p=G.player,dir=new official.Vector3(),held=G.camera.getWorldDirection(dir).y;
+   K.get('pointermove')({target:canvas,pointerType:'mouse',clientX:500,clientY:244,buttons:0,movementX:0,movementY:-45});
+   for(let i=0;i<9;i++){now+=40;raf.shift()();}
+   assert(G.camera.getWorldDirection(dir).y>held+.03,'physical mouse up raises world gaze on bike');
+   K.get('keydown')({code:'KeyQ',preventDefault:nop,repeat:false});
+   const e1=G.enemies[0],e2=G.enemies[1],old1=[e1.b.x,e1.b.z],old2=[e2.b.x,e2.b.z];
+   e1.b.x=e2.b.x=p.x;e1.b.z=p.z+29;e2.b.z=p.z-34;
+   const tap=(id,d=0)=>{
+     canvas.dispatch('pointerdown',{button:2,pointerId:id,pointerType:'mouse',clientX:403,clientY:313,preventDefault:nop});
+     K.get('pointermove')({pointerType:'mouse',pointerId:id,buttons:2,clientX:403+d,clientY:315});
+     K.get('pointerup')({button:2,pointerId:id,pointerType:'mouse',clientX:403+d,clientY:315});
+   };
+   tap(11,4);assert(camera().aim&&camera().target===e1,'first click selects visible nearest front');
+   tap(12,5);assert(camera().target===e2,'repeat short RMB selects target behind');
+   tap(13,39);assert(camera().target===e2,'drag or jitter is not a repeat click');
+   now+=42;raf.shift()();
+   assert(!document.getElementById('worldLock').hidden&&document.getElementById('aimDot').classList.contains('active'),'separate red mark plus large reticle enabled by tap alone');
+   assert(Math.abs(camera().follow)>.04&&Math.abs(camera().follow)<.35,'target-follow yaw uses rate-limited same-frame motion');
+   K.get('keydown')({code:'KeyQ',preventDefault:nop,repeat:false});
+   assert(!camera().aim&&camera().target===null);
+   [e1.b.x,e1.b.z]=old1;[e2.b.x,e2.b.z]=old2;
    Object.assign(t,{mode:'controlled',x:-90,z:-90,h:0,speed:0});G.DRIVE.car=t;
    Object.assign(G.WR,{on:true,ph:'car'});
    G.player.ch={root:new official.Group()};G.player.offBike=true;
    for(let i=0;i<3;i++)K.get('keydown')({code:'KeyC',preventDefault:nop,repeat:false});
    now+=50;raf.shift()();assert(camera().mode===3&&!document.getElementById('cockpit').hidden&&!t.c.g.visible,'cockpit shows road not car mesh occlusion');
    assert(t.c.cockpit?.wheel.children.length>=4&&t.c.cockpit.g.visible,'3D wheel in the cockpit');
+   assert.equal(t.c.cockpit.mirrors.length,1,'one central rear-view camera, no interior duplicate');
    const g0=G.camera.quaternion.clone();
    canvas.dispatch('pointerdown',{pointerType:'mouse',pointerId:7,button:2,clientX:200,clientY:220,preventDefault:nop});
    K.get('pointermove')({pointerId:7,buttons:2,clientX:345,clientY:237});
