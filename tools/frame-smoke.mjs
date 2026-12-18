@@ -47,11 +47,76 @@ function run(hash,scenario='') {
    innerWidth:1280,innerHeight:800,devicePixelRatio:1,navigator:{maxTouchPoints:0},performance:{now:()=>now},Math:math,
    setTimeout:nop,clearTimeout:nop,setInterval:nop,requestAnimationFrame(fn){raf.push(fn);},localStorage:{getItem:()=>stored?JSON.stringify(stored):null,removeItem:nop,setItem:nop},
    addEventListener(type,fn){K.set(type,fn);},console:{warn:nop,log:nop}};
- vm.runInNewContext(scenario?moduleText.replace('window.__G={','window.__fixture={rects,addRect,makeUnit,resetTrail,trackAt,trackNear,raceBodyDepth,raceTrafficSegment,districtOf,navVia,blocked,raceDepth,cityPassProbe};window.__G={'):moduleText,ctx,{filename:'index.html:module'});
+ vm.runInNewContext(scenario?moduleText.replace('window.__G={','window.__fixture={rects,addRect,makeUnit,resetTrail,trackAt,trackNear,raceBodyDepth,raceTrafficSegment,districtOf,navVia,blocked,raceDepth,cityPassProbe,CITY_EDGE037,onWorld,onWalk,curbSupport};window.__G={'):moduleText,ctx,{filename:'index.html:module'});
  assert(window.__G?.player&&renders>0,hash||'city first frame');
  document.getElementById(scenario==='roster-saved'?'bCont':hash==='#mountain'?'bMountain':hash==='#race'?'bRace':'bNew').click();
  document.getElementById('dbg').style.display='block';
 
+ if(scenario==='edges-037'){
+   const G=window.__G,X=window.__fixture,p=G.player,E=X.CITY_EDGE037;
+   if(hash==='#race'||hash==='#mountain'){
+     assert(!E.root&&!G.scene.getObjectByName('CityEdge:physical limit'),'city borders only; separate modes are unchanged');
+     console.log('ok: no city edge objects in '+hash);return;
+   }
+   const root=E.root,V=official.Vector3,ray=new official.Raycaster(),start=new V(),dir=new V(),L=217;
+   assert(root&&root.children.length===2&&root.children.every(m=>m.isInstancedMesh&&!m.castShadow));
+   const tris=root.children.reduce((n,m)=>n+m.count*m.geometry.index.count/3,0);
+   assert(tris<12500,'two unshadowed submissions, bounded geometry: '+tris);
+   assert.equal(E.ends.length,30,'8 grid streets per edge, except the two west exits');
+   const aim=(x,y,z,dx,dz,length,objs=root.children)=>{
+     ray.set(start.set(x,y,z),dir.set(dx,0,dz).normalize());ray.far=length;return ray.intersectObjects(objs,true)[0];
+   };
+   G.scene.updateMatrixWorld(true);
+   const pos=(a,u,v)=>a==='x'?[u,v]:[v,u];
+   for(const s of E.ends){
+     const {axis:a,s:k,b,r}=s,[x,z]=pos(a,b-k*4,r);
+     assert(X.onWorld(x,z)&&!X.blocked(x,z,0),'travelling lane still valid inside '+s.side+r);
+     const hit=aim(x,.65,z,a==='x'?k:0,a==='z'?k:0,5.5);
+     assert(hit&&hit.distance>3.99&&hit.distance<4.5,'at each true stop a low visible guardrail begins at the boundary '+s.side+r);
+     assert(!X.onWorld(...pos(a,b+k*.035,r))&&X.blocked(...pos(a,b+k*.035,r),0),'guardrail visibility cannot advertise a traversable road');
+   }
+   for(const s of E.spans)for(let t=s.a+.42;t<s.c-.42;t+=.73){
+     const {axis:a,b,s:k}=s,[x,z]=pos(a,b-k*.31,t),[ox,oz]=pos(a,b+k*.04,t),h=G.groundY(...pos(a,b,t));
+     assert(!X.onWorld(ox,oz),'spans never cross a valid outside shoulder '+[a,b,k,t]);
+     const hit=aim(x,h+.16,z,a==='x'?k:0,a==='z'?k:0,1.1);
+     assert(hit&&hit.distance>=.296&&hit.distance<.63,'curb reads at its original true edge '+[a,b,k,t,hit?.distance]);
+   }
+   for(const sx of [-1,1])for(const sz of [-1,1]){
+     const hit=aim(sx*(L-.6),.16,sz*(L-.6),sx,sz,1.8);
+     assert(hit&&hit.distance>.82&&hit.distance<.92,'diagonal corners have no disconnected edge');
+   }
+   // Captured approach was near the east edge, northbound, not on the western pass.
+   for(const dz of [-.2,-.65,-1.8]){
+     const q=aim(216.62,.15,144,1,dz,2.6);
+     assert(q&&Math.abs(q.point.x-217.012)<.006,'edge is seen obliquely from the screenshot position');
+   }
+   for(const z of [-150,-30])for(const offset of [-5.8,-3.2,0,3.2,5.8]){
+     assert(X.onWorld(-219,z+offset)&&!X.blocked(-219,z+offset,.2)&&!aim(-212,.24,z+offset,-1,0,8.2),'no residual west slab at legal mouth '+[z,offset]);
+   }
+   for(const x of [-90,30,150])for(const z of [38.12,60,81.88]){
+     assert(!X.blocked(x,z,.54)&&!aim(x,.6,z,0,1,5),'river bridge lanes remain open');
+   }
+   assert(X.onWalk(21.9,-60)&&G.groundY(21.9,-60)===.3&&X.curbSupport(22.18,-60,.42)>.24&&G.groundY(22.25,-60)===0,'ordinary quarter-sidewalk curb slope stays unchanged');
+   const lane=G.scene.getObjectByName('City:lane-dashes'),mat=new official.Matrix4(),v=new V();
+   assert(lane&&lane.isInstancedMesh);
+   for(let i=0;i<lane.count;i++){
+     lane.getMatrixAt(i,mat);v.setFromMatrixPosition(mat);
+     const horizontal=Math.abs(mat.elements[8])>.5,t=horizontal?v.x:v.z,r=horizontal?v.z:v.x;
+     if(Math.abs(t)>L-8)assert(horizontal&&t<0&&(r===-150||r===-30),'no paint leads past a genuine stop');
+   }
+   G.traffic.length=0;
+   for(const u of G.enemies){u.g.alert=true;u.state='guard';u.fireCd=999;Object.assign(u.b,{x:192,z:168,speed:0});}
+   G.setRain(true);
+   const place=(x,z,h,speed)=>{Object.assign(p,{x,z,h,vh:h,speed,steer:0});G.syncBike(p,0);X.resetTrail(G.club);};
+   const tick=n=>{for(let i=0;i<n;i++){now+=50;raf.shift()();}};
+   K.get('keydown')({code:'KeyW',preventDefault:nop,repeat:false});
+   place(215.3,144,Math.PI,3);tick(36);
+   assert(p.z<132&&p.x>215.1&&p.x<215.5&&!p.fallen,'parallel outer lane still drivable in rain '+[p.x,p.z]);
+   place(214.8,150,Math.PI/2,3);tick(10);
+   assert(p.x>215.0&&p.x<=217&&!p.fallen,'cross street reaches existing physical map edge then stops');
+   assert(G.renderStatus().errors===0,'normal frame remains valid');
+   console.log('ok: 4 complete edges, 4 diagonal corners, 30 real dead ends, E screenshot, 2 open west roads and 3 bridges',JSON.stringify({spans:E.spans.length,triangles:tris,drawBatches:root.children.length}));return;
+ }
  if(scenario==='targets-036'){
    const G=window.__G,X=window.__fixture,p=G.player,cam=G.cameraRead,canvas=document.getElementById('game');
    X.rects.clear();Object.assign(p,{x:-90,z:-90,h:0,vh:0,speed:0});G.syncBike(p,0);
@@ -341,7 +406,8 @@ function run(hash,scenario='') {
  }
  console.log('ok: boot, start, input and real FPS counter:',hash||'city');
 }
-if(process.argv.includes('--targets-036'))run('','targets-036');
+if(process.argv.includes('--edges-037')){run('','edges-037');run('#bench','edges-037');run('#race','edges-037');run('#mountain','edges-037');}
+else if(process.argv.includes('--targets-036'))run('','targets-036');
 else if(process.argv.includes('--forest-036')){run('','forest-036');run('#race','forest-036');}
 else if(rosterTest){for(const scene of ['roster-new','roster-saved'])run('',scene);}
 else if(cityPassTest)run('','city-pass');

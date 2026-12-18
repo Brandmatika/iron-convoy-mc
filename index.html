@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Iron Convoy MC — 0.36</title>
+<title>Iron Convoy MC — 0.37</title>
 <meta name="claude:search" content="Браузерная 3D-игра про мотоклуб: игрок ведёт колонну чопперов, бэггеров и мотоциклов с колясками по ночному городу, собирает байкеров-одиночек, держит строй и отстреливается от враждебного клуба Black Vultures. Есть трафик, сбиваемые фонари, бонусы, задания, погони и сохранение в гараже клубхауса. Похоже на аркадный байкерский экшен в духе GTA.">
 <style>
 /* VOICE: ночной байкерский клуб, грубо и тепло
@@ -170,7 +170,7 @@ body.mob #mHand{right:168px;bottom:120px;width:56px;height:56px;border:2px solid
 </style>
 <div id="loader"><div>IRON CONVOY<small id="ldtxt">Загружаю 3D-модели…</small><div class="ldb"><button id="ldRe">Обновить страницу</button><button id="ldGo">Играть так</button></div></div></div>
 <div id="intro"><div class="card">
-  <h1>IRON CONVOY<span>версия 0.36 · колонна против Black Vultures</span></h1>
+  <h1>IRON CONVOY<span>версия 0.37 · колонна против Black Vultures</span></h1>
   <p>Собирай одиночек, держи строй и выполняй задания. Black Vultures патрулируют город и охраняют свой клубхаус. Авария рассыпает колонну: если быстро не собрать строй, кто-то потеряется в городе. Машину перед собой можно расстрелять. Прогресс сохраняется, только если колонна заехала в гараж клубхауса целой.</p>
   <p id="visualLoad" hidden></p><div class="btns"><button class="main" id="bCont" style="display:none">Продолжить</button><button id="bNew">Новая игра</button><button id="bRace">Гонка по трассе</button><button id="bMountain">Горный перевал</button></div>
   <small id="mload">Загружаю 3D-модели байков…</small>
@@ -1937,7 +1937,7 @@ if(!RACE){
         rod(STATIC,V(bx-BRW-.1,3.35,zz),V(bx+BRW+.1,3.35,zz),.16,STEEL);}
 for(const sx of [-1,1])box(STATIC,.9,1.6,.9,bx+sx*(BRW-.1),.9,zz,CONC);}
     for(const zz of [44,60,76])for(const sx of [-1,1])EXTRA_POLES.push({x:bx+sx*(BRW-.6),z:zz});}
-  for(const sz of [-7,7])box(STATIC,.5,7,.5,-LIM+.5,3.8,150+sz,RAIL);box(STATIC,.6,.5,14.5,-LIM+.5,7.2,150,RAIL);addSign(-LIM+.85,6,150,'px','ТРАССА  →','#5dff9e',10,1.8);
+  for(const sz of [-7,7])box(STATIC,.5,7,.5,-LIM+.5,3.8,150+sz,RAIL);box(STATIC,.6,.5,14.5,-LIM+.5,7.2,150,RAIL);addSign(-LIM+.85,6,150,'px','ТРАССА · E','#5dff9e',10,1.8);
   // bridge name signs
   addSign(30,10.4,RIV.z0+4.2,'nz','ЖЕЛЕЗНЫЙ МОСТ','#ffb21a',9,1.5);addSign(30,10.4,RIV.z1-4.2,'pz','ЖЕЛЕЗНЫЙ МОСТ','#ffb21a',9,1.5);
 }
@@ -2006,9 +2006,9 @@ if(!RACE){
 plantTrees();
 // lane dashes
 const RC=[];for(let k=-3;k<=4;k++)RC.push(k*P-P/2);
-(()=>{const pos=[];for(const r of RC)for(let t=-LIM+2;t<LIM;t+=6){if(RC.some(q=>Math.abs(t-q)<10))continue;if(!inRiver(r,t,1))pos.push([r,t,0]);if(!inRiver(t,r,1))pos.push([t,r,1]);}
+(()=>{const pos=[];for(const r of RC)for(let t=-LIM+2;t<LIM;t+=6){if(RC.some(q=>Math.abs(t-q)<10))continue;if(!inRiver(r,t,1)&&(RACE||Math.abs(t)<=LIM-8))pos.push([r,t,0]);if(!inRiver(t,r,1)&&(RACE||Math.abs(t)<=LIM-8||!closedRoadEnd037(t<0?'west':'east',r)))pos.push([t,r,1]);}
   const im=new THREE.InstancedMesh(new THREE.BoxGeometry(.22,.03,2.6),new THREE.MeshBasicMaterial({color:0x9a8240}),pos.length);const o=new THREE.Object3D();
-  pos.forEach((p,i)=>{o.position.set(p[0],.02,p[1]);o.rotation.y=p[2]?Math.PI/2:0;o.updateMatrix();im.setMatrixAt(i,o.matrix);});scene.add(im);})();
+  pos.forEach((p,i)=>{o.position.set(p[0],.02,p[1]);o.rotation.y=p[2]?Math.PI/2:0;o.updateMatrix();im.setMatrixAt(i,o.matrix);});im.name='City:lane-dashes';scene.add(im);})();
 // knockable street lights
 let LAMPS=[];const poles=[];let poleIM,headIM,poolIM,glowGeo,signalIM=[];
 const setFixtureGeo=(geom,m,n)=>new THREE.InstancedMesh(geom,m,n);
@@ -2049,8 +2049,7 @@ function skylineOutside036(x,z,w){
   }return true;
 }
 (()=>{
-  // Preserve the analytic world boundary; the oversized matte slabs were noncolliding scenery
-  // and the western one sealed an actual gate. Do not move or replace them inside the playable map.
+  // Tall scenic silhouettes stay outside the playable terrain. Curb/road closure is a separate low cue.
   const sm=new THREE.MeshBasicMaterial({color:new THREE.Color(0x292836).convertSRGBToLinear()});
   for(let k=0;k<70;k++){
     const a=k/70*Math.PI*2,h=rnd(21,94),w=rnd(14,30),cs=Math.cos(a),sn=Math.sin(a);let r=rnd(292,355);
@@ -2059,6 +2058,84 @@ function skylineOutside036(x,z,w){
     if(k%4===1){const e=h*.16;box(STATIC,w,h-e,w,x,(h-e)/2,z,sm);box(STATIC,w*.68,e,w*.65,x+.06*w,h-e*.5,z,sm);}
     else box(STATIC,w,h,w*(k%3===0?.8:1),x,h/2,z,sm);}
 })();
+/* ===== 0.37 · readable kerbs on the true world boundary ===== */
+// The analytic onWorld edge already supplies collision. Build on its OUTSIDE face;
+// do not add a parallel invisible collider, or cut the motorway/forest mouth.
+function closedRoadEnd037(side,r){
+  return side!=='west'||!onWorld(-LIM-.025,r);
+}
+const CITY_EDGE037={spans:[],ends:[],root:null};
+function buildCityEdges037(){
+  const out=CITY_EDGE037,root=out.root=new THREE.Group(),solid=[],paint=[];
+  root.name='CityEdge:physical limit';scene.add(root);
+  const edge=.48,metal=0x697377,curb=0x8d8580,post=0x777e7c,amber=0xe8a952,red=0x7e4336,white=0xc8b99b;
+  const point=(axis,b,t)=>axis==='x'?[b,t]:[t,b];
+  // Clip west and the old woods fence against the union, not a guessed symmetric cut.
+  // Endpoints at the opening are refined below 1cm, then trimmed away from the road.
+  function boundary(axis,b,s,a,c,conditional,zone){
+    if(!conditional){out.spans.push({axis,b,s,a,c,zone});return;}
+    const valid=t=>onWorld(...point(axis,b-s*.025,t))&&!onWorld(...point(axis,b+s*.025,t));
+    let p=a,inside=valid(a+.00001),first=inside?a:null;
+    for(let q=a+.25;q<=c+.00001;q+=.25){
+      const t=Math.min(c,q),next=valid(t-(t===c?.00001:0));
+      if(next!==inside){
+        let lo=p,hi=t;for(let i=0;i<6;i++){const k=(lo+hi)/2;if(valid(k)===inside)lo=k;else hi=k;}
+        const k=(lo+hi)/2;
+        if(inside&&k-first>.22)out.spans.push({axis,b,s,a:first,c:k-.04,zone});
+        first=next?k+.04:null;inside=next;
+      }p=t;
+    }
+    if(inside&&c-first>.22)out.spans.push({axis,b,s,a:first,c,zone});
+  }
+  for(const s of [-1,1]){
+    boundary('z',s*LIM,s,-LIM,LIM,false,'city');
+    for(const [a,c] of [[-LIM,RIV.z0],[RIV.z1,LIM]])boundary('x',s*LIM,s,a,c,s<0,'city');
+  }
+  for(const s of [-1,1])boundary('z',WOODS.z+s*WOODS.width,s,WOODS.min,-LIM,true,'woods');
+  boundary('x',WOODS.min,-1,WOODS.z-WOODS.width,WOODS.z+WOODS.width,true,'woods');
+  function beam(dst,q,a,c,near,w,h,y,col,offsetGround=q.zone==='woods'){
+    if(c<=a)return;
+    const [x,z]=point(q.axis,q.b+q.s*(near+w/2),(a+c)/2);
+    const ga=offsetGround?terrainHeight(...point(q.axis,q.b,a)):0,gb=offsetGround?terrainHeight(...point(q.axis,q.b,c)):0;
+    dst.push({x,y:y+(ga+gb)*.5,z,w,h,l:Math.hypot(c-a,gb-ga),pitch:-Math.atan2(gb-ga,c-a),yaw:q.axis==='x'?0:Math.PI/2,col});
+  }
+  for(const q of out.spans){
+    const n=q.zone==='woods'?Math.ceil((q.c-q.a)/.8):1;
+    const join=q.zone==='city'&&q.axis==='z'?edge+.012:0;
+    for(let i=0;i<n;i++)beam(solid,q,q.a+(q.c-q.a)*i/n-join,q.a+(q.c-q.a)*(i+1)/n+join,.012,edge,q.zone==='woods'?.43:.32,q.zone==='woods'?.19:.15,curb);
+    if(q.zone==='city')for(let t=Math.ceil(q.a/8)*8;t<=q.c;t+=8){
+      if(t<q.a+.38||t>q.c-.38||RC.some(r=>Math.abs(t-r)<7.6))continue;
+      beam(solid,q,t-.105,t+.105,.09,.22,.73,.355,post);
+      beam(paint,q,t-.071,t+.071,.085,.014,.12,.61,amber);
+    }
+  }
+  // Close only the DEAD ends of the grid. No bar along the side of a live lane.
+  for(const side of ['north','south','east','west'])for(const r of RC){
+    const axis=side==='north'||side==='south'?'z':'x',s=side==='north'||side==='west'?-1:1,b=s*LIM;
+    if(!closedRoadEnd037(side,r))continue;
+    const q={axis,b,s,zone:'city'},a=Math.max(-LIM,r-6.6),c=Math.min(LIM,r+6.6);
+    const cut=Math.min(c,r+6.6)-.15,begin=a+.15;
+    out.ends.push({side,r,axis,b,s,a,c});
+    beam(solid,q,begin,cut,.043,.27,.27,.63,metal);
+    for(const t of [begin+.15,r,cut-.15]){
+      beam(solid,q,t-.105,t+.105,.13,.25,.86,.42,post);
+      beam(paint,q,t-.13,t+.13,.023,.022,.21,.69,amber);
+    }
+    // A subdued visibility strip and alternating work-zone panels; no emissive glow/strobe.
+    for(let t=begin+.52;t<cut-.36;t+=1.14)beam(paint,q,t-.37,t+.37,.025,.019,.125,.63,(Math.round((t-begin)/1.14)&1)?red:white);
+    beam(paint,q,a+.57,c-.57,-1.78,.27,.011,.019,white);
+  }
+  const obj=new THREE.Object3D(),col=new THREE.Color(),geo=new THREE.BoxGeometry(1,1,1);
+  for(const [data,material,name] of [[solid,new THREE.MeshStandardMaterial({color:0xffffff,roughness:.85,metalness:.12}),'CityEdge:kerbs-and-barriers'],
+    [paint,new THREE.MeshBasicMaterial({color:0xffffff}),'CityEdge:markings-and-reflectors']]){
+    const im=new THREE.InstancedMesh(geo,material,data.length);im.name=name;
+    data.forEach((q,i)=>{
+      obj.position.set(q.x,q.y,q.z);obj.rotation.set(q.pitch,q.yaw,0,'YXZ');obj.scale.set(q.w,q.h,q.l);obj.updateMatrix();
+      im.setMatrixAt(i,obj.matrix);im.setColorAt(i,col.setHex(q.col));
+    });im.receiveShadow=data===solid;im.computeBoundingSphere();root.add(im);
+  }
+}
+if(!RACE)buildCityEdges037();
 /* ---- static batching: merge all static city meshes by material ---- */
 function flattenStatic(G=STATIC){G.updateMatrixWorld(true);const buckets=new Map(),dead=[];
   const push=(m,g,cast,zone)=>{const key=m.uuid+'|'+zone;if(!buckets.has(key))buckets.set(key,{m,gs:[],cast:false});const b=buckets.get(key);b.gs.push(g);b.cast=b.cast||cast;};
@@ -4689,7 +4766,7 @@ if(RACE){$('heatRow').style.display='none';$('bRace').textContent='Старт г
   document.querySelector('#intro p').textContent='Проведи колонну по ночной трассе до финиша. По двум полосам в твою сторону едут попутные машины, по двум встречным летит встречка. Перестраивай колонну (F), чтобы никто не влетел в машину. Сзади будут догонять Black Vultures, отстреливайся (R). Награда идёт в уважение клуба.';
   if(MOUNTAIN){
     $('bRace').textContent='Ночной серпантин';$('bRace').classList.remove('main');$('bMountain').textContent='Старт на перевале';$('bMountain').classList.add('main');
-    document.querySelector('#intro h1 span').textContent='0.36 · горный перевал';
+    document.querySelector('#intro h1 span').textContent='0.37 · горный перевал';
     document.querySelector('#intro p').textContent='Отдельная лесная трасса: подъёмы, повороты, гребни и обочины, по которым можно проехать. Отдельный длинный маршрут. В городе есть свой западный перевал между Литейным и Даунтауном.';
     DN.u=.37;
   }}
