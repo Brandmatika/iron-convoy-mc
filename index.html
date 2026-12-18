@@ -948,8 +948,8 @@ const CARLIST=[];let CARTPL=null;
 function carModel(c){if(!CARTPL)return;const t=CARTPL[c.seed%CARTPL.length];c.root.remove(c.g);c.g=t.tpl.clone(true);c.g.traverse(o=>{if(o.isMesh)o.castShadow=true;});c.root.add(c.g);c.L=t.L;c.W=t.W;c.H=t.H;
   for(const s of c.sprites){s.position.z=Math.sign(s.position.z)*(t.L+.12);s.position.y=.85;}if(c.police)policeLivery(c);}
 let carSeed=0;
-const PARKED=new THREE.Group();scene.add(PARKED);
-function makeCar(type,col,lights){const c=makeCar0(type,col,lights);c.seed=carSeed++;c.parked=!lights;if(c.parked){scene.remove(c.root);PARKED.add(c.root);}CARLIST.push(c);carModel(c);return c;}
+const PARKED_BODIES=[];const PARKED=new THREE.Group();scene.add(PARKED);
+function makeCar(type,col,lights){const c=makeCar0(type,col,lights);c.seed=carSeed++;c.parked=!lights;if(c.parked){scene.remove(c.root);PARKED.add(c.root);PARKED_BODIES.push(c);}CARLIST.push(c);carModel(c);return c;}
 function makeCar0(type,col,lights){
   const root=new THREE.Group(),g=new THREE.Group();root.add(g);
   const paint=mat(col,.35,.5);let L=2.3;
@@ -1424,28 +1424,17 @@ function updRace(dt,movers){
     if((t.s<ps-90)||t.s>TR.len-40){t.s=Math.min(TR.len-60,ps+rnd(250,600));t.lane=t.dir>0?pick([2,6]):pick([-2,-6]);}
     let want=t.dir>0?t.max||(t.max=t.speed):t.speed;
     if(t.dir>0&&!t.dead){const hx=Math.sin(t.h),hz=Math.cos(t.h);for(const o of movers.concat(rTraffic)){if(o===t||o===t.b)continue;const dx=o.x-t.x,dz=o.z-t.z,al=dx*hx+dz*hz;if(al<=0||al>12)continue;if(Math.abs(-dx*hz+dz*hx)<2.2)want=Math.min(want,Math.max(0,(al-5)*1.5));}t.speed+=clamp(want-t.speed,-20*dt,6*dt);}
-    const ox=t.x,oz=t.z,os=t.s;
+    const ox=t.x,oz=t.z,oh=t.h,os=t.s;
     if(!t.dead)t.s+=t.dir*t.speed*dt;placeRaceCar(t);
-    if(WR.on&&!carRollPastBike(t,ox,oz,t.x,t.z,player)){t.s=os;t.speed=0;placeRaceCar(t);}
-    if(t.c){t.c.root.position.set(t.x,0,t.z);t.c.root.rotation.y=t.h;if(!t.dead)carHit(t,movers);}
+    const nx=t.x,nz=t.z,nh=t.h;t.x=ox;t.z=oz;t.h=oh;
+    if(Math.hypot(nx-ox,nz-oz)>15){t.x=nx;t.z=nz;t.h=nh;}
+    else if(!sweepTraffic(t,nx,nz,nh)){t.s=os;t.x=ox;t.z=oz;t.h=oh;}
+    if(t.c){syncDriveCar(t,dt);}
     else{const b=t.b;b.x=t.x;b.z=t.z;b.h=b.vh=t.h;b.speed=t.speed;syncBike(b,dt);}}
   raceWaveT-=dt;if(raceWaveT<=0&&!raceDone&&raceCount<=0){raceWaveT=rnd(35,55);for(let k=0;k<3;k++){const p=trackAt(Math.max(0,ps-80-k*8)),l=rnd(-5,5);newEnemy(raceGroup,p.x+(-Math.cos(p.h))*l,p.z+Math.sin(p.h)*l,p.h,'chase');}toast('Black Vultures догоняют колонну!');}
   if(!raceDone&&ps>=TR.len-32){raceDone=true;const kept=club.members.length,bonus=Math.round(kept*40+Math.max(0,300-raceT)+kills*5);
     try{const sv=loadSave();if(sv){sv.respect=(sv.respect||0)+bonus;localStorage.setItem(SKEY,JSON.stringify(sv));}}catch(e){}
     const mm=Math.floor(raceT/60),ss=Math.floor(raceT%60);$('rStats').innerHTML='Время <b>'+mm+':'+String(ss).padStart(2,'0')+'</b> · в колонне <b>'+(1+kept)+'</b> · аварий <b>'+raceCrash+'</b> · выбито <b>'+kills+'</b><br>Награда клубу: <b>+'+bonus+'</b> уважения';$('raceEnd').style.display='grid';}}
-function carHit(t,movers){const hx=Math.sin(t.h),hz=Math.cos(t.h);
-  for(const b of movers){const dx=b.x-t.x,dz=b.z-t.z,al=dx*hx+dz*hz,lt=-dx*hz+dz*hx,HA=t.c.L+.2,HL=1.3;
-    if(Math.abs(al)<HA&&Math.abs(lt)<HL){const pa=HA-Math.abs(al),pl=HL-Math.abs(lt);
-      const s=(pl<pa?Math.sign(lt):Math.sign(al))||1,nx=(pl<pa?-hz:hx)*s,nz=(pl<pa?hx:hz)*s,
-        vx=Math.sin(b.vh)*b.speed-hx*t.speed,vz=Math.cos(b.vh)*b.speed-hz*t.speed,hit=contactOf(nx,nz,vx,vz);
-      const d=pl<pa?pl:pa,ox=b.x,oz=b.z,roll=b.lean.rotation.z;
-      for(let k=1;k<=Math.max(1,Math.ceil(d/.11));k++){if(b===player&&WR.on)break;
-        const v=Math.min(d,k*.11),px=ox+nx*v,pz=oz+nz*v;
-        if(!hullSegment(b,b.x,b.z,px,pz,roll))break;b.x=px;b.z=pz;}
-      const rel=hit.normal;if(rel>2.5&&!(t.dentCd>T)){t.dentCd=T+.35;const cx=t.x+hx*clamp(al,-HA+.3,HA-.3)-hz*clamp(lt,-1,1),cz=t.z+hz*clamp(al,-HA+.3,HA-.3)+hx*clamp(lt,-1,1);dentCar(t.c,cx,.75,cz,t.x-b.x,t.z-b.z,clamp(rel*.014,.04,.24));}
-      if(b===player)crash(hit);
-      else if(RACE&&rel>13){const u=club.members.find(q=>q.b===b);if(u){raceCrash++;dropMember(u,'влетел в машину');}}}}}
-
 /* ================= physics ================= */
 // Поперечники колёс/рамы и грипсов: [полуширина, высота, продольная координата, радиус].
 function bikeHull(b){
@@ -1466,12 +1455,11 @@ function hullHits(b,x,z,roll,yaw=b.h){
   return hits;}
 function hullDepth(b,x,z,roll,yaw=b.h){
   const sn=Math.sin(yaw),cs=Math.cos(yaw),cr=Math.cos(roll),sr=Math.sin(roll);let peak=0,sum=0;
-  if(b.dynamicHull)for(const t of DYN.cars){
-    if(t.z!==undefined&&t!==b.ignoreTraffic){const k=carBikeDepth(t,t.x,t.z,b,x,z,roll,yaw);peak=Math.max(k,peak);sum+=k;}}
+  const dynamic=bikeDynamicDepth(b,x,z,roll,yaw);
   for(const [w,h,d,r] of bikeHull(b))for(let j=w*Math.abs(cr)>.035?-1:0,stop=-j;j<=stop;j++){
     const q=-h*sr+w*cr*j,k=penetration(x+cs*q+sn*d,z-sn*q+cs*d,r);
     peak=Math.max(peak,k);sum+=k;}
-  return peak+sum*.055;}
+  return peak+sum*.055+dynamic;}
 const depthOK=(a,b)=>b<=a+1e-7;
 function solidRoll(b,want){
   const o=b.lean.rotation.z;if(Math.abs(want-o)<1e-5)return o;
@@ -1491,19 +1479,42 @@ function turnSegment(b,x,z,roll,from,to){
 function rollSegment(b,x,z,from,to,yaw=b.h){
   const n=Math.max(1,Math.ceil(Math.abs(to-from)/.045));let bad=hullDepth(b,x,z,from,yaw);
   for(let i=1;i<=n;i++){const k=hullDepth(b,x,z,from+(to-from)*i/n,yaw);if(!depthOK(bad,k))return false;bad=k;}return true;}
-const DYN={cars:[]};
+/* ===== движение и контакты участников ===== */
+const DYN={cars:[],bikes:[],foot:null,parked:[]};
+function bikeDiscs(b,x=b.x,z=b.z,roll=b.lean.rotation.z,yaw=b.h){
+  if(x===b.x&&z===b.z&&roll===b.lean.rotation.z&&yaw===b.h&&b.discs?.x===x&&b.discs.z===z&&b.discs.roll===roll&&b.discs.yaw===yaw&&b.discs.shape===b.shape)return b.discs.pts;
+  const s=Math.sin(yaw),c=Math.cos(yaw),sr=Math.sin(roll),cr=Math.cos(roll),pts=[];
+  for(const [w,h,d,r] of bikeHull(b)){
+    const mid=-h*sr,width=Math.abs(w*cr);
+    for(let j=width>.06?-1:0;j<=(width>.06?1:0);j++){
+      const l=mid+j*width;pts.push([x+c*l+s*d,z-s*l+c*d,r]);}}
+  if(x===b.x&&z===b.z&&roll===b.lean.rotation.z&&yaw===b.h)b.discs={x,z,roll,yaw,shape:b.shape,pts};
+  return pts;}
+function bikePairDepth(a,b,x=a.x,z=a.z,roll=a.lean.rotation.z,yaw=a.h,bx=b.x,bz=b.z,bh=b.h){
+  if(a===b||Math.abs(x-bx)>4.5||Math.abs(z-bz)>4.5)return 0;
+  const A=bikeDiscs(a,x,z,roll,yaw),B=bikeDiscs(b,bx,bz,b.lean.rotation.z,bh);
+  let total=0;
+  for(const [ax,az,ar] of A)for(const [xx,zz,br] of B){
+    const rr=ar+br,dx=ax-xx,dz=az-zz,d=dx*dx+dz*dz;
+    if(d<rr*rr){const p=rr-Math.sqrt(d);total+=p*p;}}
+  return Math.sqrt(total);}
+function targetFootForBike(b){
+  const q=DYN.foot;if(!q||q.b===b&&q.phase!=='foot')return null;return q;}
+function bikeDynamicDepth(b,x,z,roll,yaw){
+  if(!b.dynamicHull)return 0;
+  let peak=0,sum=0;const add=k=>{peak=Math.max(peak,k);sum+=k;};
+  for(const t of DYN.cars)if(t!==b.ignoreTraffic)add(carBikeDepth(t,t.x,t.z,b,x,z,roll,yaw));
+  for(const o of DYN.bikes)if(o!==b)add(bikePairDepth(b,o,x,z,roll,yaw));
+  const p=targetFootForBike(b);if(p&&Math.abs(x-p.x)<3.2&&Math.abs(z-p.z)<3.2)add(Math.max(0,riderBikeOverlap(b,p.x,p.z,x,z,roll,yaw)));
+  return peak+sum*.055;}
 function carPointDepth(t,x,z,r=.30,px=t.x,pz=t.z,yaw=t.h){
   const st=Math.sin(yaw),ct=Math.cos(yaw),dx=x-px,dz=z-pz,
-    a=Math.abs(dx*st+dz*ct),b=Math.abs(dx*ct-dz*st);
-  return Math.max(0,Math.min((t.c.L||2.3)+r-a,(t.c.W||1.07)+r-b));}
+    a=Math.abs(dx*st+dz*ct)-(t.c.L||2.3),b=Math.abs(dx*ct-dz*st)-(t.c.W||1.07);
+  return Math.max(0,r-Math.hypot(Math.max(0,a),Math.max(0,b))-Math.min(0,Math.max(a,b)));}
 function carBikeDepth(t,x,z,b,bx=b.x,bz=b.z,roll=b.lean.rotation.z,yaw=b.h){
   if(!t.c||Math.abs(x-bx)>7||Math.abs(z-bz)>7)return 0;
-  const st=Math.sin(t.h),ct=Math.cos(t.h),sb=Math.sin(yaw),cb=Math.cos(yaw),
-    sr=Math.sin(roll),cr=Math.cos(roll);
-  let p=0;for(const [w,h,d,r] of bikeHull(b))for(let j=-1;j<=1;j++){
-    const a=-h*sr+w*cr*j,dx=bx+cb*a+sb*d-x,dz=bz-sb*a+cb*d-z,
-      f=dx*st+dz*ct,l=dx*ct-dz*st;
-    p=Math.max(p,Math.min((t.c.L||2.4)+r-Math.abs(f),(t.c.W||1.07)+r-Math.abs(l)));}
+  let p=0;
+  for(const [u,v,r] of bikeDiscs(b,bx,bz,roll,yaw))p=Math.max(p,carPointDepth(t,u,v,r,x,z));
   return p;}
 function carRollPastFoot(t,oldX,oldZ,newX,newZ,p){
   const n=Math.max(1,Math.ceil(Math.hypot(newX-oldX,newZ-oldZ)/.10));
@@ -1519,22 +1530,22 @@ function carRollPastBike(t,oldX,oldZ,newX,newZ,b){
   return true;}
 function pushBike(b,dx,dz){
   const x=b.x+dx,z=b.z+dz,r=b.lean.rotation.z;
-  if(!hullSegment(b,b.x,b.z,x,z,r))return false;
+  if(!hullSegment(b,b.x,b.z,x,z,r)||!terrainCross(b.x,b.z,x,z))return false;
   b.x=x;b.z=z;return true;}
 function escapeBikeOverlap(b,dt){
   const r=b.lean.rotation.z,now=hullDepth(b,b.x,b.z,r);if(!now)return false;
   let best=null,depth=now;
-  for(let i=0;i<12;i++){
-    const a=i*Math.PI/6+b.h,d=Math.min(dt*1.45,.075),dx=Math.sin(a)*d,dz=Math.cos(a)*d;
+  for(const d of [Math.min(dt*1.45,.075),Math.min(dt*.55,.023)])for(let i=0;i<16;i++){
+    const a=i*Math.PI/8+b.h,dx=Math.sin(a)*d,dz=Math.cos(a)*d;
     const k=hullDepth(b,b.x+dx,b.z+dz,r);
-    if(k<depth-.0005&&hullSegment(b,b.x,b.z,b.x+dx,b.z+dz,r)){best=[dx,dz];depth=k;}}
+    if(k<depth-.0002&&terrainCross(b.x,b.z,b.x+dx,b.z+dz)&&hullSegment(b,b.x,b.z,b.x+dx,b.z+dz,r)){best=[dx,dz];depth=k;}}
   return best?pushBike(b,...best):false;}
 function moveBike(b,dt){
   b.contact=null;
   const f=b.vh,vx=Math.sin(f)*b.speed,vz=Math.cos(f)*b.speed,dx=vx*dt,dz=vz*dt;
   if(!dx&&!dz)return false;
-  const roll=b.lean?.rotation.z||0,steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.13));let hit=false;
-  for(let i=0;i<steps;i++){const x=b.x,z=b.z,nx=x+dx/steps,nz=z+dz/steps,bad=hullDepth(b,x,z,roll),ok=(a,c)=>depthOK(bad,hullDepth(b,a,c,roll));
+  const roll=b.lean?.rotation.z||0,steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.068));let hit=false;
+  for(let i=0;i<steps;i++){const x=b.x,z=b.z,nx=x+dx/steps,nz=z+dz/steps,bad=hullDepth(b,x,z,roll),ok=(a,c)=>terrainCross(x,z,a,c)&&depthOK(bad,hullDepth(b,a,c,roll));
     if(ok(nx,nz)){b.x=nx;b.z=nz;continue;}
     const alongX=!!dx&&ok(nx,z),alongZ=!!dz&&ok(x,nz);
     let a=0,c=0;
@@ -1720,7 +1731,7 @@ function spawnGroup(g){g.alert=false;g.units=[];
 const guards={kind:'guards',units:[],respawn:0};
 groups.push(guards);ROUTES.forEach(r=>groups.push({kind:'patrol',route:r,units:[],respawn:0}));
 if(!RACE)groups.forEach(spawnGroup);else buildRaceWorld();
-function removeEnemy(u){scene.remove(u.b.root);if(u.police){const bi=BIKES.indexOf(u.b);if(bi>-1)BIKES.splice(bi,1);if(u.b.pistol)scene.remove(u.b.pistol);}enemies.splice(enemies.indexOf(u),1);const g=u.g;g.units.splice(g.units.indexOf(u),1);if(!g.units.length){if(g.raid)raidEnd(g);if(g.raid||g.once){const k=groups.indexOf(g);if(k>-1)groups.splice(k,1);}else g.respawn=g.kind==='guards'?80:45;}}
+function removeEnemy(u){scene.remove(u.b.root);const bi=BIKES.indexOf(u.b);if(bi>-1)BIKES.splice(bi,1);if(u.b.pistol)scene.remove(u.b.pistol);enemies.splice(enemies.indexOf(u),1);const g=u.g;g.units.splice(g.units.indexOf(u),1);if(!g.units.length){if(g.raid)raidEnd(g);if(g.raid||g.once){const k=groups.indexOf(g);if(k>-1)groups.splice(k,1);}else g.respawn=g.kind==='guards'?80:45;}}
 function aggro(g,quiet){if(g.alert||!g.units.length)return;g.alert=true;g.units.forEach(u=>{if(u.state!=='fallen')u.state='chase';});
   if(!quiet)toast(g.kind==='guards'?'Vultures подняты по тревоге. Погоня!':'Патруль Vultures атакует!');}
 
@@ -1816,16 +1827,39 @@ const DRIVE={car:null,entry:null,retrieve:false,waitT:0,clubHome:false,door:null
 function activeActor(){
   if(DRIVE.car)return DRIVE.car;
   return WR.on&&player.offBike&&player.ch?{x:player.ch.root.position.x,z:player.ch.root.position.z,y:player.ch.root.position.y,h:WR.walkFacing??player.h,speed:0}:player;}
+function carPairDepth(t,x,z,h,q){
+  if(t===q||Math.abs(q.x-x)>6.8||Math.abs(q.z-z)>6.8)return 0;
+  const l=(t.c.L||2.35)+.08,w=(t.c.W||1.05)+.08,tl=q.c.L||2.35,tw=q.c.W||1.05;
+  const s=Math.sin(h),c=Math.cos(h),v=Math.sin(q.h),u=Math.cos(q.h),dx=q.x-x,dz=q.z-z;
+  const aa=Math.abs(s*v+c*u),bb=Math.abs(s*u-c*v);
+  return Math.max(0,Math.min(l+tl*aa+tw*bb-Math.abs(dx*s+dz*c),
+    w+tl*bb+tw*aa-Math.abs(dx*c-dz*s),tl+l*aa+w*bb-Math.abs(dx*v+dz*u),tw+l*bb+w*aa-Math.abs(dx*u-dz*v)));}
 function carFootprint(t,x,z,yaw){
   const a=Math.sin(yaw),b=Math.cos(yaw),w=t.c.W||1.05,l=t.c.L||2.35;
-  let v=0;
-  for(const f of [-l,-l*.53,0,l*.53,l])for(const j of [-w,0,w]){
-    const u=x+a*f+b*j,k=z+b*f-a*j;v=Math.max(v,penetration(u,k,.12));
-    for(const q of DYN.cars)if(q!==t&&Math.abs(q.x-x)<7&&Math.abs(q.z-z)<7)v=Math.max(v,carPointDepth(q,u,k,.12));}
-  for(const bike of BIKES){
-    if(bike.root.visible===false&&Math.hypot(bike.x-x,bike.z-z)>6)continue;
-    const q=carBikeDepth({...t,h:yaw},x,z,bike);if(q>0)v=Math.max(v,q);}
-  return v;}
+  let v=0,total=0;
+  const add=k=>{v=Math.max(v,k);total+=k;};
+  for(const f of [-l,-l*.53,0,l*.53,l])for(const j of [-w,0,w])
+    add(penetration(x+a*f+b*j,z+b*f-a*j,.12));
+  for(const q of DYN.cars)add(carPairDepth(t,x,z,yaw,q));
+  const t1={c:t.c,h:yaw};
+  for(const bike of BIKES)if(Math.abs(bike.x-x)<6.9&&Math.abs(bike.z-z)<6.9)add(carBikeDepth(t1,x,z,bike));
+  const p=DYN.foot;
+  if(p&&Math.abs(p.x-x)<4&&Math.abs(p.z-z)<4)add(carPointDepth(t,p.x,p.z,.32,x,z,yaw));
+  return v+total*.04;}
+function sweepTraffic(t,x,z,yaw){
+  const b=t.b,ox=t.x,oz=t.z,oh=t.h,angle=wrapA(yaw-oh),dx=x-ox,dz=z-oz;
+  let prev=b?hullDepth(b,ox,oz,b.lean.rotation.z,oh):carFootprint(t,ox,oz,oh);
+  const n=Math.max(1,Math.ceil(Math.max(Math.hypot(dx,dz)/.067,Math.abs(angle)/.025)));
+  for(let i=1;i<=n;i++){
+    const a=i/n,u=ox+dx*a,v=oz+dz*a,h=oh+angle*a;
+    const dep=b?hullDepth(b,u,v,b.lean.rotation.z,h):carFootprint(t,u,v,h);
+    if(!depthOK(prev,dep)||!terrainCross(t.x,t.z,u,v)){
+      if(t.c&&started&&!WR.on&&!DRIVE.car&&carBikeDepth({c:t.c,h},u,v,player)>.0001){
+        const sy=Math.sin(h),cy=Math.cos(h),vx=Math.sin(player.vh)*player.speed-sy*t.speed,vz=Math.cos(player.vh)*player.speed-cy*t.speed;
+        const pc=contactOf(player.x-u,player.z-v,vx,vz);if(pc.normal>2.3)crash(pc);}
+      t.speed=0;return false;}
+    prev=dep;t.x=u;t.z=v;t.h=h;}
+  return true;}
 function carRoadPose(t){
   const s=Math.sin(t.h),q=Math.cos(t.h),l=(t.c.L||2.3)*.68,w=(t.c.W||1.05)*.75;
   const heights=[];for(const a of [-1,1])for(const b of [-1,1])heights.push(terrainHeight(t.x+a*s*l+b*q*w,t.z+a*q*l-b*s*w));
@@ -1982,8 +2016,9 @@ function nextBikeLoc(b,r){
 function takeBike(b,t,r){
   if(!b||b===player||!b.posture)return false;
   const old=player,prior=WR.loc,loc=nextBikeLoc(b,r);WR.loc=loc;
-  b.dynamicHull=true;b.speed=0;syncBike(b,0);
-  if(!wrCanMount(b)||!wrReachSeat(b,r)){WR.loc=prior;b.dynamicHull=false;toast('Подойди сбоку: место посадки занято');return false;}
+  const foot=DYN.foot,hadHull=b.dynamicHull;DYN.foot=null;b.dynamicHull=true;b.speed=0;syncBike(b,0);
+  const good=wrCanMount(b)&&wrReachSeat(b,r);DYN.foot=foot;
+  if(!good){WR.loc=prior;b.dynamicHull=hadHull;toast('Подойди сбоку: место посадки занято');return false;}
   if(b.ch){b.prevSeat=b.ch;if(t)retireTrafficRider(b);else b.ch.root.visible=false;}
   if(t){t.mode='controlled';t.speed=0;b.loan=t;}
   // Тот же герой переходит на другой байк; собственный предмет остаётся в своём экземпляре.
@@ -2035,21 +2070,54 @@ function attachRider(b){const r=b.ch.root;b.lean.add(r);r.position.copy(WR.loc.p
   b.offBike=false;b.fallen=false;b.slide=null;b.motion=null;b.susp=null;b.contact=null;b.vh=b.h;b.rPrev=b.psp=b.speed;b.lz=b.px=b.pv=b.pacc=0;
   b.walkA=0;b.footW=1;b.footApplied=-1;b.manualLean=undefined;b.noLean=false;if(b.stand)b.stand.visible=false;}
 function groundY(x,z){return terrainHeight(x,z);}
-function riderBikeOverlap(b,x,z){
-  const cs=Math.cos(b.h),sn=Math.sin(b.h),dx=x-b.x,dz=z-b.z,lx=cs*dx-sn*dz,lz=sn*dx+cs*dz;
-  const cr=Math.cos(b.lean.rotation.z),sr=Math.sin(b.lean.rotation.z);let reach=-1;
-  for(const [w,h,z,r] of bikeHull(b)){const side=Math.max(0,Math.abs(lx+h*sr)-Math.abs(cr*w)),over=r+.27-Math.hypot(side,lz-z);reach=Math.max(reach,over);}
-  return reach;}
-function pedestrianDepth(b,x,z,own=true,skip=null){
-  let p=blocked(x,z,.30)?Math.max(.005,penetration(x,z,.30)):0;
-  if(own)p=Math.max(p,riderBikeOverlap(b,x,z));
-  for(const t of DYN.cars)if(t!==skip&&Math.abs(x-t.x)<5&&Math.abs(z-t.z)<5)
-    p=Math.max(p,carPointDepth(t,x,z));
-  return Math.max(0,p);}
+function riderBikeOverlap(b,x,z,bx=b.x,bz=b.z,roll=b.lean.rotation.z,yaw=b.h,soft=false){
+  const cs=Math.cos(yaw),sn=Math.sin(yaw),dx=x-bx,dz=z-bz,lx=cs*dx-sn*dz,lz=sn*dx+cs*dz;
+  const cr=Math.cos(roll),sr=Math.sin(roll);let reach=0,total=0;
+  for(const [w,h,z,r] of bikeHull(b)){
+    const side=Math.max(0,Math.abs(lx+h*sr)-Math.abs(cr*w)),over=Math.max(0,r+.27-Math.hypot(side,lz-z));reach=Math.max(reach,over);total+=over*over;}
+  return soft?Math.sqrt(total):reach;}
+const footStatic=(x,z)=>blocked(x,z,.30)?Math.max(.001,penetration(x,z,.30)):0;
+function pedestrianDepth(b,x,z,own=true,skip=null,soft=false){
+  let p=footStatic(x,z),total=p*p;
+  const add=k=>{p=Math.max(p,k);total+=k*k;};
+  if(own&&Math.abs(b.x-x)<3.4&&Math.abs(b.z-z)<3.4)add(riderBikeOverlap(b,x,z,b.x,b.z,b.lean.rotation.z,b.h,soft));
+  for(const o of DYN.bikes)if(o!==b&&Math.abs(x-o.x)<3.4&&Math.abs(z-o.z)<3.4)add(riderBikeOverlap(o,x,z,o.x,o.z,o.lean.rotation.z,o.h,soft));
+  for(const t of DYN.cars)if(t!==skip&&Math.abs(x-t.x)<5&&Math.abs(z-t.z)<5)add(carPointDepth(t,x,z));
+  return soft?Math.sqrt(total):p;}
 function wrWalkable(b,x,z,x0,z0){
-  return terrainCross(x0,z0,x,z)&&pedestrianDepth(b,x,z)<=Math.max(0,pedestrianDepth(b,x0,z0)-.0001);}
-function wrVisible(b,x,z,tx,tz){const n=Math.max(1,Math.ceil(Math.hypot(tx-x,tz-z)/.16));let a=x,c=z;
+  if(!terrainCross(x0,z0,x,z)||!depthOK(footStatic(x0,z0),footStatic(x,z)))return false;
+  const before=pedestrianDepth(b,x0,z0,true,null,true),after=pedestrianDepth(b,x,z,true,null,true);
+  return before<1e-7?after<1e-7:after<before-.000009;}
+function wrVisible(b,x,z,tx,tz){const n=Math.max(1,Math.ceil(Math.hypot(tx-x,tz-z)/.033));let a=x,c=z;
   for(let i=1;i<=n;i++){const nx=x+(tx-x)*i/n,nz=z+(tz-z)*i/n;if(!wrWalkable(b,nx,nz,a,c))return false;a=nx;c=nz;}return true;}
+function wrSweep(b,r,nx,nz,slide=true){
+  const p=r.position,dx=nx-p.x,dz=nz-p.z,n=Math.ceil(Math.hypot(dx,dz)/.026);
+  if(!n)return false;let moved=false;
+  for(let i=0;i<n;i++){
+    const x=p.x,z=p.z,u=x+dx/n,v=z+dz/n;
+    if(wrWalkable(b,u,v,x,z)){p.x=u;p.z=v;moved=true;continue;}
+    if(!slide)break;
+    const xx=!!dx&&wrWalkable(b,u,z,x,z),zz=!!dz&&wrWalkable(b,x,v,x,z);
+    if(xx&&(!zz||Math.abs(dx)>=Math.abs(dz))){p.x=u;moved=true;}
+    else if(zz){p.z=v;moved=true;}
+    else break;}
+  return moved;}
+function wrSeparate(b,r,dt){
+  const p=r.position,s=pedestrianDepth(b,p.x,p.z,true,null,true);if(s<1e-6)return false;
+  const max=Math.min(.075,dt*2.2);let q=null,best=s;
+  for(const d of [max,max*.53,max*.24])for(let i=0;i<20;i++){
+    const a=(i+.21)*Math.PI/10,x=p.x+Math.sin(a)*d,z=p.z+Math.cos(a)*d;
+    if(!wrVisible(b,p.x,p.z,x,z))continue;
+    const h=pedestrianDepth(b,x,z,true,null,true);
+    if(h<best-.000009){q=[x,z];best=h;}}
+  if(q){p.x=q[0];p.z=q[1];return true;}
+  // Если райдер прижат к стене, искать небольшой свободный шаг самого лежащего байка, без скачка.
+  if(!b.fallen||riderBikeOverlap(b,p.x,p.z)<.001)return false;
+  const roll=b.lean.rotation.z,x=b.x,z=b.z,n=riderBikeOverlap(b,p.x,p.z,x,z,roll,b.h,true);best=n;
+  for(let i=0;i<20;i++){const a=i*Math.PI/10,u=Math.sin(a)*max*.52,v=Math.cos(a)*max*.52;
+    const k=riderBikeOverlap(b,p.x,p.z,x+u,z+v,roll,b.h,true);
+    if(k<best-.00005&&terrainCross(x,z,x+u,z+v)&&hullSegment(b,x,z,x+u,z+v,roll)){q=[u,v];best=k;}}
+  return q?pushBike(b,...q):false;}
 function wrRoute(b,x,z,tx,tz){
   if(wrVisible(b,x,z,tx,tz))return [tx,tz];
   const roll=b.lean.rotation.z,cr=Math.cos(roll),sr=Math.sin(roll),C=Math.cos(b.h),S=Math.sin(b.h);
@@ -2120,7 +2188,7 @@ function wrPickupPoint(b,r){
   const s=-b.fallDir,start=b.posture.seatZ-.19;
   for(const sd of [s,-s])for(const [l,v] of [[1.86,0],[1.65,-.31],[2.05,.28],[1.34,-.74],[1.86,.58],[.75,-1.2]]){
     const x=b.x+right.x*sd*l+fw.x*(start+v),z=b.z+right.z*sd*l+fw.z*(start+v);
-    if(blocked(x,z,.32)||riderBikeOverlap(b,x,z)>0||!wrRoute(b,r.position.x,r.position.z,x,z))continue;
+    if(pedestrianDepth(b,x,z)>0||!wrRoute(b,r.position.x,r.position.z,x,z))continue;
     const q=Math.hypot(r.position.x-x,r.position.z-z)+Math.abs(v)*.35+(sd===s?0:1.15);
     if(q<score){best={x,z,sd};score=q;}}return best;}
 function wrIdleClip(){return CHR.clips.Idle_Loop?'Idle_Loop':'Idle_FoldArms_Loop';}
@@ -2142,9 +2210,10 @@ function wrFootMove(b,r,dt){
   const aim=forward*(K.sprint?5.05:3.65);
   WR.walkSpeed=(WR.walkSpeed||0)+(aim-(WR.walkSpeed||0))*(1-Math.exp(-dt*9));
   r.quaternion.slerp(new THREE.Quaternion().setFromAxisAngle(UP,WR.walkFacing),1-Math.exp(-dt*12));
+  wrSeparate(b,r,dt);
   const d=WR.walkSpeed*dt,nx=r.position.x+Math.sin(WR.walkFacing)*d,nz=r.position.z+Math.cos(WR.walkFacing)*d;
-  const moved=Math.abs(d)>.001&&wrVisible(b,r.position.x,r.position.z,nx,nz);
-  if(moved){r.position.x=nx;r.position.z=nz;}
+  const moved=Math.abs(d)>.001&&wrSweep(b,r,nx,nz);
+  if(!moved&&Math.abs(d)>.001)WR.walkSpeed*=Math.exp(-dt*20);
   r.position.y=footVertical(WR,r.position.y,groundY(r.position.x,r.position.z),dt,WR.wantJump);
   WR.wantJump=false;
   if(WR.inAir){
@@ -2174,7 +2243,7 @@ function wrInteract(){
 function wrBeginLift(b,r){
   const target=recoverySpot(b,WR.normal);
   if(!target){wrFoot(b);toast('Байк зажат. Подойди с другой стороны и нажми E');return false;}
-  WR.ph='lift';WR.t=0;WR.halt=0;WR.upright=0;WR.facing=r.quaternion.clone();WR.liftFrom=r.position.clone();WR.liftPose=null;
+  WR.ph='lift';WR.t=0;WR.halt=0;WR.liftElapsed=0;WR.upright=0;WR.facing=r.quaternion.clone();WR.liftFrom=r.position.clone();WR.liftPose=null;
   WR.side=WR.pickup?.sd??-b.fallDir;WR.recover=target;
   const pa=wrAct('PickUp_Table',true,.22);if(pa)pa.timeScale=pa.getClip().duration/1.65;
   b.speed=0;b.slide=[0,0];b.noLean=true;b.manualLean=b.lean.rotation.z;WR.down=b.manualLean;return true;}
@@ -2254,16 +2323,18 @@ function updWreck(dt){if(!WR.on)return;const b=player,r=b.ch.root;WR.t+=dt;
     if(WR.t>.7&&(Math.abs(b.speed)<1.3||WR.t>1.25)){
       detachRider(b);WR.v=V(0,0,0);wrGround(b,false);}
   }
-  else if(WR.ph==='fly'){WR.v.y-=13*dt;const nx=r.position.x+WR.v.x*dt,nz=r.position.z+WR.v.z*dt;if(!blocked(nx,nz,.3)){r.position.x=nx;r.position.z=nz;}else{WR.v.x*=-.2;WR.v.z*=-.2;}
+  else if(WR.ph==='fly'){WR.v.y-=13*dt;const nx=r.position.x+WR.v.x*dt,nz=r.position.z+WR.v.z*dt;
+    if(!wrSweep(b,r,nx,nz)){WR.v.x*=-.2;WR.v.z*=-.2;}wrSeparate(b,r,dt);
     r.position.y+=WR.v.y*dt;const gy=groundY(r.position.x,r.position.z);r.position.y=Math.max(r.position.y,gy);
     const pitch=-.36*wrEase(WR.t,.03,.23)+.62*wrEase(WR.t,.23,.58),roll=WR.airSide*.43*wrEase(WR.t,.06,.37);
     r.quaternion.setFromEuler(new THREE.Euler(pitch,WR.airYaw,roll,'YXZ'));
     if(r.position.y<=gy&&WR.t>.12){wrGround(b,true);
       for(let i=0;i<4;i++)emit(smokeP,r.position.x+rnd(-.5,.5),.3,r.position.z+rnd(-.5,.5),.9,.8,2.2);damagePlayer(4);shake=Math.max(shake,.5);}}
-  else if(WR.ph==='slide'){r.quaternion.slerpQuaternions(WR.land,WR.slideQ,wrEase(WR.t,0,.35));const k=Math.exp(-3.5*dt);WR.v.x*=k;WR.v.z*=k;const nx=r.position.x+WR.v.x*dt,nz=r.position.z+WR.v.z*dt;if(!blocked(nx,nz,.3)){r.position.x=nx;r.position.z=nz;}
+  else if(WR.ph==='slide'){r.quaternion.slerpQuaternions(WR.land,WR.slideQ,wrEase(WR.t,0,.35));const k=Math.exp(-3.5*dt);WR.v.x*=k;WR.v.z*=k;const nx=r.position.x+WR.v.x*dt,nz=r.position.z+WR.v.z*dt;wrSweep(b,r,nx,nz);wrSeparate(b,r,dt);
     r.position.y=groundY(r.position.x,r.position.z);if(WR.t>(WR.normal&&impactTier(WR.normal)==='together'?.26:.55)){WR.ph='up';WR.t=0;if(WR.cur){WR.cur.paused=false;WR.cur.timeScale=1.6;}}}
   else if(WR.ph==='up'){if(WR.t>wrDur()/1.6-.2){WR.ph='walk';WR.t=0;WR.pickT=0;WR.pickup=null;WR.waitHint=false;wrAct(CHR.clips.Jog_Fwd_Loop?'Jog_Fwd_Loop':'Walk_Loop',false,.25);}}
   else if(WR.ph==='walk'){
+    wrSeparate(b,r,dt);
     WR.pickT=(WR.pickT||0)-dt;
     if(!WR.pickup&&WR.pickT<=0){WR.pickup=wrPickupPoint(b,r);WR.pickT=.5;}
     const q=WR.pickup;
@@ -2275,6 +2346,8 @@ function updWreck(dt){if(!WR.on)return;const b=player,r=b.ch.root;WR.t+=dt;
     else{WR.stuck=(WR.stuck||0)+dt;if(WR.stuck>.42){WR.pickup=null;WR.stuck=0;}}
     if(WR.t>5.5){wrFoot(b);toast('Подойди с другой стороны и нажми E');}}
   else if(WR.ph==='lift'){
+    WR.liftElapsed=(WR.liftElapsed||0)+dt;
+    if(WR.liftElapsed>5){b.manualLean=undefined;WR.autoMount=false;wrFoot(b);toast('Байк зажат. Подойди с другой стороны');return;}
     const q=WR.recover,oldX=b.x,oldZ=b.z,oldH=b.h,moved=wrMoveRecovery(b,dt),dist=q?Math.hypot(q.x-b.x,q.z-b.z):Infinity;
     if(!moved){WR.t=Math.min(WR.t,.43);if(WR.cur)WR.cur.time=Math.min(WR.cur.time,WR.cur.getClip().duration*.29);}
     const progressed=Math.hypot(b.x-oldX,b.z-oldZ)+Math.abs(wrapA(b.h-oldH))>1e-4;
@@ -2319,6 +2392,7 @@ function updWreck(dt){if(!WR.on)return;const b=player,r=b.ch.root;WR.t+=dt;
   else if(WR.ph==='off'){const t=clamp(WR.t/1.38,0,1);b.manualLean=-.12*wrEase(t,.08,.6);wrTransfer(b,t);
     if(t>=1){const garage=b.parkDismount;b.manualLean=0;WR.walkFacing=b.h;wrFoot(b,garage?'ready':'foot');toast(garage?'E или W — сесть':'WASD — идти · E — сесть');}}
   else if(WR.ph==='ready'){
+    wrSeparate(b,r,dt);
     if(WR.t>.14&&(K.left||K.right||K.brake||WR.wantJump)){WR.autoMount=false;WR.ph='foot';}
     else if(WR.t>.22&&(K.gas||WR.action||shouldAutoMount(WR,K))){
       if(!wrMount()&&!wrMountApproach(b,r,dt)&&WR.t>2.2){WR.autoMount=false;wrFoot(b);toast('Подойди к седлу сбоку');}}
@@ -2763,7 +2837,15 @@ function frame(){requestAnimationFrame(frame);if(paused){clock.getDelta();return
   fireCd-=dt;crashCd-=dt;noAmmoT=Math.max(0,noAmmoT-dt);
   /* --- player --- */
   let focus=activeActor();
-  DYN.cars=(RACE?rTraffic:traffic).filter(t=>t.c&&Math.abs(t.x-focus.x)<26&&Math.abs(t.z-focus.z)<26);
+  const nearby=o=>Math.abs(o.x-focus.x)<34&&Math.abs(o.z-focus.z)<34;
+  DYN.cars=(RACE?rTraffic:traffic).filter(t=>t.c&&nearby(t));
+  if(!RACE)for(const o of PARKED_BODIES){const p=o.root.position;if(nearby(p)){
+    const t=o.contactBody||(o.contactBody={c:o,parked:true,speed:0});
+    t.x=p.x;t.z=p.z;t.h=o.root.rotation.y;DYN.cars.push(t);}}
+  DYN.bikes=BIKES.filter(nearby);
+  DYN.foot=WR.on&&player.offBike&&!DRIVE.car&&!DRIVE.entry&&player.ch&&WR.ph!=='mount'&&WR.ph!=='off'
+    ?{x:focus.x,z:focus.z,b:player,phase:WR.ph}:null;
+  for(const b of DYN.bikes)b.dynamicHull=true;
   player.dynamicHull=true;
   if(started&&WR.on){player.steer*=Math.exp(-6*dt);if(player.fallen&&WR.ph!=='lift')stepFallenBike(player,dt);else player.speed*=Math.exp(-8*dt);
     if(player.fallen&&player.speed>2.5&&Math.random()<.6)emit(sparkP,player.x+rnd(-.5,.5),.25,player.z+rnd(-.5,.5),.25,.6,1);}
@@ -2776,6 +2858,7 @@ function frame(){requestAnimationFrame(frame);if(paused){clock.getDelta();return
     if(player.speed>0)trailPush(club,player.x,player.z);else if(player.speed<0){const t=club.trail;while(t.length>10){const L=t[t.length-1],P=t[t.length-2];if((player.x-L.x)*(L.x-P.x)+(player.z-L.z)*(L.z-P.z)<0)t.pop();else break;}}
   }
   syncBike(player,dt);updWreck(dt);updateVehicle(dt);focus=activeActor();
+  if(DYN.foot){DYN.foot.x=focus.x;DYN.foot.z=focus.z;DYN.foot.phase=WR.ph;if(!WR.on||DRIVE.car||DRIVE.entry)DYN.foot=null;}
   if(started&&!WR.on&&!RACE){if(inGarage&&!DRIVE.clubHome&&Math.abs(player.speed)<.15&&!K.gas&&!K.left&&!K.right&&!K.brake){WR.parkT=(WR.parkT||0)+dt;if(WR.parkT>1.6)startDismount(true);}else WR.parkT=0;}
   /* --- poles falling --- */
   for(let i=0;i<poles.length;i++){const p=poles[i];if(p.t<0||p.t>=1)continue;p.t=Math.min(1,p.t+dt*2.2);setPole(i,p.t*p.t*1.52);}
@@ -2841,36 +2924,27 @@ function frame(){requestAnimationFrame(frame);if(paused){clock.getDelta();return
     if(t.c&&t.mode!=='entry'&&Math.hypot(t.x-focus.x,t.z-focus.z)<31)cabinDriver(t,t===DRIVE.car);
     else if(t.c?.cabin&&t.mode!=='entry')t.c.cabin.visible=false;
     if(t.mode==='controlled'||t.mode==='entry'||t.mode==='vacant')continue;
-    if(t.dead){t.deadT-=dt;t.speed*=Math.exp(-4*dt);t.x+=Math.sin(t.h)*t.speed*dt;t.z+=Math.cos(t.h)*t.speed*dt;t.c.root.position.set(t.x,0,t.z);
+    if(t.dead){t.deadT-=dt;t.speed*=Math.exp(-4*dt);sweepTraffic(t,t.x+Math.sin(t.h)*t.speed*dt,t.z+Math.cos(t.h)*t.speed*dt,t.h);syncDriveCar(t,dt);
       if(Math.random()<.5)emit(smokeP,t.x+rnd(-1,1),1.5,t.z+rnd(-1,1),1.4,1.5,4);if(t.deadT<=0){scene.remove(t.c.root);traffic.splice(traffic.indexOf(t),1);spawnTraffic('car');}continue;}
     let p=lanePt(t);
     if(Math.hypot(p.x-t.x,p.z-t.z)<3.4){const opts=[];for(let d=0;d<4;d++){if(d===(t.dir+2)%4)continue;const [da,db]=DIRS[d],na=t.tn[0]+da,nb=t.tn[1]+db;if(na<0||na>7||nb<0||nb>7)continue;if(!edgeOK(t.tn[0],t.tn[1],na,nb))continue;opts.push(d);}if(!opts.length)opts.push((t.dir+2)%4);
       const nd=opts.includes(t.dir)&&Math.random()<.55?t.dir:pick(opts);const [da,db]=DIRS[nd];t.dir=nd;t.tn=[t.tn[0]+da,t.tn[1]+db];p=lanePt(t);}
-    const dh=wrapA(Math.atan2(p.x-t.x,p.z-t.z)-t.h);t.h+=clamp(dh,-2*dt,2*dt);
-    const hx=Math.sin(t.h),hz=Math.cos(t.h);let want=t.max*(Math.abs(dh)>.4?.5:1);
+    const dh=wrapA(Math.atan2(p.x-t.x,p.z-t.z)-t.h),yaw=t.h+clamp(dh,-2*dt,2*dt);
+    const hx=Math.sin(yaw),hz=Math.cos(yaw);let want=t.max*(Math.abs(dh)>.4?.5:1);
     if(t.stuck<4){for(const o of movers.concat(traffic)){if(o===t||o===t.b)continue;const dx=o.x-t.x,dz=o.z-t.z,al=dx*hx+dz*hz;if(al<=0||al>10)continue;if(Math.abs(-dx*hz+dz*hx)<2.4){want=Math.min(want,Math.max(0,(al-5)*2));}}}
     t.stuck=t.speed<.5?t.stuck+dt:0;if(t.stuck>6)t.stuck=0;
     if(WR.on&&!DRIVE.car&&Math.hypot(t.x-focus.x,t.z-focus.z)<4.15)want=Math.min(want,2.2);
     t.speed+=clamp(want-t.speed,-25*dt,8*dt);
     const nx=t.x+hx*t.speed*dt,nz=t.z+hz*t.speed*dt;
-    if((!WR.on||carRollPastBike(t,t.x,t.z,nx,nz,player))&&
-       (!t.c||!WR.on||!player.offBike||DRIVE.car||carRollPastFoot(t,t.x,t.z,nx,nz,focus))&&
-       (!t.c||!DRIVE.car||carPointDepth(DRIVE.car,nx,nz,1.2)<=carPointDepth(DRIVE.car,t.x,t.z,1.2))){t.x=nx;t.z=nz;}else t.speed=0;
-    if(t.c){syncDriveCar(t);
-      carHit(t,movers);}
+    sweepTraffic(t,nx,nz,yaw);
+    if(t.c){syncDriveCar(t,dt);}
     else{const b=t.b;b.x=t.x;b.z=t.z;b.h=b.vh=t.h;b.speed=t.speed;b.steer=clamp(dh*2,-1,1);syncBike(b,dt);}}
   if(RACE&&started)updRace(dt,movers);
-  /* --- bikes push each other (two-circle bodies) --- */
-  for(let i=0;i<movers.length;i++)for(let j=i+1;j<movers.length;j++){const a=movers[i],b=movers[j];if(Math.abs(a.x-b.x)>3.2||Math.abs(a.z-b.z)>3.2)continue;
-    const af=[Math.sin(a.h)*.8,Math.cos(a.h)*.8],bf=[Math.sin(b.h)*.8,Math.cos(b.h)*.8];
-    for(const sa of [1,-1])for(const sb of [1,-1]){const dx=(b.x+bf[0]*sb)-(a.x+af[0]*sa),dz=(b.z+bf[1]*sb)-(a.z+af[1]*sa),d2=dx*dx+dz*dz,RR=.9;
-      if(d2<RR*RR&&d2>1e-6){const d=Math.sqrt(d2),k=(RR-d)/2/d;
-        const aLock=a===player&&WR.on,bLock=b===player&&WR.on;
-        const aOK=!aLock&&pushBike(a,-dx*k,-dz*k),bOK=!bLock&&pushBike(b,dx*k,dz*k);
-        if(!aOK&&bOK)pushBike(b,dx*k,dz*k);else if(aOK&&!bOK)pushBike(a,-dx*k,-dz*k);
-        const rel=Math.abs(a.speed-b.speed);if(rel>2){const av=(a.speed+b.speed)/2;a.speed+=(av-a.speed)*.25;b.speed+=(av-b.speed)*.25;}
-        if((a===player||b===player)&&rel>10)shake=Math.max(shake,.2);}}}
-  for(const b of movers){if(b!==player)unstick(b);else if(!WR.on&&Math.abs(b.speed)<.4)escapeBikeOverlap(b,dt);}
+  // Отдельно исправляем начальные наложения: не перемещаем соседей скачком после физики.
+  if(DYN.foot&&WR.ph==='foot'&&!DRIVE.car)wrSeparate(player,player.ch.root,dt);
+  for(const b of DYN.bikes){
+    if(b===player&&WR.on||b.fallen&&b!==player||Math.abs(b.speed)>.7)continue;
+    if(escapeBikeOverlap(b,dt))syncBike(b,0);}
   /* --- pickups --- */
   for(const p of [...pickups]){p.ph+=dt*2;p.s.position.y=1.5+Math.sin(p.ph)*.3;
     if(started&&D(p,focus)<3.2){scene.remove(p.s);scene.remove(p.gl);pickups.splice(pickups.indexOf(p),1);

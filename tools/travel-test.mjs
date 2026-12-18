@@ -41,5 +41,5 @@ console.log('ok: terrain support, grounded jump, contextual auto-mount, car swee
 `;
 vm.runInNewContext(mocks+grab('const WOODS=','const DIST=')+grab('function addRect(','function unstick(')
   +grab('/* ================= physics ================= */','function steerTo(')+grab('function footVertical(','function wrFootMove(')
-  +grab('function wrEase(', 'function wrPose(')+grab('function shouldAutoMount(','function wrPickupPoint(')+grab('function carFootprint(','function cabinDriver(')
+  +grab('function wrEase(', 'function wrPose(')+grab('function shouldAutoMount(','function wrPickupPoint(')+grab('function carPairDepth(','function cabinDriver(')
   +grab('function garageSpot(','function clubReturn(')+grab('function edgeOK(','function lanePt(')+suite,{assert,Math});
