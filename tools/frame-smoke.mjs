@@ -1,0 +1,83 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import {resolve} from 'node:path';
+
+assert(process.argv[2],'Give a local copy of the official Three.js r186 module; no network calls are made.');
+const src=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
+const moduleText=src.split('<script type="module">')[1].split('</script>')[0]
+  .split('\n').filter(l=>!l.startsWith('import ')).join('\n');
+const official=await import('data:text/javascript;base64,'+fs.readFileSync(resolve(process.argv[2])).toString('base64'));
+const nop=()=>{};
+function run(hash) {
+ const elements=new Map(), raf=[], K=new Map();
+ let now=0,renders=0,seed=691;
+ const math=Object.create(Math);math.random=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/2**32);
+ function el(){
+   const attrs=new Set(),listeners=new Map(),link={};
+   const gfx=new Proxy({getImageData(x,y,w,h){return {data:new Uint8ClampedArray(w*h*4),width:w,height:h}},createImageData(w,h){return this.getImageData(0,0,w,h)},
+     createLinearGradient:()=>({addColorStop:nop}),createRadialGradient:()=>({addColorStop:nop}),measureText:txt=>({width:String(txt).length*9})},
+     {get(o,k){return k in o?o[k]:nop;}});
+   return {style:{},width:360,height:360,textContent:'',classList:{add(...a){for(const k of a)attrs.add(k);},remove(...a){for(const k of a)attrs.delete(k);},toggle:nop,contains:k=>attrs.has(k)},
+     append:nop,appendChild:nop,replaceChildren:nop,remove:nop,setAttribute(k,v){link[k]=v;},getContext:()=>gfx,parentNode:{classList:{toggle:nop}},
+     addEventListener(type,fn){listeners.set(type,fn)},dispatch(type,e){listeners.get(type)?.(e);},click(){listeners.get('click')?.({preventDefault:nop,stopImmediatePropagation:nop});}};
+ }
+ const document={readyState:'loading',hidden:false,head:el(),body:el(),createElement:el,createTextNode:nop,addEventListener:nop,
+   getElementById(k){if(!elements.has(k))elements.set(k,el());return elements.get(k);},querySelector(k){return this.getElementById(k);}};
+ class Renderer {
+   constructor({canvas}){this.domElement=canvas;this.shadowMap={};this.info={reset:nop,render:{calls:11,triangles:200},memory:{textures:0,geometries:0}};}
+   setPixelRatio(){} setSize(){} render(){renders++;}
+ }
+ class TextureLoader {load(){return new official.Texture();}}
+ class PMREMGenerator {fromScene(){return {texture:new official.Texture()};} fromEquirectangular(){return this.fromScene();} dispose(){}}
+ const T={...official,ShaderChunk:new Proxy({...official.ShaderChunk},{get:(o,k)=>o[k]??''}),ColorManagement:{enabled:false},WebGLRenderer:Renderer,TextureLoader,PMREMGenerator};
+ const window={},location={hash,protocol:'http:',reload:nop};
+ const ctx={T,GLTFLoader:null,SkeletonUtils:null,EffectComposer:null,RenderPass:null,ShaderPass:null,UnrealBloomPass:null,window,location,document,
+   innerWidth:1280,innerHeight:800,devicePixelRatio:1,navigator:{maxTouchPoints:0},performance:{now:()=>now},Math:math,
+   setTimeout:nop,clearTimeout:nop,setInterval:nop,requestAnimationFrame(fn){raf.push(fn);},localStorage:{getItem:()=>null,removeItem:nop,setItem:nop},
+   addEventListener(type,fn){K.set(type,fn);},console:{warn:nop,log:nop}};
+ vm.runInNewContext(moduleText,ctx,{filename:'index.html:module'});
+ assert(window.__G?.player&&renders>0,hash||'city first frame');
+ document.getElementById(hash==='#mountain'?'bMountain':hash==='#race'?'bRace':'bNew').click();
+ document.getElementById('dbg').style.display='block';
+ const old=window.__G.player.z;
+ K.get('keydown')({code:'KeyW',preventDefault:nop,repeat:false});
+ for(let i=0;i<(hash==='#mountain'?110:21);i++){const fn=raf.shift();assert(fn,'animation frame scheduled');now+=100;fn();}
+ K.get('keyup')({code:'KeyW'});
+ assert(renders>=21);
+ assert(window.DBG&&window.DBG.fps<12&&window.DBG.fps>9,'F3 is wall time, not capped sim delta');
+ if(hash!=='#race')assert(Math.abs(window.__G.player.z-old)>.3,'input advances along the route');
+ if(hash==='#mountain'){assert.equal(window.__G.mode,'mountain');assert(window.__G.player.y>10&&window.__G.scene.getObjectByName('MountainPass'));}
+ if(!hash){
+   const camera=window.__G.cameraRead,canvas=document.getElementById('game');
+   canvas.dispatch('pointerdown',{button:2,pointerId:3,pointerType:'mouse',clientX:400,clientY:300,preventDefault:nop});
+   K.get('pointermove')({pointerId:3,clientX:496,clientY:325});
+   assert(camera().drag&&Math.abs(camera().yaw)>.5);
+   K.get('pointerup')({pointerType:'mouse',button:2,pointerId:3});
+   for(let i=0;i<50;i++){now+=50;raf.shift()();}
+   assert(!camera().drag&&Math.abs(camera().yaw)<.002,'camera recenters after right mouse release');
+   K.get('pointermove')({target:canvas,pointerType:'mouse',clientX:550,clientY:300,buttons:0,movementX:120,movementY:20});
+   assert(!camera().drag&&Math.abs(camera().yaw)>.6,'hover movement rotates without button or browser capture');
+   K.get('keydown')({code:'KeyQ',preventDefault:nop,repeat:false});assert.equal(camera().yaw,0);
+   const G=window.__G,t=G.traffic.find(t=>t.c);
+   Object.assign(t,{mode:'controlled',x:-90,z:-90,h:0,speed:0});G.DRIVE.car=t;
+   Object.assign(G.WR,{on:true,ph:'car'});
+   G.player.ch={root:new official.Group()};G.player.offBike=true;
+   for(let i=0;i<3;i++)K.get('keydown')({code:'KeyC',preventDefault:nop,repeat:false});
+   now+=50;raf.shift()();assert(camera().mode===3&&!document.getElementById('cockpit').hidden&&!t.c.g.visible,'cockpit shows road not car mesh occlusion');
+   assert(t.c.cockpit?.wheel.children.length>=4&&t.c.cockpit.g.visible,'3D wheel in the cockpit');
+   const g0=G.camera.quaternion.clone();
+   canvas.dispatch('pointerdown',{pointerType:'mouse',pointerId:7,button:2,clientX:200,clientY:220,preventDefault:nop});
+   K.get('pointermove')({pointerId:7,buttons:2,clientX:345,clientY:237});
+   now+=50;raf.shift()();assert(G.camera.quaternion.angleTo(g0)>.5,'right drag outside canvas moves the actual cockpit gaze');
+   let contextBlocked=false;canvas.dispatch('contextmenu',{preventDefault:()=>{contextBlocked=true;}});
+   assert(contextBlocked,'no browser right-click menu inside the live game');
+   K.get('pointerup')({pointerId:7,button:2,pointerType:'mouse'});
+   for(let i=0;i<50;i++){now+=50;raf.shift()();}
+   assert(!camera().drag&&Math.abs(camera().yaw)<.002,'cockpit releases and recenters');
+   K.get('keydown')({code:'KeyC',preventDefault:nop,repeat:false});
+   now+=50;raf.shift()();assert(camera().mode===0&&document.getElementById('cockpit').hidden&&t.c.g.visible,'leaving cockpit restores car body');
+ }
+ console.log('ok: boot, start, input and real FPS counter:',hash||'city');
+}
+for(const mode of ['', '#race', '#bench', '#mountain'])run(mode);
