@@ -1812,7 +1812,7 @@ function aimArm(b,tx,tz,tb){if(!b.ch)return null;b.aimT=1.1;b.aimP=tb?[tb.x,tb.z
 // PickUp_Table — поднять байк, Idle_FoldArms_Loop — стоит у байка. Пока гонщик не на байке, IK посадки не работает (b.offBike).
 const WR={on:false,ph:'',t:0};
 /* ===== управляемый транспорт, игровая смена водителя ===== */
-const DRIVE={car:null,entry:null,retrieve:false,waitT:0,clubHome:false};
+const DRIVE={car:null,entry:null,retrieve:false,waitT:0,clubHome:false,door:null,depart:[]};
 function activeActor(){
   if(DRIVE.car)return DRIVE.car;
   return WR.on&&player.offBike&&player.ch?{x:player.ch.root.position.x,z:player.ch.root.position.z,y:player.ch.root.position.y,h:WR.walkFacing??player.h,speed:0}:player;}
@@ -1874,13 +1874,51 @@ function carExitPoint(t,from=null){
     let ok=true;
     for(let i=0;i<=5;i++){const a=(w-.08)+(d-w+.08)*i/5;
       if(pedestrianDepth(player,t.x+C*a*side+S*f,t.z-S*a*side+C*f,true,t)>0){ok=false;break;}}
-    if(ok)return {x,z,h:h+side*Math.PI*.42};}
+    if(ok)return {x,z,h:h+side*Math.PI*.42,side};}
   return null;}
+function animateGameDoor(t,q){
+  if(!q||!t.c)return;
+  if(DRIVE.door)DRIVE.door.t.c.root.remove(DRIVE.door.node);
+  const v=new THREE.Group(),s=q.side,w=t.c.W||1.05;
+  v.position.set(s*(w-.015),.69,.69);
+  box(v,.10,.69,1.26,0,.14,-.57,mat(0x454049,.66,.18));
+  box(v,.026,.38,1.16,0,.68,-.57,M.shield);
+  box(v,.08,.05,.26,0,.48,-.8,M.chrome);
+  t.c.root.add(v);DRIVE.door={t,node:v,timer:0,side:s};}
+function retireOccupant(root,x,z,h){
+  if(!root)return;
+  if(DRIVE.depart.length>=2){
+    const old=DRIVE.depart.shift();old.mix?.stopAllAction();scene.remove(old.root);}
+  if(root.parent)scene.attach(root);else scene.add(root);
+  root.position.set(x,groundY(x,z),z);root.rotation.set(0,h,0);root.visible=true;
+  const mix=CHR.clips?.Walk_Loop?new THREE.AnimationMixer(root):null;
+  if(mix)mix.clipAction(CHR.clips.Walk_Loop).play();
+  DRIVE.depart.push({root,mix,h,time:0});}
+function retireTrafficRider(b){
+  const r=b.ch?.root;if(!r||!r.visible)return;
+  const s=Math.sin(b.h),c=Math.cos(b.h);
+  for(const side of [-1,1]){
+    const x=b.x+side*c*1.02,z=b.z-side*s*1.02;
+    if(!blocked(x,z,.33)&&!DYN.cars.some(t=>carPointDepth(t,x,z,.32)>0)){
+      retireOccupant(r,x,z,b.h+side*Math.PI*.53);return;}}
+  r.visible=false;}
+function updateDepartures(dt){
+  const door=DRIVE.door;
+  if(door){
+    door.timer+=dt;
+    const w=wrEase(door.timer,0,.22)*(1-wrEase(door.timer,.53,.82));door.node.rotation.y=door.side*w*1.02;
+    if(door.timer>.82){door.t.c.root.remove(door.node);door.node.traverse(o=>o.geometry?.dispose());DRIVE.door=null;}}
+  for(let i=DRIVE.depart.length-1;i>=0;i--){
+    const d=DRIVE.depart[i],p=d.root.position;d.time+=dt;d.mix?.update(dt);
+    const x=p.x+Math.sin(d.h)*dt*1.9,z=p.z+Math.cos(d.h)*dt*1.9;
+    if(!blocked(x,z,.28)&&!DYN.cars.some(t=>carPointDepth(t,x,z,.29)>0))p.set(x,groundY(x,z),z);
+    if(d.time>2.15){d.mix?.stopAllAction();scene.remove(d.root);d.root.visible=false;DRIVE.depart.splice(i,1);}}
+}
 function exitCar(){
   const t=DRIVE.car;if(!t)return false;
   if(Math.abs(t.speed)>1.15){toast('Сначала остановись');return false;}
   const q=carExitPoint(t);if(!q){toast('Нет свободного места для выхода');return false;}
-  t.speed=0;t.mode='vacant';DRIVE.car=null;cabinDriver(t);
+  t.speed=0;t.mode='vacant';DRIVE.car=null;cabinDriver(t);animateGameDoor(t,q);
   const r=player.ch.root;r.visible=true;r.position.set(q.x,groundY(q.x,q.z),q.z);
   r.quaternion.setFromAxisAngle(UP,q.h);WR.walkFacing=q.h;WR.kind='park';wrFoot(player);
   K.gas=K.brake=K.left=K.right=false;toast('Ты пешком');return true;}
@@ -1920,7 +1958,7 @@ function clubReturn(dt,focus){
   const alone=(WR.kind!=='crash'&&WR.ph==='foot')||!!DRIVE.car;
   if(!alone)DRIVE.waitT=0;
   if(alone){DRIVE.waitT+=dt;
-    if(DRIVE.waitT>1.3&&!DRIVE.clubHome&&club.members.length){DRIVE.clubHome=true;toast('Клуб ждёт у клубхауса');}}
+    if(DRIVE.waitT>1.3&&!DRIVE.clubHome&&club.members.length){DRIVE.clubHome=true;toast('Клуб едет к клубхаусу');}}
   if(DRIVE.clubHome&&!WR.on&&D(focus,GARAGE)<16){
     DRIVE.clubHome=false;resetTrail(club);for(const u of club.members){u.homeRoute=null;u.homePark=null;u.grace=5;}
     toast('Клуб снова в колонне');}
@@ -1946,7 +1984,7 @@ function takeBike(b,t,r){
   const old=player,prior=WR.loc,loc=nextBikeLoc(b,r);WR.loc=loc;
   b.dynamicHull=true;b.speed=0;syncBike(b,0);
   if(!wrCanMount(b)||!wrReachSeat(b,r)){WR.loc=prior;b.dynamicHull=false;toast('Подойди сбоку: место посадки занято');return false;}
-  if(b.ch){b.prevSeat=b.ch;b.ch.root.visible=false;}
+  if(b.ch){b.prevSeat=b.ch;if(t)retireTrafficRider(b);else b.ch.root.visible=false;}
   if(t){t.mode='controlled';t.speed=0;b.loan=t;}
   // Тот же герой переходит на другой байк; собственный предмет остаётся в своём экземпляре.
   b.ch=old.ch;b.offBike=true;b.manualLean=0;b.noLean=true;
@@ -1962,12 +2000,25 @@ function tryVehicleAction(){
   if(player!==ownBike&&D(ownBike,r.position)<1.65)return takeBike(ownBike,null,r),true;
   const t=loanTrafficTarget(r);if(!t)return false;
   if(t.b){takeBike(t.b,t,r);return true;}
-  if(!carExitPoint(t,r)){toast('Подойди к машине с открытой стороны');return true;}
-  t.mode='entry';t.speed=0;DRIVE.entry={t,left:.37};WR.ph='carEntry';WR.autoMount=false;WR.armedUntil=0;toast('Занимаешь водительское место…');return true;}
+  const door=carExitPoint(t,r);if(!door){toast('Подойди к машине с открытой стороны');return true;}
+  const previous=t.mode;
+  t.mode='entry';t.speed=0;DRIVE.entry={t,door,left:.59,previous,didLeave:false};WR.ph='carEntry';WR.autoMount=false;WR.armedUntil=0;
+  if(t.c.cabin)t.c.cabin.visible=!previous;
+  animateGameDoor(t,door);wrClipIf('Walk_Loop');toast('Занимаешь водительское место…');return true;}
 function updateVehicle(dt){
-  if(DRIVE.entry){const a=DRIVE.entry;a.left-=dt;
-    if(a.left<=0){DRIVE.entry=null;a.t.mode='controlled';DRIVE.car=a.t;cabinDriver(a.t,true);player.ch.root.visible=false;WR.ph='car';K.gas=K.brake=K.left=K.right=false;toast('Ты за рулём');}}
+  if(DRIVE.entry){const a=DRIVE.entry,r=player.ch.root;a.left-=dt;
+    if(a.left>.14)wrWalkToward(player,r,a.door.x,a.door.z,dt*2.35);
+    if(!a.didLeave&&a.left<.42){
+      a.didLeave=true;
+      if(!a.previous){const q=carExitPoint(a.t);
+        if(q&&CHR.ready){const person=makeCivilian(2+a.t.c.seed%3);retireOccupant(person.root,q.x,q.z,q.h);}
+        if(a.t.c.cabin)a.t.c.cabin.visible=false;}}
+    if(a.left<=0){DRIVE.entry=null;
+      if(Math.hypot(r.position.x-a.door.x,r.position.z-a.door.z)>.72||pedestrianDepth(player,a.door.x,a.door.z,true,a.t)>0){
+        a.t.mode=a.didLeave&&!a.previous?'vacant':a.previous;r.visible=true;wrFoot(player);toast('Вход заблокирован');}
+      else{a.t.mode='controlled';DRIVE.car=a.t;cabinDriver(a.t,true);r.visible=false;WR.ph='car';K.gas=K.brake=K.left=K.right=false;toast('Ты за рулём');}}}
   if(DRIVE.car){driveCar(DRIVE.car,K,dt);cabinDriver(DRIVE.car,true);}
+  updateDepartures(dt);
   if(player.loan){player.loan.x=player.x;player.loan.z=player.z;player.loan.h=player.h;}}
 function wrClips(){if(CHR.clips)return CHR.clips;if(!window.ANIM2_B64||!THREE.GLTFLoader||!CHR.ready)return null;CHR.clips={};for(const a of CHR.anims||[])CHR.clips[a.name]=a;
   const L=new THREE.GLTFLoader();for(const k of ['ual1','ual2'])L.parse(b64buf(ANIM2_B64[k]),'',g=>{for(const a of g.animations){a.tracks=a.tracks.filter(t=>{if(/\.scale$/.test(t.name)||/^root\.position/.test(t.name))return false;if(t.values.length!==t.times.length*t.getValueSize())return false;for(let i=1;i<t.times.length;i++)if(!(t.times[i]>t.times[i-1]))return false;return true;});CHR.clips[a.name]=a;}},e=>console.warn('anim2',e));return CHR.clips;}
@@ -2549,7 +2600,7 @@ function damagePlayer(d){hp-=d;hurtA=.7;if(hp<=0)knockedOut();}
 function knockedOut(){if(RACE){toast('Тебя выбили: +15 секунд штрафа');raceT+=15;hp=100;for(const u of [...enemies])removeEnemy(u);return;}toast('Тебя выбили. Колонна отходит к клубхаусу');respect=Math.floor(respect*.8);
   for(let n=Math.min(2,club.members.length);n>0;n--){const u=club.members.pop();becomeLoner(u,randRoadPoint(AVOID),true);}
   for(const u of [...enemies])if(u.state==='chase')removeEnemy(u);groups.forEach(g=>g.alert=false);POL.heat=0;POL.lvl=0;
-  hp=100;club.members.forEach(u=>u.hp=u.maxHp);if(DRIVE.car){DRIVE.car.mode='vacant';DRIVE.car=null;if(player.ch)player.ch.root.visible=true;}DRIVE.entry=null;placeConvoy();
+  hp=100;club.members.forEach(u=>u.hp=u.maxHp);if(DRIVE.car){DRIVE.car.mode='vacant';DRIVE.car=null;if(player.ch)player.ch.root.visible=true;}if(DRIVE.entry){DRIVE.entry.t.mode=DRIVE.entry.didLeave?'vacant':DRIVE.entry.previous;DRIVE.entry=null;}placeConvoy();
   if(WR.on){player.fallen=false;player.manualLean=0;player.lean.rotation.set(0,0,0);syncBike(player,0);
     if(player.offBike)attachRider(player);player.slide=null;WR.on=false;WR.ph='';WR.t=0;WR.parkT=0;}}
 function crash(c){
@@ -2651,7 +2702,7 @@ function streetActorNear(r,h=0,ray=false){
   return best;}
 function signalStreet(t){
   if(t.kind==='ped'){streetReaction(t.obj,'signal');return;}
-  const q=t.obj;q.mode='vacant';q.speed=q.b.speed=0;if(q.b.ch){q.b.ch.root.visible=false;q.b.offBike=true;}
+  const q=t.obj;q.mode='vacant';q.speed=q.b.speed=0;if(q.b.ch){retireTrafficRider(q.b);q.b.offBike=true;}
   toast('Мотоциклист уступил байк');}
 
 function pedBatches(dt){
@@ -2711,13 +2762,13 @@ function frame(){requestAnimationFrame(frame);if(paused){clock.getDelta();return
   for(const u of [...drifters]){u.fallT-=dt;u.b.speed*=Math.exp(-3*dt);moveBike(u.b,dt);syncBike(u.b,dt);if(u.fallT<=0){drifters.splice(drifters.indexOf(u),1);if(RACE){const p=trackAt(Math.max(0,TR.pts[TR.ti].s-30));Object.assign(u.b,{x:p.x+(-Math.cos(p.h))*3,z:p.z+Math.sin(p.h)*3,h:p.h,vh:p.h,speed:player.speed*.8,fallen:false});u.b.lean.rotation.z=0;u.hp=u.maxHp;u.state='member';u.grace=5;club.members.push(u);toast('«'+u.name+'» догнал колонну');}else becomeLoner(u,randRoadPoint(AVOID),true);}}
   /* --- loners --- */
   for(const u of [...loners]){const p=.5+.5*Math.sin(T*4);u.ring.scale.setScalar(1+p*.15);u.ring.material.opacity=.45+p*.45;
-    if(started&&D(player,u.b)<7){joinClub(u);toast('«'+u.name+'» встал в колонну проспектом');}}
+    if(started&&!WR.on&&!DRIVE.clubHome&&D(focus,u.b)<7){joinClub(u);toast('«'+u.name+'» встал в колонну проспектом');}}
   /* --- enemies --- */
-  for(const g of groups){if(!g.units.length){g.respawn-=dt;if(g.respawn<=0){const sp=g.kind==='guards'?ENEMY_FRONT:g.route[0];if(D(player,sp)>90)spawnGroup(g);else g.respawn=5;}continue;}
-    if(!g.alert&&started){const r=g.kind==='guards'?20:26;if(g.units.some(u=>u.state!=='fallen'&&D(u.b,player)<r))aggro(g);}
+  for(const g of groups){if(!g.units.length){g.respawn-=dt;if(g.respawn<=0){const sp=g.kind==='guards'?ENEMY_FRONT:g.route[0];if(D(focus,sp)>90)spawnGroup(g);else g.respawn=5;}continue;}
+    if(!g.alert&&started){const r=g.kind==='guards'?20:26;if(g.units.some(u=>u.state!=='fallen'&&D(u.b,focus)<r))aggro(g);}
     if(g.kind==='patrol'&&!g.alert&&g.leader.state==='patrol'){trailPush(g.convoy,g.leader.b.x,g.leader.b.z);}}
   updPolice(dt);
-  const fx=Math.sin(player.vh),fz=Math.cos(player.vh);
+  const fx=Math.sin(focus.vh??focus.h),fz=Math.cos(focus.vh??focus.h);
   for(const u of [...enemies]){const b=u.b;
     if(u.state==='fallen'){u.fallT-=dt;b.speed*=Math.exp(-3*dt);moveBike(b,dt);syncBike(b,dt);if(u.fallT<=0)removeEnemy(u);continue;}
     if(u.state==='patrol'){const g=u.g;
@@ -2725,9 +2776,9 @@ function frame(){requestAnimationFrame(frame);if(paused){clock.getDelta();return
       else{const idx=g.units.filter(q=>q!==g.leader&&q.state==='patrol').indexOf(u);followSlot(b,g.convoy,Math.max(0,idx),dt);}}
     else if(u.state==='guard'){b.speed=0;}
     else if(u.state==='chase'){
-      const tx=player.x-fx*u.back+(-fz)*u.side,tz=player.z-fz*u.back+fx*u.side,pd=D(b,player);
+      const tx=focus.x-fx*u.back+(-fz)*u.side,tz=focus.z-fz*u.back+fx*u.side,pd=D(b,focus);
       const la=pd<25?6:0,diff=wrapA(Math.atan2(tx+fx*la-b.x,tz+fz*la-b.z)-b.h);steerTo(b,diff,dt,2.6);
-      const along=(tx-b.x)*fx+(tz-b.z)*fz;let want=pd>30?38:player.speed+clamp(along*1.4,-12,16);want*=Math.max(.35,Math.cos(diff));drive(b,want,38,dt);
+      const along=(tx-b.x)*fx+(tz-b.z)*fz;let want=pd>30?38:focus.speed+clamp(along*1.4,-12,16);want*=Math.max(.35,Math.cos(diff));drive(b,want,38,dt);
       u.lostT=pd>170?u.lostT+dt:0;if(u.lostT>6){removeEnemy(u);continue;}
       u.fireCd-=dt;if(u.fireCd<=0&&started){u.fireCd=rnd(.9,1.6);let best=null,bd=34;const cts=clubTargets();for(const t of cts){if(t.b.fallen)continue;const d=D(t.b,b);if(d<bd){bd=d;best=t;}}if(best&&u.tgt&&u.tgt!==best&&cts.some(t=>t.b===u.tgt.b)&&!u.tgt.b.fallen&&D(u.tgt.b,b)<bd+3){best=u.tgt;bd=D(best.b,b);}u.tgt=best;
         if(best){const hit=Math.random()<clamp(.55-bd/90-best.b.speed*.007,.12,.5);const ex=best.b.x+(hit?0:rnd(-2.5,2.5)),ez=best.b.z+(hit?0:rnd(-2.5,2.5));
@@ -2761,8 +2812,8 @@ function frame(){requestAnimationFrame(frame);if(paused){clock.getDelta();return
   /* --- traffic --- */
   const movers=[player,...club.members.map(u=>u.b),...enemies.filter(u=>u.state!=='fallen').map(u=>u.b)];
   for(const t of [...traffic]){
-    if(t.c&&Math.hypot(t.x-focus.x,t.z-focus.z)<31)cabinDriver(t,t===DRIVE.car);
-    else if(t.c?.cabin)t.c.cabin.visible=false;
+    if(t.c&&t.mode!=='entry'&&Math.hypot(t.x-focus.x,t.z-focus.z)<31)cabinDriver(t,t===DRIVE.car);
+    else if(t.c?.cabin&&t.mode!=='entry')t.c.cabin.visible=false;
     if(t.mode==='controlled'||t.mode==='entry'||t.mode==='vacant')continue;
     if(t.dead){t.deadT-=dt;t.speed*=Math.exp(-4*dt);t.x+=Math.sin(t.h)*t.speed*dt;t.z+=Math.cos(t.h)*t.speed*dt;t.c.root.position.set(t.x,0,t.z);
       if(Math.random()<.5)emit(smokeP,t.x+rnd(-1,1),1.5,t.z+rnd(-1,1),1.4,1.5,4);if(t.deadT<=0){scene.remove(t.c.root);traffic.splice(traffic.indexOf(t),1);spawnTraffic('car');}continue;}
@@ -2845,14 +2896,14 @@ function frame(){requestAnimationFrame(frame);if(paused){clock.getDelta();return
     $('cohTxt').textContent=club.members.length?('Строй держится: '+Math.round(coh*100)+'%'+(lowCohT>2?' · колонна рвётся!':'')):'Собери людей, чтобы держать строй';
     if(RACE){const ps=TR.pts[TR.ti].s,mm=Math.floor(raceT/60),ss=Math.floor(raceT%60);$('mTitle').textContent='Гонка · ночной серпантин';$('mDesc').textContent='До финиша '+Math.max(0,(TR.len-30-ps)/1000).toFixed(2)+' км · время '+mm+':'+String(ss).padStart(2,'0')+' · аварий '+raceCrash;}
     else{$('mTitle').textContent=mission?mission.title:'…';$('mDesc').textContent=mission?mission.desc():'Следующее задание скоро';}
-    {const ch=enemies.filter(u=>u.state==='chase'&&D(u.b,player)<120);$('chase').style.display=ch.length?'block':'none';if(ch.length)$('chase').textContent=ch.some(u=>!u.police)?'Погоня':'Полиция на хвосте';}
+    {const ch=enemies.filter(u=>u.state==='chase'&&D(u.b,focus)<120);$('chase').style.display=ch.length?'block':'none';if(ch.length)$('chase').textContent=ch.some(u=>!u.police)?'Погоня':'Полиция на хвосте';}
     if(!RACE)$('heat').textContent=POL.lvl?'★'.repeat(POL.lvl)+'☆'.repeat(3-POL.lvl):'спокойно';$('back').style.display=back?'block':'none';
     const nv=$('nav');const nt=navVia(mt);if(nt&&started){const dx=nt.x-focus.x,dz=nt.z-focus.z,dd=Math.hypot(dx,dz),a=wrapA(Math.atan2(dx,dz)-focus.h);
       nv.style.display=dd<6?'none':'flex';$('navArrow').style.transform='rotate('+(-a*180/Math.PI)+'deg)';
       $('navTxt').textContent=(Math.abs(a)>2.4?'Развернись':Math.abs(a)<.3?'Прямо':a>0?'Налево':'Направо')+(nt!==mt?' · к мосту ':' · ')+Math.round(dd)+' м';}else nv.style.display='none';
     drawMap(T);}
 }
-window.__G={shotState,DRIVE,activeActor,ownBike,carFootprint,driveCar,groundY,footVertical,routeToClub,rescueOwnBike,PEDS,trafficTarget:loanTrafficTarget,updArms,updRide,updLegs,poseRider,WR,startWreck,startDismount,wrInteract,updWreck,syncBike,stepFallenBike,hullDepth,DN,WX,setRain,POL,addHeat,raidStart:()=>raidStart(),DIST,setMission:n=>{mission=makeMission(n);},get mission(){return mission},groups,enemies,dentCar,BIKES,club,scene,camera,renderer,composer,traffic,PARKED,STATIC,player,CARLIST};
+window.__G={shotState,DRIVE,activeActor,ownBike,carFootprint,driveCar,groundY,footVertical,routeToClub,rescueOwnBike,PEDS,trafficTarget:loanTrafficTarget,updArms,updRide,updLegs,poseRider,WR,startWreck,startDismount,wrInteract,updWreck,syncBike,stepFallenBike,hullDepth,DN,WX,setRain,POL,addHeat,raidStart:()=>raidStart(),DIST,setMission:n=>{mission=makeMission(n);},get mission(){return mission},groups,enemies,dentCar,BIKES,club,scene,camera,renderer,composer,traffic,PARKED,STATIC,get player(){return player;},CARLIST};
 frame();
 }
 </script>

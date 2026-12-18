@@ -12,7 +12,7 @@ const t={b:loan,x:loan.x,z:loan.z,h:loan.h,mode:null};
 const car={c:{L:2.1,W:1.02},x:0,z:0,h:0,speed:0,mode:'controlled'};
 let player=ownBike,WR={loc:{},on:true,ph:'foot',t:0},club={leader:ownBike},ready=false,solid=true;
 const DRIVE={car:null},K={gas:true,brake:false,left:false,right:false},CHR={pelvis:{x:0,y:.7,z:0}};
-const UP={},THREE={Quaternion:class{}},V=(x,y,z)=>({x,y,z}),toast=()=>{},resetTrail=()=>{},cabinDriver=()=>{},syncBike=()=>{},groundY=()=>.3,
+function animateGameDoor(){} function retireTrafficRider(b){b.ch.root.visible=false;}\nconst UP={},THREE={Quaternion:class{}},V=(x,y,z)=>({x,y,z}),toast=()=>{},resetTrail=()=>{},cabinDriver=()=>{},syncBike=()=>{},groundY=()=>.3,
   wrCanMount=()=>ready,wrReachSeat=()=>ready,pedestrianDepth=()=>Number(solid),wrVisible=()=>!solid,
   wrFoot=()=>{WR.ph='foot';},wrMount=()=>{WR.ph='mount';return true;};
 `;
@@ -25,6 +25,6 @@ solid=false;car.speed=5;assert(!exitCar());car.speed=0;
 assert(exitCar());assert.equal(DRIVE.car,null);assert.equal(car.mode,'vacant');assert.equal(WR.ph,'foot');assert(heroRoot.visible&&!K.gas);
 assert(Math.abs(heroRoot.position.x)>car.c.W);
 `;
-vm.runInNewContext(setup+piece('function carExitPoint(', 'function garageSpot(')
+vm.runInNewContext(setup+piece('function carExitPoint(', 'function animateGameDoor(')+piece('function exitCar(', 'function garageSpot(')
   +piece('function nextBikeLoc(', 'function tryVehicleAction(')+checks,{assert,Math});
 console.log('ok: blocked bike transfer, only one avatar, return to own bike, blocked and successful car exit');
