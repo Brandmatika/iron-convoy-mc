@@ -2,7 +2,7 @@ import fs from 'node:fs';import {resolve} from 'node:path';import {fileURLToPath
 if(!process.argv[2])throw new Error('Pass the path to the existing Three.js r186 module');
 const runtimePath=resolve(process.argv[2]);
 process.chdir(fileURLToPath(new URL('..',import.meta.url)));
-const src=fs.readFileSync('index.html','utf8');
+const src=fs.readFileSync(process.argv[3]||'index.html','utf8');
 const runtime=fs.readFileSync(runtimePath);
 const THREE=await import('data:text/javascript;base64,'+runtime.toString('base64'));
 const rig=fs.readFileSync('m/people.js','utf8'),vid=fs.readFileSync('m/anim2.js','utf8');
@@ -78,7 +78,7 @@ function sample(key,dt,dir,wall=false,tier=dir===0?'park':'split'){world=[];rect
  assert(!WR.on&&c.parent===b.lean&&!b.offBike&&b.manualLean===undefined,'reattach');K.gas=false;WR.ph='';
  for(let i=0;i<.5/dt;i++)tick();
  assert(Math.abs(b.lean.rotation.z)<.04,'lean reset');
- const res={key,dir,hz:Math.round(1/dt),max:+max.toFixed(3),worst,clearance:+clearance.toFixed(3),gripErr:+gripErr.toFixed(3),wall,tier};
+ const res={timeSec:+(j*dt).toFixed(3),key,dir,hz:Math.round(1/dt),max:+max.toFixed(3),worst,clearance:+clearance.toFixed(3),gripErr:+gripErr.toFixed(3),wall,tier};
  console.log(JSON.stringify({...res,transfer:+Math.max(...moves.filter(v=>v[0]==='mount'||v[0]==='off').map(v=>v[2])).toFixed(3)}));
  assert(clearance>.065,'swing boot clears the saddle');scene.remove(b.root);
 }
