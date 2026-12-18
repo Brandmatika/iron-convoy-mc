@@ -1,0 +1,266 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import {resolve} from 'node:path';
+
+assert(process.argv[2],'Give a local copy of the official Three.js r186 module; no network calls are made.');
+const src=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
+const moduleText=src.split('<script type="module">')[1].split('</script>')[0]
+  .split('\n').filter(l=>!l.startsWith('import ')).join('\n');
+const official=await import('data:text/javascript;base64,'+fs.readFileSync(resolve(process.argv[2])).toString('base64'));
+const nop=()=>{},faults=process.argv.includes('--render-faults'),convoyTest=process.argv.includes('--convoy'),raceTrafficTest=process.argv.includes('--race-traffic'),cityPassTest=process.argv.includes('--city-pass'),rosterTest=process.argv.includes('--roster');
+function run(hash,scenario='') {
+ const elements=new Map(), raf=[], K=new Map();
+ const stored=scenario==='roster-saved'?{members:[{i:9,style:'chopper'},{i:1,style:'bobber'},{i:1,style:'bagger'},{i:2,style:'chopper'}],bike:{model:'electra',tank:0x542841},dist:{home:60},missionNo:2,cash:81}:null;
+ let now=0,renders=0,seed=691,postFail=false,mirrorFail=false,lost=false,post=0,direct=0,reset=0;
+ const math=Object.create(Math);math.random=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/2**32);
+ function el(){
+   const attrs=new Set(),listeners=new Map(),link={};
+   const gfx=new Proxy({getImageData(x,y,w,h){return {data:new Uint8ClampedArray(w*h*4),width:w,height:h}},createImageData(w,h){return this.getImageData(0,0,w,h)},
+     createLinearGradient:()=>({addColorStop:nop}),createRadialGradient:()=>({addColorStop:nop}),measureText:txt=>({width:String(txt).length*9})},
+     {get(o,k){return k in o?o[k]:nop;}});
+   return {style:{},width:360,height:360,textContent:'',classList:{add(...a){for(const k of a)attrs.add(k);},remove(...a){for(const k of a)attrs.delete(k);},toggle(k,on){if(on??!attrs.has(k))attrs.add(k);else attrs.delete(k);},contains:k=>attrs.has(k)},
+     append:nop,appendChild:nop,replaceChildren:nop,remove:nop,setAttribute(k,v){link[k]=v;},getContext:()=>gfx,parentNode:{classList:{toggle:nop}},
+     addEventListener(type,fn){listeners.set(type,fn)},dispatch(type,e){listeners.get(type)?.(e);},click(){listeners.get('click')?.({preventDefault:nop,stopImmediatePropagation:nop});}};
+ }
+ const document={readyState:'loading',hidden:false,head:el(),body:el(),createElement:el,createTextNode:nop,addEventListener:nop,
+   getElementById(k){if(!elements.has(k))elements.set(k,el());return elements.get(k);},querySelector(k){return this.getElementById(k);}};
+ class Renderer {
+   constructor({canvas}){this.domElement=canvas;this.shadowMap={};this.info={reset:nop,render:{calls:11,triangles:200},memory:{textures:0,geometries:0}};}
+   setPixelRatio(){} setSize(){} setRenderTarget(target){this.target=target;} getRenderTarget(){return this.target??null;}
+   getContext(){return {isContextLost:()=>lost};} resetState(){reset++;this.target=null;}
+   render(){if(this.target&&mirrorFail){mirrorFail=false;throw Error('fixture: reflection failure');}renders++;if(!this.target)direct++;}
+   clear(){}
+ }
+ class Composer {
+   constructor(renderer){this.renderer=renderer;this.passes=[];}
+   addPass(pass){this.passes.push(pass);} setPixelRatio(){} setSize(){} reset(){reset++;}
+   render(){if(postFail){postFail=false;throw Error('fixture: optional postprocess failed');}
+     post++;this.renderer.render(this.passes[0].scene,this.passes[0].camera);}
+ }
+ class Pass {constructor(scene,camera){this.scene=scene;this.camera=camera;} setSize(){}}
+ class TextureLoader {load(){return new official.Texture();}}
+ class PMREMGenerator {fromScene(){return {texture:new official.Texture()};} fromEquirectangular(){return this.fromScene();} dispose(){}}
+ const T={...official,ShaderChunk:new Proxy({...official.ShaderChunk},{get:(o,k)=>o[k]??''}),ColorManagement:{enabled:false},WebGLRenderer:Renderer,TextureLoader,PMREMGenerator};
+ const window={},location={hash,protocol:'http:',reload:nop};
+ const ctx={T,GLTFLoader:null,SkeletonUtils:null,EffectComposer:faults?Composer:null,RenderPass:faults?Pass:null,ShaderPass:faults?Pass:null,UnrealBloomPass:faults?Pass:null,window,location,document,
+   innerWidth:1280,innerHeight:800,devicePixelRatio:1,navigator:{maxTouchPoints:0},performance:{now:()=>now},Math:math,
+   setTimeout:nop,clearTimeout:nop,setInterval:nop,requestAnimationFrame(fn){raf.push(fn);},localStorage:{getItem:()=>stored?JSON.stringify(stored):null,removeItem:nop,setItem:nop},
+   addEventListener(type,fn){K.set(type,fn);},console:{warn:nop,log:nop}};
+ vm.runInNewContext(scenario?moduleText.replace('window.__G={','window.__fixture={rects,addRect,makeUnit,resetTrail,trackAt,trackNear,raceBodyDepth,raceTrafficSegment,districtOf,navVia};window.__G={'):moduleText,ctx,{filename:'index.html:module'});
+ assert(window.__G?.player&&renders>0,hash||'city first frame');
+ document.getElementById(scenario==='roster-saved'?'bCont':hash==='#mountain'?'bMountain':hash==='#race'?'bRace':'bNew').click();
+ document.getElementById('dbg').style.display='block';
+ if(scenario==='roster-saved'||scenario==='roster-new'){
+   const G=window.__G,original=G.club.members.filter(u=>u.i===9),p=G.player;
+   assert(original.length===1&&original[0].rider.legacyHeroArt&&!original[0].rider.shades&&original[0].rider.hair==='long');
+   assert(p.rider.hero&&p.rider.referenceLook&&p.rider.hair==='parted'&&p.rider.shades&&p.patchOn,'original full hero patch and identity remain');
+   const looks=Array.from({length:12},(_,i)=>G.rosterLook(i)),key=o=>[o.hair,o.hairCol,o.beard,o.bandana,o.shades,o.arms,o.tee,o.jacket,o.jeans].join('|');
+   assert(new Set(looks.map(key)).size===12&&!looks.some(u=>key(u)===key(p.rider)));
+   if(stored)assert(p.want==='electra'&&p.tank===stored.bike.tank&&G.club.members.length===3,'dedupe and keep saved selected bike');
+   else assert(p.want==='fatboy'&&p.tank===0x151518&&G.ownBikeChoice({}).model==='seventy2','new default black Fat Boy; preserve unversioned existing bike');
+   const sig=G.rosterLook(9);assert.equal(sig.gloves,true);assert.equal(sig.tee,0xb8b3aa);assert.equal(sig.referenceLook,undefined);
+   console.log('ok: '+scenario+', former hero once, twelve distinct deterministic appearances and full patch');return;
+ }
+ if(scenario==='race-finish'){
+   const G=window.__G,X=window.__fixture,p=G.player,TR=G.track;
+   const remove=t=>{const actors=t.c?G.CARLIST:G.BIKES,model=t.c||t.b;
+     const i=actors.indexOf(model);if(i>=0)actors.splice(i,1);model?.root.removeFromParent();};
+   for(const t of G.rTraffic)remove(t);G.rTraffic.length=0;
+   const position=(s,lane)=>{const a=G.raceTrafficPose(s,lane,1);
+     Object.assign(p,{x:a.x,z:a.z,h:a.h,vh:a.h,speed:0});TR.ti=X.trackNear(a.x,a.z,Math.floor(s/2));G.syncBike(p,0);X.resetTrail(G.club);};
+   position(TR.len-55,3.95);const initial=[];
+   for(let i=0;i<32;i++){const t=G.spawnRaceCar(TR.len-245-i*8,i%2?1:-1,'car');assert(t,'clear seeded spawn '+i);initial.push(t);}
+   const seen=[];
+   for(const d of [94,83,72,61,50,39]){const t=G.spawnRaceCar(TR.len-d,1,'car');if(t&&Math.hypot(t.x-p.x,t.z-p.z)<90)seen.push(t);}
+   assert(seen.length>=4,'add actual visible bodies during the finish test');
+   let max=0;
+   const check=()=>{for(let i=0;i<G.rTraffic.length;i++)for(let j=0;j<i;j++){const a=G.rTraffic[i],b=G.rTraffic[j];max=Math.max(max,X.raceBodyDepth(a,a,b));}};
+   const tick=(step=50)=>{now+=step;raf.shift()();check();};
+   check();assert(max<1e-7);
+   for(let t=0;t<80;t++)tick();assert(max<1e-7,'0.33 reproduced 76 finish overlaps at this stage');
+   position(TR.len-31,3.95);tick();
+   const old=G.rTraffic.map(a=>[a,a.s]);K.get('keydown')({code:'KeyP',preventDefault:nop,repeat:false});
+   for(let t=0;t<14;t++)tick();assert(old.every(([a,s])=>a.s===s),'pause parks CPU traffic, no resume-stack');
+   K.get('keydown')({code:'KeyP',preventDefault:nop,repeat:false});tick();
+   assert(max<1e-7&&G.rTraffic.every(a=>a.s<TR.len-4.99)&&seen.every(a=>G.rTraffic.includes(a)),'visible bodies never despawn or stack under the finish arch');
+   console.log('ok: 32 actors, both directions, actual finish frame, pause and resume, no SAT depth',JSON.stringify({max,remaining:G.rTraffic.length}));return;
+ }
+ if(scenario==='city-pass'){
+   const G=window.__G,X=window.__fixture,p=G.player,v=G.CITY_PASS,orig=G.club.members[0];
+   const pass=G.scene.getObjectByName('CityMountainLink');assert(pass&&pass.children.length<65&&v.points.length>90);
+   assert(X.districtOf(v.first.x,v.first.z)==='home'&&X.districtOf(v.last.x,v.last.z)==='down');
+   let top=0,grade=0;for(let i=0;i<v.points.length;i++){
+     const q=v.points[i],h=G.groundY(q.x,q.z);top=Math.max(top,h);
+     if(i){const prev=v.points[i-1];grade=Math.max(grade,Math.abs(h-G.groundY(prev.x,prev.z))/Math.max(.01,q.s-prev.s));}
+     assert(q.x>-217||G.onCityPass(q.x,q.z),'same world boundary contains the whole road');
+   }
+   assert(top>20&&grade<.62);
+   const mission0=G.setMission(2)||G.mission;assert(mission0);
+   G.traffic.length=0;
+   for(const u of G.enemies){u.g.alert=true;u.state='guard';u.fireCd=999;Object.assign(u.b,{x:191,z:189,speed:0});}
+   const police=G.POL;
+   const set=(key,on)=>on?K.get('keydown')({code:key,preventDefault:nop,repeat:true}):K.get('keyup')({code:key});
+   const put=(q,h)=>{Object.assign(p,{x:q.x,z:q.z,h,vh:h,speed:0,steer:0});G.syncBike(p,0);X.resetTrail(G.club);};
+   put(v.first,v.first.h);Object.assign(orig.b,{x:v.first.x+3,z:v.first.z+1.6,h:v.first.h,vh:v.first.h,speed:0});
+   const follow=(dir)=>{
+     let ix=dir===1?0:v.points.length-1;
+     for(let frame=0;frame<1650;frame++){
+       let nr=Infinity;
+       for(let i=Math.max(0,ix-9);i<Math.min(v.points.length,ix+10);i++){
+         const q=v.points[i],d=Math.hypot(q.x-p.x,q.z-p.z);if(d<nr){nr=d;ix=i;}
+       }
+       const stop=dir===1?v.last:v.first;
+       if(Math.hypot(stop.x-p.x,stop.z-p.z)<3.2){for(const k of ['KeyW','KeyA','KeyD'])set(k,false);return {frame,ix,crewGap:Math.hypot(orig.b.x-p.x,orig.b.z-p.z)};}
+       const aim=v.points[Math.max(0,Math.min(v.points.length-1,ix+dir*3))],
+         abs=Math.atan2(aim.x-p.x,aim.z-p.z),err=Math.atan2(Math.sin(abs-p.h),Math.cos(abs-p.h));
+       set('KeyA',err>.075);set('KeyD',err<-.075);set('KeyW',p.speed<(Math.abs(err)>.45?7.9:12.5));
+       now+=50;raf.shift()();
+       assert(window.__G.player===p&&window.__G.POL===police&&window.__G.mission===mission0&&G.club.members.includes(orig)&&location.hash==='','rider, pursuit, mission, club remain same objects');
+       assert(G.hullDepth(p,p.x,p.z,p.lean.rotation.z)<.038&&!p.fallen,'continuous collision-safe travel '+JSON.stringify({x:p.x,z:p.z,ix,frame}));
+     }throw Error('route not reached '+JSON.stringify({ix,x:p.x,z:p.z,h:p.h}));
+   };
+   const out=follow(1);
+   // Pause and turn around in the exit neighborhood; this does not reload or reset gameplay.
+   for(let t=0;t<65;t++){set('KeyW',false);now+=50;raf.shift()();}
+   assert(X.districtOf(p.x,p.z)==='down');
+   const end=v.last,rev=end.h+Math.PI;Object.assign(p,{h:rev,vh:rev,steer:0,speed:0});
+   const back=follow(-1);
+   assert(X.districtOf(p.x,p.z)==='home'&&G.mode==='city'&&G.renderStatus().errors===0);
+   console.log('ok: same-city west pass round trip with real control events',JSON.stringify({top,grade,out,back}));return;
+ }
+
+ if(scenario){
+   const G=window.__G,X=window.__fixture,p=G.player,club=G.club;
+   G.traffic.length=0;X.rects.clear();
+   for(const u of G.enemies){u.g.alert=true;u.state='guard';u.fireCd=99;Object.assign(u.b,{x:190,z:190,speed:0});}
+   club.members.length=0;const unit=X.makeUnit(0,'bagger');unit.state='member';club.members.push(unit);
+   const b=unit.b,place=(o,x,z,h,speed)=>{Object.assign(o,{x,z,h,vh:h,speed,steer:0});G.syncBike(o,0);};
+   const frame=(n=1)=>{for(let i=0;i<n;i++){now+=50;raf.shift()();assert(G.renderStatus().errors===0,'full frame remains operational');}};
+   const put=(px,pz,bx,bz,sp)=>{place(p,px,pz,0,sp);place(b,bx,bz,0,0);X.resetTrail(club);};
+   const distance=()=>Math.hypot(b.x-p.x,b.z-p.z),check=()=>assert(club.members.includes(unit)&&unit.hp===unit.maxHp,'intact member kept, no teleport or false crash');
+   if(scenario==='straight'){
+     put(-90,-110,-90,-165,32);const start=b.z;
+     K.get('keydown')({code:'KeyW',preventDefault:nop,repeat:false});
+     frame(20);const gap=distance();frame(60);check();
+     assert(distance()<gap-13&&b.z>start+75&&b.speed>35,'fast direct regroup, no backwards snap '+[gap,distance(),b.z,b.speed]);
+   }else if(scenario==='wall'){
+     put(-90,-104,-90,-114,3.55);X.addRect(-94,-85,-112.5,-112);
+     const d0=distance();let maxDepth=0,sawSide=false;
+     for(let i=0;i<250;i++){
+       p.speed=i<120?3.55:0;frame();check();
+       const q=G.hullDepth(b,b.x,b.z,b.lean.rotation.z);maxDepth=Math.max(maxDepth,q);sawSide||=Math.abs(b.x+90)>2.0;
+     }
+     assert(maxDepth<1e-6&&sawSide&&distance()<17&&d0<17,'takes a side around wall and rejoins '+[maxDepth,sawSide,distance()]);
+   }else{
+     put(-90,-151,-90,-173,14);
+     for(const [x,z,w,k] of [[-84,-145,-36,-96],[-84,-84,-36,-36],[-24,-84,24,-36]])X.addRect(x,w,z,k);
+     const goals=[[-90,-92],[-30,-92],[-30,-30],[30,-30]];
+     let i=0,step=0,most=distance();
+     for(;i<goals.length&&step<500;step++){
+       const [x,z]=goals[i],v=Math.hypot(x-p.x,z-p.z);if(v<1.4){i++;continue;}
+       const h=Math.atan2(x-p.x,z-p.z);p.h=p.vh=h;p.speed=14.2;frame();check();most=Math.max(most,distance());
+       assert(G.hullDepth(b,b.x,b.z,b.lean.rotation.z)<1e-6,'turn around buildings without clipping');
+     }
+     assert.equal(i,goals.length,'scripted leader finishes three corners');p.speed=0;
+     for(let k=0;k<180;k++){frame();check();}
+     assert(distance()<15&&most<77,'corner route plus stopped regroup '+[most,distance(),b.x,b.z]);
+   }
+   console.log('ok: real city frame convoy '+scenario,JSON.stringify({gap:distance(),member:unit.state,hp:unit.hp}));
+   return;
+ }
+ const old=window.__G.player.z;
+ K.get('keydown')({code:'KeyW',preventDefault:nop,repeat:false});
+ for(let i=0;i<(hash==='#mountain'?110:21);i++){const fn=raf.shift();assert(fn,'animation frame scheduled');now+=100;fn();}
+ K.get('keyup')({code:'KeyW'});
+ assert(renders>=21);
+ assert(window.DBG&&window.DBG.fps<12&&window.DBG.fps>9,'F3 is wall time, not capped sim delta');
+ if(hash!=='#race')assert(Math.abs(window.__G.player.z-old)>.3,'input advances along the route');
+ if(hash==='#mountain'){assert.equal(window.__G.mode,'mountain');assert(window.__G.player.y>10&&window.__G.scene.getObjectByName('MountainPass'));}
+ if(!hash){
+   const camera=window.__G.cameraRead,canvas=document.getElementById('game');
+   canvas.dispatch('pointerdown',{button:2,pointerId:3,pointerType:'mouse',clientX:400,clientY:300,preventDefault:nop});
+   K.get('pointermove')({pointerId:3,clientX:496,clientY:325});
+   assert(camera().drag&&Math.abs(camera().yaw)>.5);
+   K.get('pointerup')({pointerType:'mouse',button:2,pointerId:3});
+   for(let i=0;i<50;i++){now+=50;raf.shift()();}
+   assert(!camera().drag&&Math.abs(camera().yaw)<.002,'camera recenters after right mouse release');
+   K.get('pointermove')({target:canvas,pointerType:'mouse',clientX:550,clientY:300,buttons:0,movementX:120,movementY:20});
+   assert(!camera().drag&&Math.abs(camera().yaw)>.6,'hover movement rotates without button or browser capture');
+   K.get('keydown')({code:'KeyQ',preventDefault:nop,repeat:false});assert.equal(camera().yaw,0);
+   const G=window.__G,t=G.traffic.find(t=>t.c);
+   const p=G.player,dir=new official.Vector3();assert(!document.getElementById('aimDot').classList.contains('active'),'normal riding has no live aim reticle');
+   const held=G.camera.getWorldDirection(dir).y;
+   K.get('pointermove')({target:canvas,pointerType:'mouse',clientX:500,clientY:244,buttons:0,movementX:0,movementY:-45});
+   for(let i=0;i<9;i++){now+=40;raf.shift()();}
+   assert(G.camera.getWorldDirection(dir).y>held+.03,'physical mouse up raises world gaze on bike');
+   K.get('keydown')({code:'KeyQ',preventDefault:nop,repeat:false});
+   const e1=G.enemies[0],e2=G.enemies[1],old1=[e1.b.x,e1.b.z],old2=[e2.b.x,e2.b.z];
+   e1.b.x=e2.b.x=p.x;e1.b.z=p.z+29;e2.b.z=p.z-34;
+   const tap=(id,d=0)=>{
+     canvas.dispatch('pointerdown',{button:2,pointerId:id,pointerType:'mouse',clientX:403,clientY:313,preventDefault:nop});
+     K.get('pointermove')({pointerType:'mouse',pointerId:id,buttons:2,clientX:403+d,clientY:315});
+     K.get('pointerup')({button:2,pointerId:id,pointerType:'mouse',clientX:403+d,clientY:315});
+   };
+   tap(11,4);assert(camera().aim&&camera().target===e1,'first click selects visible nearest front');
+   tap(12,5);assert(camera().target===e2,'repeat short RMB selects target behind');
+   tap(13,39);assert(camera().target===e2,'drag or jitter is not a repeat click');
+   now+=42;raf.shift()();
+   assert(!document.getElementById('worldLock').hidden&&document.getElementById('aimDot').classList.contains('active'),'separate red mark plus large reticle enabled by tap alone');
+   assert.equal(camera().follow,0,'rear aiming never redirects the riding camera or bike');
+   K.get('keydown')({code:'KeyQ',preventDefault:nop,repeat:false});
+   assert(!camera().aim&&camera().target===null);
+   tap(15);for(let i=0;i<57;i++){now+=50;raf.shift()();}
+   assert(!camera().aim&&!document.getElementById('aimDot').classList.contains('active'),'tap times out with no nearby pursuit');
+   canvas.dispatch('pointerdown',{button:2,pointerId:22,pointerType:'mouse',clientX:400,clientY:300,preventDefault:nop});
+   for(let i=0;i<14;i++){now+=40;raf.shift()();}assert(camera().aim,'held right button activates independently of tap');
+   for(let i=0;i<70;i++){now+=40;raf.shift()();}assert(camera().aim,'held mark does not expire before release');
+   K.get('pointerup')({button:2,pointerId:22,pointerType:'mouse'});
+   for(let i=0;i<57;i++){now+=50;raf.shift()();}assert(!camera().aim,'releasing hold eventually clears the mark');
+   [e1.b.x,e1.b.z]=old1;[e2.b.x,e2.b.z]=old2;
+   Object.assign(t,{mode:'controlled',x:-90,z:-90,h:0,speed:0});G.DRIVE.car=t;
+   Object.assign(G.WR,{on:true,ph:'car'});
+   G.player.ch={root:new official.Group()};G.player.offBike=true;
+   for(let i=0;i<3;i++)K.get('keydown')({code:'KeyC',preventDefault:nop,repeat:false});
+   now+=50;raf.shift()();assert(camera().mode===3&&!document.getElementById('cockpit').hidden&&!t.c.g.visible,'cockpit shows road not car mesh occlusion');
+   assert(t.c.cockpit?.wheel.children.length>=4&&t.c.cockpit.g.visible,'3D wheel in the cockpit');
+   assert.equal(t.c.cockpit.mirrors.length,1,'one central rear-view camera, no interior duplicate');
+   if(faults){
+     const state0=G.renderStatus(),direct0=direct;
+     assert(state0.post&&post>0);
+     mirrorFail=true;
+     for(let i=0;i<4;i++){now+=50;raf.shift()();}
+     assert(!G.renderStatus().mirror&&G.renderStatus().post&&direct>direct0&&G.renderer.getRenderTarget()===null,
+       'a failed optional mirror pass restores primary view, target and post processing');
+     const d1=direct;postFail=true;now+=50;raf.shift()();
+     assert(!G.renderStatus().post&&direct>d1&&G.renderStatus().last==='main-pass','postprocess failure falls back during that frame');
+     const before=G.player.z,seen=renders;
+     lost=true;let owned=false;canvas.dispatch('webglcontextlost',{preventDefault:()=>{owned=true;}});
+     K.get('keydown')({code:'KeyW',preventDefault:nop,repeat:false});
+     for(let i=0;i<8;i++){now+=50;raf.shift()();}
+     K.get('keyup')({code:'KeyW'});
+     assert(owned&&G.renderStatus().lost&&renders===seen&&G.player.z===before&&!document.getElementById('renderState').hidden,
+       'context loss preserves game and reports it while waiting');
+     lost=false;canvas.dispatch('webglcontextrestored',{});now+=50;raf.shift()();
+     assert(!G.renderStatus().lost&&renders>seen&&reset>=2&&document.getElementById('renderState').hidden,
+       'one scene fallback frame after restore, no game reload');
+   }
+   const g0=G.camera.quaternion.clone();
+   canvas.dispatch('pointerdown',{pointerType:'mouse',pointerId:7,button:2,clientX:200,clientY:220,preventDefault:nop});
+   K.get('pointermove')({pointerId:7,buttons:2,clientX:345,clientY:237});
+   now+=50;raf.shift()();assert(G.camera.quaternion.angleTo(g0)>.5,'right drag outside canvas moves the actual cockpit gaze');
+   let contextBlocked=false;canvas.dispatch('contextmenu',{preventDefault:()=>{contextBlocked=true;}});
+   assert(contextBlocked,'no browser right-click menu inside the live game');
+   K.get('pointerup')({pointerId:7,button:2,pointerType:'mouse'});
+   for(let i=0;i<50;i++){now+=50;raf.shift()();}
+   assert(!camera().drag&&Math.abs(camera().yaw)<.002,'cockpit releases and recenters');
+   K.get('keydown')({code:'KeyC',preventDefault:nop,repeat:false});
+   now+=50;raf.shift()();assert(camera().mode===0&&document.getElementById('cockpit').hidden&&t.c.g.visible,'leaving cockpit restores car body');
+ }
+ console.log('ok: boot, start, input and real FPS counter:',hash||'city');
+}
+if(rosterTest){for(const scene of ['roster-new','roster-saved'])run('',scene);}
+else if(cityPassTest)run('','city-pass');
+else if(raceTrafficTest)run('#race','race-finish');
+else if(convoyTest){for(const scenario of ['straight','wall','corners'])run('',scenario);}
+else for(const mode of (faults?['']:['', '#race', '#bench', '#mountain']))run(mode);
