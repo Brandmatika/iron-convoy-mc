@@ -47,10 +47,92 @@ function run(hash,scenario='') {
    innerWidth:1280,innerHeight:800,devicePixelRatio:1,navigator:{maxTouchPoints:0},performance:{now:()=>now},Math:math,
    setTimeout:nop,clearTimeout:nop,setInterval:nop,requestAnimationFrame(fn){raf.push(fn);},localStorage:{getItem:()=>stored?JSON.stringify(stored):null,removeItem:nop,setItem:nop},
    addEventListener(type,fn){K.set(type,fn);},console:{warn:nop,log:nop}};
- vm.runInNewContext(scenario?moduleText.replace('window.__G={','window.__fixture={rects,addRect,makeUnit,resetTrail,trackAt,trackNear,raceBodyDepth,raceTrafficSegment,districtOf,navVia};window.__G={'):moduleText,ctx,{filename:'index.html:module'});
+ vm.runInNewContext(scenario?moduleText.replace('window.__G={','window.__fixture={rects,addRect,makeUnit,resetTrail,trackAt,trackNear,raceBodyDepth,raceTrafficSegment,districtOf,navVia,blocked,raceDepth,cityPassProbe};window.__G={'):moduleText,ctx,{filename:'index.html:module'});
  assert(window.__G?.player&&renders>0,hash||'city first frame');
  document.getElementById(scenario==='roster-saved'?'bCont':hash==='#mountain'?'bMountain':hash==='#race'?'bRace':'bNew').click();
  document.getElementById('dbg').style.display='block';
+
+ if(scenario==='targets-036'){
+   const G=window.__G,X=window.__fixture,p=G.player,cam=G.cameraRead,canvas=document.getElementById('game');
+   X.rects.clear();Object.assign(p,{x:-90,z:-90,h:0,vh:0,speed:0});G.syncBike(p,0);
+   const [hidden,rival,police,dead,calm]=G.enemies;
+   for(const u of G.enemies){u.state='fallen';u.b.fallen=true;u.fireCd=999;}
+   function place(u,x,z,state='chase',force=false){Object.assign(u,{state,hp:40,police:force,fireCd:999,lostT:0});
+     Object.assign(u.b,{x,z,y:0,h:0,vh:0,speed:0,fallen:false});}
+   place(hidden,-90,-74);place(rival,-86,-78);place(police,-90,-116,'chase',true);place(dead,-90,-94,'tumbled');
+   if(calm){place(calm,-92,-87,'guard');calm.g={alert:false};}
+   X.addRect(-90.50,-89.50,-81.4,-80.5);
+   const car=G.traffic.find(t=>t.c&&!t.dead);assert(car,'an actual city car');
+   G.traffic.splice(0,G.traffic.length,car);Object.assign(car,{x:-85,z:-90,y:0,h:0,speed:0,hp:30});
+   const model={root:new official.Group()},dude={model,r:{h:-85,a:-96,b:-72},x:-91,hp:28,markGeneration:1};
+   model.root.position.set(-91,0,-85);G.PEDS.push(dude);
+   const tap=id=>{
+     canvas.dispatch('pointerdown',{button:2,pointerId:id,pointerType:'mouse',clientX:468,clientY:307,preventDefault:nop});
+     K.get('pointerup')({button:2,pointerType:'mouse',pointerId:id,clientX:468,clientY:307});return cam().target;};
+   const y0=cam().yaw,p0=cam().pitch,h0=p.h;
+   assert.equal(tap(55),rival,'near wall/hidden enemies are not accepted; chasing rival comes before closer car or walker');
+   police.b.z=-98; // swap distances after first lock; snapshot order remains stable.
+   assert.equal(tap(56),police,'hostile police, including behind the bike');
+   assert.equal(tap(57).actor,car,'after hostiles, cycle to vehicle');
+   assert.equal(tap(58).actor,dude,'civilian last');
+   assert(tap(59)===police||cam().target===rival,'a new round snapshots distance order once');
+   assert.equal(cam().yaw,y0);assert.equal(cam().pitch,p0);assert.equal(p.h,h0);assert.equal(cam().follow,0);
+   K.get('keydown')({code:'KeyQ',preventDefault:nop,repeat:false});
+   rival.state=police.state='fallen';dead.state='tumbled';car.dead=true;dude.down=true;
+   assert.equal(tap(60),null,'map geometry and obscured actor are never a target');
+   now+=50;raf.shift()();
+   assert(document.getElementById('worldLock').hidden,'no red marker without a target');
+   assert.equal(document.getElementById('aimDot').style.left,'50%');assert.equal(document.getElementById('aimDot').style.top,'50%');
+   G.traffic.length=0;G.PEDS.length=0;
+   assert(!G.gameMarkValid(car.markHandle,p,true)&&!G.gameMarkValid(dude.markHandle,p,true),'despawn invalidates actor handle');
+   console.log('ok: real RMB press/release selects visible hostile/police/car/civilian in order, no wall or riding camera turn');return;
+ }
+ if(scenario==='forest-036'){
+   const G=window.__G,X=window.__fixture,p=G.player;
+   const trees=G.TREESPOTS.filter(t=>t.forest36),species=new Set(trees.map(t=>t.k));
+   if(hash==='#race'){
+     assert(trees.length>=825&&trees.length<2200&&species.size>=9,JSON.stringify({spots:trees.length,species:[...species]}));
+     for(const t of trees){
+       let near=Infinity;
+       const ps=G.track.pts;for(let i=1;i<ps.length;i++){
+         const a=ps[i-1],b=ps[i],x=b.x-a.x,z=b.z-a.z,f=Math.min(1,Math.max(0,((t.x-a.x)*x+(t.z-a.z)*z)/(x*x+z*z)));
+         near=Math.min(near,(t.x-a.x-x*f)**2+(t.z-a.z-z*f)**2);}
+       assert(near>G.track.halfW**2,'forest scenery never intrudes on race lanes '+JSON.stringify([t.x,t.z,near]));
+     }
+     console.log('ok: race scenery distribution',JSON.stringify({spots:trees.length,species:species.size}));return;
+   }
+   const proxies=['Grove:far-pine','Grove:far-broadleaf'].map(k=>G.groveLow036(k));
+   assert(proxies.every(q=>q.length===1&&q[0].geo.attributes.position.count/3<300&&q[0].far),'distant proxies are one bounded triangular batch each');
+   const m=G.CITY_PASS,pass=G.scene.getObjectByName('CityMountainLink'),gates=pass.children.filter(o=>o.userData.passGate);
+   assert.equal(gates.length,2);assert(gates.every(g=>g.userData.halfClear>m.road&&g.children.filter(o=>o.name.includes('Wayfinding')).length===2));
+   assert.equal(G.SKYLINE036.length,70);
+   for(const [x,z,w] of G.SKYLINE036){
+     assert(G.skylineOutside036(x,z,w));
+     for(const u of m.points)assert(Math.abs(x-u.x)>w*.5+m.shoulder+8||Math.abs(z-u.z)>w*.5+m.shoulder+8,'every skyline bbox clear of entire carried road/corridor');
+     assert(Math.abs(x)>217+w*.5||Math.abs(z)>217+w*.5,'skyline bounds never reach city corners');}
+   const ray=new official.Raycaster(),up=new official.Vector3(0,1,0);G.scene.updateMatrixWorld(true);
+   for(const gate of gates)for(const f of [-.83,-.44,0,.44,.83]){
+     const pt=gate.localToWorld(new official.Vector3(f*m.road,.10,0));
+     const inside=ray.set(pt,up);
+     const hits=ray.intersectObjects(G.STATIC.children,true);
+     assert(!hits.some(h=>h.distance<4.25),'no solid decorative blocker across either entrance');
+     assert(!X.blocked(pt.x,pt.z,.40),'actual physics also leaves mouth drivable');
+   }
+   for(const gate of gates)for(const sign of [-1,1]){
+     const p=gate.localToWorld(new official.Vector3(sign*(gate.userData.halfClear+.50),.22,0));
+     assert(X.blocked(p.x,p.z,.07),'decorative pier matches a physical post, not a fake wall');}
+
+   assert(trees.length>=225&&trees.length<575&&species.size>=10);
+   for(const t of trees)assert(X.cityPassProbe(t.x,t.z).d>7.06,'trees and brush clear of the paved road');
+   assert(X.blocked(-407,-140,.6),'true western bounds remain physically closed off the road');
+   // Actual fallback is visible before the pack arrives and must steer too.
+   assert(p.tailMount.parent===p.body&&p.tg.parent===p.tailMount&&p.body.getObjectByName('RearFender:fixed'));
+   p.steer=.91;p.speed=9;
+   for(let q=0;q<38;q++)G.syncBike(p,1/60);
+   assert(p.wheels[0].rotation.y>.1&&Math.abs(p.wheels[0].rotation.y-p.bar.rotation.y)<1e-9);
+   assert(Math.abs(p.fixedAxles[0].rotation.y-p.bar.rotation.y)<1e-9&&p.fixedAxles[0].rotation.x===0);
+   console.log('ok: 2 navigable gates, genuine physical border and 70 skyline boxes out of all playable shoulders; fallback front and tail mounted',JSON.stringify({spots:trees.length,species:species.size}));return;
+ }
  if(scenario==='roster-saved'||scenario==='roster-new'){
    const G=window.__G,original=G.club.members.filter(u=>u.i===9),p=G.player;
    assert(original.length===1&&original[0].rider.legacyHeroArt&&!original[0].rider.shades&&original[0].rider.hair==='long');
@@ -196,7 +278,7 @@ function run(hash,scenario='') {
    assert(G.camera.getWorldDirection(dir).y>held+.03,'physical mouse up raises world gaze on bike');
    K.get('keydown')({code:'KeyQ',preventDefault:nop,repeat:false});
    const e1=G.enemies[0],e2=G.enemies[1],old1=[e1.b.x,e1.b.z],old2=[e2.b.x,e2.b.z];
-   e1.b.x=e2.b.x=p.x;e1.b.z=p.z+29;e2.b.z=p.z-34;
+   e1.b.x=e2.b.x=p.x;e1.b.z=p.z+29;e2.b.z=p.z-34;const es1=e1.state,es2=e2.state;e1.state=e2.state='chase';e1.fireCd=e2.fireCd=999;
    const tap=(id,d=0)=>{
      canvas.dispatch('pointerdown',{button:2,pointerId:id,pointerType:'mouse',clientX:403,clientY:313,preventDefault:nop});
      K.get('pointermove')({pointerType:'mouse',pointerId:id,buttons:2,clientX:403+d,clientY:315});
@@ -217,7 +299,7 @@ function run(hash,scenario='') {
    for(let i=0;i<70;i++){now+=40;raf.shift()();}assert(camera().aim,'held mark does not expire before release');
    K.get('pointerup')({button:2,pointerId:22,pointerType:'mouse'});
    for(let i=0;i<57;i++){now+=50;raf.shift()();}assert(!camera().aim,'releasing hold eventually clears the mark');
-   [e1.b.x,e1.b.z]=old1;[e2.b.x,e2.b.z]=old2;
+   [e1.b.x,e1.b.z]=old1;[e2.b.x,e2.b.z]=old2;e1.state=es1;e2.state=es2;
    Object.assign(t,{mode:'controlled',x:-90,z:-90,h:0,speed:0});G.DRIVE.car=t;
    Object.assign(G.WR,{on:true,ph:'car'});
    G.player.ch={root:new official.Group()};G.player.offBike=true;
@@ -259,7 +341,9 @@ function run(hash,scenario='') {
  }
  console.log('ok: boot, start, input and real FPS counter:',hash||'city');
 }
-if(rosterTest){for(const scene of ['roster-new','roster-saved'])run('',scene);}
+if(process.argv.includes('--targets-036'))run('','targets-036');
+else if(process.argv.includes('--forest-036')){run('','forest-036');run('#race','forest-036');}
+else if(rosterTest){for(const scene of ['roster-new','roster-saved'])run('',scene);}
 else if(cityPassTest)run('','city-pass');
 else if(raceTrafficTest)run('#race','race-finish');
 else if(convoyTest){for(const scenario of ['straight','wall','corners'])run('',scenario);}

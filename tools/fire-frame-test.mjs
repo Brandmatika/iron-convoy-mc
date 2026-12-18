@@ -42,6 +42,6 @@ assert(dot.target.blocked&&!dot.locked&&dot.target.z<15);assert.equal(shots.at(-
 const rear={state:'chase',b:{x:4,z:-28,y:0}};enemies.push(rear);ORBIT.target=rear;ORBIT.markOn=true;ORBIT.until=5;
 wall=false;T=4;fireCd=0;step();assert(dot.locked&&shots.at(-1).b<0&&hits===3,'active virtual rear marker uses same virtual trace without turning avatar');
 `;
-vm.runInNewContext(setup+src('function shotState(', 'function footShotOrigin(')+src('function gameAimTrace(', 'function updShotDot(')+src('function gameMarkValid(', 'function cycleGameMark(')
+vm.runInNewContext(setup+src('function shotState(', 'function footShotOrigin(')+src('function gameAimTrace(', 'function updShotDot(')+src('function gameMarkAnchor(', 'function cycleGameMark(')
   +'function step(){'+src('  /* --- player fire --- */','  /* --- members return fire --- */')+'updShotDot(aimMark,started&&st.ready,aimLocked);}'+verify,{assert,Math});
 console.log('ok: game aim pose window, target/trace match, wall interception, no action during orbit, flight, entry or driving');

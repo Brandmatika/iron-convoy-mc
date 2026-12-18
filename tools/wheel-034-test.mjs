@@ -87,6 +87,38 @@ for(const [name,data] of Object.entries(packed)){
    Math.abs(q.fixedAxles[0].rotation.y-q.wheels[0].rotation.y)<1e-9&&q.wheels[1].rotation.y===0,
    name+' front steer and lower unsprung fork match, rear not steered');
  assert(q.fixedAxles.every((x,i)=>Math.abs(x.position.y-q.wheels[i].position.y)<1e-9&&Math.abs(x.rotation.x)<1e-12),name+' independent suspension with no rotating caliper');
+ if(a.body.getObjectByName('BikeFrame:tail-socket')){
+   q.frontFork=b.body.getObjectByName('FrontFork:telescoping-stanchions');
+   const crown=b.body.getObjectByName('FrontFork:anchored-crown'),mk=new raw.Matrix4(),anc=q.frontFork.userData.top,low=q.fixedAxles[0].userData.forkLower;
+   assert(q.frontFork.parent===b.body&&crown.parent===b.body&&crown.children.length>0&&!q.wheels[0].getObjectByName(q.frontFork.name));
+   // Real transform at both steering extremes and a forced height difference on the stock curb fixture.
+   for(const [steer,x,z] of [[.93,0,-.32],[-.93,0,-.32],[.93,0,.41],[-.93,0,.41]]){
+     Object.assign(q,{h:0,x,z,steer,speed:8});
+     for(let i=0;i<24;i++)call.syncBike(q,1/60);
+     const f=q.fixedAxles[0],S=Math.sin(f.rotation.y),C=Math.cos(f.rotation.y);
+     for(let i=0;i<2;i++){
+       const s=i?1:-1;q.frontFork.getMatrixAt(i,mk);
+       const lower=v().set(f.position.x+s*low[0]*C+low[2]*S,f.position.y+low[1],f.position.z-s*low[0]*S+low[2]*C);
+       const top=v().set(s*anc[0],anc[1],anc[2]);
+       assert(v().set(0,-.5,0).applyMatrix4(mk).distanceTo(lower)<.036&&v().set(0,.5,0).applyMatrix4(mk).distanceTo(top)<.036,
+         name+' load and steer ends overlap both sockets physically');
+     }}
+   const tail=b.body.getObjectByName('BikeFrame:tail-socket'),f=b.body.getObjectByName('RearFender:fixed');
+   if(['fatboy','iron883','chopper'].includes(name))assert(f&&f.parent===b.body&&tail.position.distanceTo(v().fromArray(f.userData.mountTip))<1e-10);
+   else assert(!f,'do not add a second fender to good stock variants');
+   assert(tail.parent===b.body&&b.wheels.every(w=>!w.getObjectByName(tail.name)),'tail socket absolutely not on wheel/suspension');
+   assert(tail.userData.fitted&&tail.userData.lens[2]<-.07&&tail.children[0].children[0]?.geometry);
+   q.root.updateMatrixWorld(true);const tailMatrix=tail.matrixWorld.elements.slice();
+   b.wheels[0].rotation.x+=1.22;b.wheels[1].rotation.x+=2.9;
+   q.root.updateMatrixWorld(true);
+   assert(gap(tailMatrix,tail.matrixWorld.elements)<1e-12,'rotor angle cannot move stoplight or fender');
+   q.h=-.67;q.root.rotation.y=q.h;q.lean.rotation.z=1.37;q.lean.rotation.x=-.29;
+   q.root.updateMatrixWorld(true);
+   assert(gap(tailMatrix,tail.matrixWorld.elements)>.3,'tail follows crash lean and frame yaw');
+   assert(q.lean.worldToLocal(tail.getWorldPosition(v())).distanceTo(tail.position)<1e-9);
+   q.speed=q.steer=0;q.z=-10;q.h=0;q.lean.rotation.set(0,0,0);q.lean.position.set(0,0,0);call.syncBike(q,0);
+   for(const w of q.wheels)assert(Math.abs(w.getWorldPosition(v()).y-w.userData.r)<.0013,name+' neutral tyre contact without inset or float');
+ }
  report.push([name,audit.suppressed,audit.protected.length,axles]);
 }
 console.log('ok: six original chassis, all wheel provenance, world axle, old fork never in rotor, 36 phases',JSON.stringify(report));
