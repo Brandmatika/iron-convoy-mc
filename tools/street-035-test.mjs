@@ -60,7 +60,7 @@ function init(s,old=false){
    (old?'function civilFootSupport(){}':'');
  return new Function('THREE','CHR','female',prefix+f+String.raw`
    pedFemale=female;return {makeCivilian,civilFootSupport,makeCar,carModel,PEDS,
-   set:t=>{CARTPL=t;},lod:(c,close)=>detailCarAxles(c,close),car:g=>splitCars(g).filter(c=>c.H<2.6),bake:t=>{
+   set:t=>{CARTPL=t;},lod:(c,close)=>detailCarAxles(c,close),trace:typeof carShellTrace==='function'?carShellTrace:null,car:g=>splitCars(g).filter(c=>c.H<2.6),bake:t=>{
      const W=typeof stockCarLens==='function'?stockCarLens('front'):new THREE.MeshBasicMaterial(),
        R=typeof stockCarLens==='function'?stockCarLens('rear'):new THREE.MeshBasicMaterial();
      t.tpl.traverse(o=>{if(o.isMesh){if(o.material.name==='LightW')o.material=W;else if(o.material.name==='LightR')o.material=R;}});
@@ -72,8 +72,10 @@ function init(s,old=false){
 }
 function meshCount(g){let m=0,n=0;function rec(o){if(!o.visible)return;if(o.isMesh){m++;n+=(o.geometry.index?.count||o.geometry.attributes.position.count)/3;}for(const k of o.children)rec(k);}rec(g);return [m,n];}
 const next=init(src),prev=base?init(base,true):null;
-const cars=next.car(decode(CARS_B64)),old=prev?.car(decode(CARS_B64));
+const cargo=decode(CARS_B64),started=performance.now(),cars=next.car(cargo),artPreparationMs=performance.now()-started;
+const old=prev?.car(decode(CARS_B64));
 assert.equal(cars.length,10);if(old)assert.equal(old.length,cars.length);
+let axialSamples=0,maxRayDifference=0;
 const classes=new Set(),modelReport=[],ray=new T.Raycaster(),v=new T.Vector3(),wPos=new T.Vector3(),dr=new T.Vector3();
 for(let i=0;i<cars.length;i++){
  const c=cars[i],art=c.art,orig=old?.[i];
@@ -88,6 +90,23 @@ for(let i=0;i<cars.length;i++){
    v.fromArray(a,0);dr.fromArray(a,3);ray.set(wPos.copy(v).addScaledVector(dr,.04),dr.clone().negate());
    if(name==='mirror measured inset'){assert(sem['mirror housing'].some(m=>Math.hypot(m[0]-a[0],m[1]-a[1],m[2]-a[2])<.104));continue;}
    const q=ray.intersectObject(c.body,true)[0];assert(q&&q.distance<.073,c.name+' '+name+' shell support '+JSON.stringify(a));
+ }
+ if(next.trace){
+   const meshes=[];c.body.traverse(o=>{if(o.isMesh)meshes.push(o);});
+   const cut=next.trace(meshes);
+   for(const axis of ['x','y','z'])for(const s of [-1,1])for(let u=0;u<7;u++)for(let v0=0;v0<7;v0++){
+     const x=axis==='x'?c.W+1:axis==='y'?c.H+1:c.L+1,
+       a=axis==='x'?c.H*(u+.17)/7:c.W*(2*(u+.173)/7-1),
+       b=axis==='z'?c.H*(v0+.117)/7:c.L*(2*(v0+.19)/7-1);
+     const p=axis==='x'?new T.Vector3(s*x,a,b):axis==='y'?new T.Vector3(a,s*x,b):new T.Vector3(a,b,s*x),
+       d=new T.Vector3(axis==='x'?-s:0,axis==='y'?-s:0,axis==='z'?-s:0);
+     ray.set(p,d);const before=ray.intersectObjects(meshes,false)[0],aft=cut(axis,s,a,b,x);
+     assert.equal(Boolean(aft),Boolean(before),c.name+' '+axis+' visibility');
+     if(aft){
+       const dif=aft.p.distanceTo(before.point);maxRayDifference=Math.max(maxRayDifference,dif);
+       assert(dif<1e-7,c.name+' '+axis+' '+dif);}
+     axialSamples++;
+   }
  }
  assert(!art.getObjectByName('ServiceCarOnly'));
  let wheels=c.tpl.children.filter(o=>o.userData.driveWheel);
@@ -146,4 +165,4 @@ const crowded=pool.reduce((a,c,i)=>{
    const [x,y]=meshCount(c.g);a.near[0]+=x;a.near[1]+=y;c.art.visible=false;return a;},{near:[0,0],far:[0,0]});
 assert(crowded.near[0]-crowded.far[0]<=94);assert(crowded.near[1]-crowded.far[1]<14000);
 assert.equal(pool.slice(0,5).reduce((v,c)=>v+c.art.children.length,0),15);
-console.log(JSON.stringify({modelReport,people,trafficBudget:crowded},null,2));
+console.log(JSON.stringify({axialSamples,maxRayDifference,artPreparationMs,modelReport,people,trafficBudget:crowded},null,2));

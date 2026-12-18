@@ -1223,19 +1223,51 @@ function carTrimPalette(){
     new THREE.MeshStandardMaterial({name:'StreetCar:lens-hardware',vertexColors:true,roughness:.21,metalness:.15,
       emissive:0x8b9ba8,emissiveIntensity:.14,side:THREE.DoubleSide})]);
 }
+/* Exact axial contact, but projects the original triangles into small bins once.
+   The old decoration builder asked Mesh.raycast to walk every triangle per sample. */
+function carShellTrace(meshes,step=.17){
+  const bins=[new Map(),new Map(),new Map()],triangles=[],ray=new THREE.Ray(),hit=V3(),q=V3(),
+    cell=x=>Math.floor(x/step),key=(i,j)=>(i+2048)*4096+j+2048;
+  for(const o of meshes){
+    const g=o.geometry,P=g.attributes.position,I=g.index,n=I?I.count:P.count,m=o.material;
+    if(Array.isArray(m))continue;
+    const flip=(m.side===THREE.BackSide)!==(o.matrixWorld.determinant()<0),double=m.side===THREE.DoubleSide;
+    const verts=[];for(let j=0;j<P.count;j++)verts.push(V3().fromBufferAttribute(P,j).applyMatrix4(o.matrixWorld));
+    for(let j=0;j<n;j+=3){
+      const a=verts[I?I.getX(j):j],b=verts[I?I.getX(j+(flip?2:1)):j+(flip?2:1)],
+        c=verts[I?I.getX(j+(flip?1:2)):j+(flip?1:2)],i=triangles.length;
+      triangles.push({a,b,c,double,m:m.name||''});
+      const mins=[Math.min(a.x,b.x,c.x),Math.min(a.y,b.y,c.y),Math.min(a.z,b.z,c.z)],
+        maxs=[Math.max(a.x,b.x,c.x),Math.max(a.y,b.y,c.y),Math.max(a.z,b.z,c.z)];
+      for(const [k,u,v] of [[0,1,2],[1,0,2],[2,0,1]]){
+        if(maxs[u]-mins[u]<1e-8||maxs[v]-mins[v]<1e-8)continue;
+        const lo=cell(mins[u]-1e-7),hi=cell(maxs[u]+1e-7),low=cell(mins[v]-1e-7),high=cell(maxs[v]+1e-7);
+        for(let x=lo;x<=hi;x++)for(let y=low;y<=high;y++){
+          const id=key(x,y),a=bins[k].get(id);if(a)a.push(i);else bins[k].set(id,[i]);}
+      }
+    }
+  }
+  return (axis,s,u,v,x)=>{
+    const k=axis==='x'?0:axis==='y'?1:2,bin=bins[k].get(key(cell(u),cell(v)));if(!bin)return null;
+    if(k===0){ray.origin.set(s*x,u,v);ray.direction.set(-s,0,0);}
+    else if(k===1){ray.origin.set(u,s*x,v);ray.direction.set(0,-s,0);}
+    else{ray.origin.set(u,v,s*x);ray.direction.set(0,0,-s);}
+    let best=Infinity,m='';
+    for(const i of bin){
+      const t=triangles[i];if(!ray.intersectTriangle(t.a,t.b,t.c,!t.double,hit))continue;
+      const l=(x-s*hit.getComponent(k));
+      if(l+1e-9<best){best=l;m=t.m;q.copy(hit);}
+    }
+    return best<Infinity?{p:q.clone(),m,n:V(k===0?s:0,k===1?s:0,k===2?s:0)}:null;
+  };
+}
 function buildCarStreetArt(t,klass='',fallback=false){
   const prev=t.art;if(prev)return prev;
-  const body=t.body||t.tpl,ray=new THREE.Raycaster(),sX=V(1,0,0),sZ=V(0,0,1),sY=V(0,1,0),
+  const body=t.body||t.tpl,sX=V(1,0,0),sY=V(0,1,0),sZ=V(0,0,1),
     W=t.W,L=t.L,H=t.H,g=new THREE.Group(),probes={},batches=[[],[],[]];
   body.updateWorldMatrix(true,true);const native=[];
   body.traverse(o=>{if(o.isMesh)native.push(o);});
-  const cast=(axis,s,u,v)=>{
-    const dir=axis==='x'?sX:axis==='y'?sY:sZ;
-    const p=axis==='x'?V(s*(W+1),u,v):axis==='y'?V(u,H+1,v):V(u,v,s*(L+1));
-    ray.set(p,dir.clone().multiplyScalar(-s));const hit=ray.intersectObjects(native,false)[0];
-    if(!hit)return null;
-    return {p:hit.point,m:hit.object.material.name||'',n:dir.clone().multiplyScalar(s)};
-  };
+  const trace=carShellTrace(native),cast=(axis,s,u,v)=>trace(axis,s,u,v,axis==='x'?W+1:axis==='y'?H+1:L+1);
   if(!klass){
     const back=cast('y',1,0,-L*.55),nose=cast('y',1,0,L*.50);
     klass=H>2.04?'van':back&&nose&&back.p.y<H*.63&&nose.p.y<H*.73?'pickup':'sedan';
