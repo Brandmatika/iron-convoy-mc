@@ -1011,15 +1011,16 @@ const FORK038={
 };
 // Lower factory islands that shared a material with rim/spoke fragments.
 // Island IDs are minimum triangle ordinals in the original packed primitive.
+// Selected small frame brackets stay rigid instead of following the wheel spring.
 const FORK_ISLAND038={
-  chopper:{MaterialStandart__Instance:[30235,[20746,20784,20808,20938,20980,21076],[.09351,1.18006,.23444]]},
-  seventy2:{texture3aluminium:[552,[132,340],[.11763,.65661,.77813]],chrome:[15930,[10277,11959],[.10797,.73933,.75251]]},
+  chopper:{MaterialStandart__Instance:[30235,[20746,20784,20808,20938,20980,21076],[.09351,1.18006,.23444],[2828]]},
+  seventy2:{texture3aluminium:[552,[132,340],[.11763,.65661,.77813]],chrome:[15930,[10277,11959],[.10797,.73933,.75251],[10339,12772]]},
   electra:{bron__env_22_spec:[547,[297,473],[-.13748,.40028,1.02231]],bron__env_18_spec:[818,[24,32],[-.13350,1.11630,.63231]]}
 };
 function exactNativeFork038(k,nm,P){
   const d=FORK_ISLAND038[k]?.[nm];if(!d||P.count!==d[0]*3)return null;
   // Ordinal fingerprints of the unmodified pack, independent of GLTF loader mesh aliases.
-  const [n,ids,anchor]=d,i=ids[0]*3;
+  const [n,ids,anchor,frame=[]]=d,i=ids[0]*3;
   if(Math.hypot(P.getX(i)-anchor[0],P.getY(i)-anchor[1],P.getZ(i)-anchor[2])>.008)return null;
   const parent=new Int32Array(n),matches=new Map(),keep=new Uint8Array(n);
   for(let i=0;i<n;i++)parent[i]=i;
@@ -1029,8 +1030,8 @@ function exactNativeFork038(k,nm,P){
     if(orig===undefined)matches.set(q,t);
     else{const a=root(t),b=root(orig);if(a!==b)parent[Math.max(a,b)]=Math.min(a,b);}
   }
-  const confirmed=new Set(ids.filter(x=>root(x)===x));
-  for(let i=0;i<n;i++)if(confirmed.has(root(i)))keep[i]=1;
+  const confirmed=new Set(ids.filter(x=>root(x)===x)),stationary=new Set(frame.filter(x=>root(x)===x));
+  for(let i=0;i<n;i++){const r=root(i);if(confirmed.has(r))keep[i]=1;else if(stationary.has(r))keep[i]=2;}
   return keep;
 }
 function forkFade038(x,l,h){const u=Math.min(1,Math.max(0,(x-l)/(h-l)));return u*u*(3-2*u);}
@@ -1164,7 +1165,7 @@ function buildTpl(g,d){
     audit.source+=P.count/3;
     if(c.protectedRaw)audit.protected.push([id,nm,P.count/3]);
     for(let t=0;t<P.count/3;t++){
-      const native=!!original?.[t],gate=c.res[t]||wheelVolumeCut(d,P,t,refs,id,nm)||oldWheelInside036(d,P,t,refs,id,nm);
+      const native=original?.[t]===1,frame=original?.[t]===2,gate=c.res[t]||wheelVolumeCut(d,P,t,refs,id,nm)||oldWheelInside036(d,P,t,refs,id,nm);
       if(gate&&!native){audit.suppressed[gate-1]++;continue;}
       if(gate)audit.nativeRecovered++;
       const x=(P.getX(3*t)+P.getX(3*t+1)+P.getX(3*t+2))/3,y=(P.getY(3*t)+P.getY(3*t+1)+P.getY(3*t+2))/3,
@@ -1172,7 +1173,7 @@ function buildTpl(g,d){
       if(!native&&!c.protectedRaw&&d.cut.some(q=>z>q[0]&&z<q[1]&&y>q[2]&&y<q[4]&&Math.abs(x)>=q[3])){audit.trimmed++;continue;}
       const panel=fatPaint&&!c.protectedRaw&&(y>.86&&y<1.43&&z>-.25&&z<.48&&Math.abs(x)<.31||
         y>.65&&y<.85&&z<-1.02&&Math.abs(x)<.19||y>.68&&y<.89&&z>.90&&Math.abs(x)<.14);
-      const front=!fixed||native;
+      const front=!frame&&(!fixed||native);
       let movement=false;
       if(front)for(let j=0;j<3;j++){
         const i=t*3+j;if(nativeForkWeight038(fork.userData.profile,refs[0],P.getX(i),P.getY(i),P.getZ(i))>0){movement=true;break;}}
