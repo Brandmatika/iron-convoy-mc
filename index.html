@@ -2432,7 +2432,8 @@ function frame(){requestAnimationFrame(frame);if(paused){clock.getDelta();return
           {const mz=muzzle(b,ex,ez,best.b);shotFX(mz.x,mz.z,ex,ez,[1,.3,.25],.12*clamp(1-bd/60,.2,1),mz.y);}if(hit){if(best.isP){damagePlayer(5);emit(sparkP,player.x,1.4,player.z,.25,.8,1);}else damageMember(best.u,8);}}}}
     hitPoles(b);syncBike(b,dt);}
   /* --- player fire --- */
-  const aimA=K.back?player.h+Math.PI:player.h;let aimT=null,aimCar=null,as=1e9;
+  const st=shotState(player),org=st.origin;
+  const aimA=K.back?st.heading+Math.PI:st.heading;let aimT=null,aimCar=null,as=1e9;
   for(const u of enemies){if(u.state==='fallen')continue;const dx=u.b.x-org.x,dz=u.b.z-org.z,d=Math.hypot(dx,dz);if(d>65)continue;const ad=Math.abs(wrapA(Math.atan2(dx,dz)-aimA));if(ad>.75)continue;const sc=d+ad*8;if(sc<as){as=sc;aimT=u;}}
   {const L=player.lockT;if(L&&L!==aimT&&enemies.includes(L)&&L.state!=='fallen'){const dx=L.b.x-org.x,dz=L.b.z-org.z,d=Math.hypot(dx,dz),ad=Math.abs(wrapA(Math.atan2(dx,dz)-aimA));if(d<65&&ad<.9&&d+ad*8<as+3)aimT=L;}}
   if(!aimT){let cs=1e9;for(const t of (RACE?rTraffic:traffic)){if(!t.c||t.dead)continue;const dx=t.x-org.x,dz=t.z-org.z,d=Math.hypot(dx,dz);if(d>40)continue;const ad=Math.abs(wrapA(Math.atan2(dx,dz)-aimA));if(ad>.35)continue;const sc=ad*40+d;if(sc<cs){cs=sc;aimCar=t;}}}
