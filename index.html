@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Iron Convoy MC — 0.46</title>
+<title>Iron Convoy MC — 0.47</title>
 <meta name="claude:search" content="Браузерная 3D-игра про мотоклуб: игрок ведёт колонну чопперов, бэггеров и круизеров по ночному городу, собирает байкеров-одиночек, держит строй и отстреливается от враждебного клуба Black Vultures. Есть трафик, сбиваемые фонари, бонусы, задания, погони и сохранение в гараже клубхауса. Похоже на аркадный байкерский экшен в духе GTA.">
 <style>
 /* VOICE: ночной байкерский клуб, грубо и тепло
@@ -170,7 +170,7 @@ body.mob #mHand{right:168px;bottom:120px;width:56px;height:56px;border:2px solid
 </style>
 <div id="loader"><div>IRON CONVOY<small id="ldtxt">Загружаю 3D-модели…</small><div class="ldb"><button id="ldRe">Обновить страницу</button><button id="ldGo">Играть так</button></div></div></div>
 <div id="intro"><div class="card">
-  <h1>IRON CONVOY<span>версия 0.46 · колонна против Black Vultures</span></h1>
+  <h1>IRON CONVOY<span>версия 0.47 · колонна против Black Vultures</span></h1>
   <p>Собирай одиночек, держи строй и выполняй задания. Black Vultures патрулируют город и охраняют свой клубхаус. Авария рассыпает колонну: если быстро не собрать строй, кто-то потеряется в городе. Машину перед собой можно расстрелять. Прогресс сохраняется, только если колонна заехала в гараж клубхауса целой.</p>
   <p id="visualLoad" hidden></p><div class="btns"><button class="main" id="bCont" style="display:none">Продолжить</button><button id="bNew">Новая игра</button><button id="bRace">Гонка по трассе</button><button id="bMountain">Горный перевал</button></div>
   <small id="mload">Загружаю 3D-модели байков…</small>
@@ -2235,12 +2235,12 @@ function puddleAt(x,z){if(RACE||WX.wet<.35||onWalk(x,z)||groundY(x,z)>.05)return
   const m=(v)=>Math.abs(((v%60)+60)%60-30),q=Math.min(m(x),m(z)),n=pudN(x*.075+3,z*.075+3)*.62+pudN(x*.31,z*.31)*.28+pudN(x*1.3,z*1.3)*.10+(q<8?wrEase(q,6.3,7.8)*.09:0),th=.70-.20*clamp(WX.wet,0,1);
   return wrEase(n,th+.02,th+.09);}
 function ride7(b,drift,dt){
-  const sn=Math.sin(b.h),cs=Math.cos(b.h),v=Math.abs(b.speed),dry=1-GRIP.wet;
+  const sn=Math.sin(b.h),cs=Math.cos(b.h),v=Math.abs(b.speed),dry=1-.6*GRIP.wet;
   const k=v>4?clamp(Math.max((drift-.14)*3.2,b.lock&&v>9?.55:0),0,1)*dry:0;
   RIDE7&&RIDE7.mark(b,b.x-sn*1.02,b.z-cs*1.02,k);
   if(k>.5&&T>(b.smk||0)){b.smk=T+.07;emit(smokeP,b.x-sn*1.15,.22,b.z-cs*1.15,.5,.35,1.5);}
   if(v>12){const p=puddleAt(b.x+sn*.9,b.z+cs*.9);
-    if(p>.5&&!b.inPud){b.inPud=true;b.aquaT=clamp((v-10)/60,.08,.32);for(let i=0;i<70;i++)splash7(b,i&1?1:-1,v);}
+    if(p>.5&&!b.inPud){b.inPud=true;for(let i=0;i<70;i++)splash7(b,i&1?1:-1,v);}
     else if(p>.5&&Math.random()<.8)splash7(b,Math.random()<.5?1:-1,v*.7);
     if(p<.2)b.inPud=false;}}
 /* вода веером в стороны от колёс */
@@ -2943,10 +2943,8 @@ function syncBike(b,dt){
   const sf=Math.min(1,Math.abs(b.speed)/13);
   if(b.bar){const steer=b.offBike?0:b.steer*(.102+.13*(1-sf));b.bar.rotation.y+=(steer-b.bar.rotation.y)*(1-Math.exp(-(8-2*sf)*dt));}
   if(b.wheels[0]&&(b.bar||b.wheels[0].userData.certifiedRotor))b.wheels[0].rotation.y=b.bar?.rotation.y||0;
-  if(dt>0){const w=clamp(wrapA(b.h-(b.hp7??b.h))/dt,-3,3);b.hp7=b.h;b.w7=(b.w7||0)+(w-(b.w7||0))*(1-Math.exp(-8*dt));}
-  // крен как в жизни: atan(v·ω/g), плавно прижат к пределу 35° на сухом и 22° на мокром
-  const lm=GRIP.lean[0]+(GRIP.lean[1]-GRIP.lean[0])*GRIP.wet,tl=b.noLean?0:-lm*Math.tanh(Math.atan(b.speed*(b.w7||0)/9.8)/lm);if(b.manualLean===undefined){
-    const inRate=Math.abs(tl)>Math.abs(b.lz||0)?4.0:4.8;b.lz=(b.lz??0)+(tl-(b.lz??0))*(1-Math.exp(-inRate*dt));}
+  const tl=b.noLean?0:-b.steer*.54*sf;if(b.manualLean===undefined){
+    const inRate=Math.abs(tl)>Math.abs(b.lz||0)?4.8:5.9;b.lz=(b.lz??0)+(tl-(b.lz??0))*(1-Math.exp(-inRate*dt));}
   const want=b.manualLean??b.lz??0;
   b.lean.rotation.z=(b.manualLean!==undefined||Math.abs(want)>.13||Math.abs(b.lean.rotation.z-want)>.1)?solidRoll(b,want):want;
   const lift=b.manualLean!==undefined?Math.abs(Math.sin(b.lean.rotation.z))*.34*wrEase(Math.abs(b.lean.rotation.z),.12,.45):0;
@@ -2973,42 +2971,28 @@ function syncBike(b,dt){
     const fixed=b.fixedAxles?.[i];if(fixed){fixed.position.y=w.position.y;fixed.rotation.y=w.rotation.y;}}
   if(b.nativeFork038)updateNativeFork038(b);
 }
-/* ===== 0.46 · сцепление =====
-   mu: сухо 1, мокро .62. Газ, тормоз и поворот делят его между собой (круг сцепления).
-   Числа нарочно мягче настоящих: кварталы короткие. Торможение со 100 км/ч ~25 м на сухом, ~40 м на мокром. */
-const GRIP={wet:0,brake:15.4,lat:11.8,lean:[.61,.385]};
-function gripMu(b){return (1-.375*GRIP.wet)*(b&&b.aquaT>0?.55:1);}
-/* сколько рад/с позволяет дорога при таком торможении или газе */
-function yawLimit(b,used=0,k=1){const m=gripMu(b),u=Math.min(1,Math.abs(used)/(GRIP.brake*m));
-  return GRIP.lat*k*m*Math.max(.3,Math.sqrt(1-u*u))/Math.max(1.6,Math.abs(b.speed));}
+// 0.47: езда возвращена к 0.45 по просьбе Максима (быстрый руль, дрифт по кругу на газ+вбок+пробел). Тяжёлую физику не возвращать.
+const GRIP={wet:0}; // мокрота дороги: только следы, дым и поток машин
 function stepPlayerDrive(b,K,dt){
-  const s=(K.left?1:0)-(K.right?1:0),f=Math.min(1,Math.abs(b.speed)/13),mu=gripMu(b);
-  if(b.aquaT>0)b.aquaT-=dt;
-  // помощь: на пределе сцепления газ отдаёт силу повороту, шина сама сбрасывает скорость — с зажатым W в стену не выносит
-  const full=Math.abs(b.steer||0)*1.65*Math.min(1,.14+Math.abs(b.speed)/6),scrub=b.speed>3&&!K.hand?clamp((full-yawLimit(b))/Math.max(.2,full),0,1):0;
-  b.steer+=(s-(b.steer||0))*(1-Math.exp(-(6.4-2*f)*dt));let sp=b.speed;const v0=sp;
-  if(sp>=0){sp-=scrub*20*mu*dt;if(K.gas)sp+=Math.min(12.5*(1-.62*Math.pow(sp/32,2)),GRIP.brake*mu)*(1-scrub)*dt;else sp=Math.max(0,sp-3.5*dt);if(K.brake)sp-=sp>.3?(GRIP.brake*mu-(K.gas?0:3.5))*dt+(K.gas?12.5*dt:0):7*dt;}
+  const s=(K.left?1:0)-(K.right?1:0),f=Math.min(1,Math.abs(b.speed)/13);
+  b.steer+=(s-(b.steer||0))*(1-Math.exp(-(6.4-2*f)*dt));let sp=b.speed;
+  if(sp>=0){if(K.gas)sp+=14*dt;else sp=Math.max(0,sp-3.5*dt);if(K.brake)sp-=sp>.3?34*dt:7*dt;}
   else{if(K.brake)sp-=7*dt;else sp=Math.min(0,sp+6*dt);if(K.gas)sp+=20*dt;}
-  if(K.hand&&sp>0)sp=Math.max(0,sp-8*mu*dt);
+  if(K.hand&&sp>0)sp=Math.max(0,sp-8*dt);
   b.speed=clamp(sp,-2.4,32);
-  const slow=(K.left||K.right)?.14:0,rate=K.hand?2.8:1.65,ask=b.steer*rate*Math.min(1,slow+Math.abs(b.speed)/6)*(b.speed<0?-1:1),
-    lim=yawLimit(b,dt>0?(b.speed-v0)/dt+scrub*20*mu:0,K.hand?1.7:1),yaw=clamp(ask,-lim,lim);
-  // мокро и просят больше, чем держит шина: зад уходит наружу и плавно возвращается
-  const over=clamp((Math.abs(ask)-lim)/Math.max(.2,Math.abs(ask)),0,1)*clamp((Math.abs(b.speed)-7)/8,0,1)*clamp((1-mu)/.375,0,1.3)*(K.gas||K.brake?1:.45);
-  b.slip=(b.slip||0)+(over-(b.slip||0))*(1-Math.exp(-(over>(b.slip||0)?5:3.2)*dt));
-  const aim=b.h+(yaw+Math.sign(ask)*b.slip*.08)*dt;
+  const slow=(K.left||K.right)?.14:0,rate=K.hand?2.8:1.65,
+    aim=b.h+b.steer*rate*Math.min(1,slow+Math.abs(b.speed)/6)*(b.speed<0?-1:1)*dt;
   if(turnSegment(b,b.x,b.z,b.lean.rotation.z,b.h,aim))b.h=aim;
-  b.vh+=wrapA(b.h-b.vh)*(1-Math.exp(-(K.hand?1.6:7.8-4.9*Math.min(1,b.slip))*dt));
+  b.vh+=wrapA(b.h-b.vh)*(1-Math.exp(-(K.hand?1.6:7.8)*dt));
   b.lock=K.brake&&b.speed>6?1:0;
   return moveBike(b,dt)?b.contact:null;}
 function steerTo(b,diff,dt,rate=2.4){
   const s=clamp(diff*2.6,-1,1);b.steer+=(s-b.steer)*Math.min(1,dt*7);
-  // у ботов запас сцепления чуть больше, чтобы строй не рассыпался в поворотах
-  const lim=yawLimit(b,0,1.28),target=b.h+clamp(b.steer*rate*Math.min(1,b.speed/4+.15),-lim,lim)*dt;
+  const target=b.h+b.steer*rate*Math.min(1,b.speed/4+.15)*dt;
   if(!b.dynamicHull||(!DYN.allies.has(b)&&!DYN.bikes.some(o=>o!==b&&Math.abs(o.x-b.x)<4.8&&Math.abs(o.z-b.z)<4.8))||turnSegment(b,b.x,b.z,b.lean.rotation.z,b.h,target))b.h=target;
   else b.courtesy=Math.max(b.courtesy||0,.7);
   b.vh=b.h;}
-function drive(b,want,max,dt){const m=gripMu();want=clamp(want,0,Math.min(max*(1-.12*GRIP.wet),b.vCap??99));b.vCap=undefined;b.speed+=clamp(want-b.speed,-(GRIP.brake*m+3)*dt,18*Math.sqrt(m)*dt);return moveBike(b,dt);}
+function drive(b,want,max,dt){want=clamp(want,0,max);b.speed+=clamp(want-b.speed,-36*dt,22*dt);return moveBike(b,dt);}
 function knockFixture(p,h){
   if(p.t>=0)return false;p.t=0;p.rest=0;p.up=0;p.dx=Math.sin(h);p.dz=Math.cos(h);return true;}
 function hitPoles(b){
@@ -3036,7 +3020,7 @@ function trailPos(cv,s){const t=cv.trail,n=t.length,L=t[n-1],ld=cv.leader,ls=lea
   if(s<=t[0].s){const a=t[0],b=t[1],k=(s-a.s)/((b.s-a.s)||1);return {x:a.x+(b.x-a.x)*k,z:a.z+(b.z-a.z)*k};}
   let lo=0,hi=n-1;while(hi-lo>1){const m=(lo+hi)>>1;if(t[m].s<=s)lo=m;else hi=m;}
   const a=t[lo],b=t[hi],k=(s-a.s)/((b.s-a.s)||1);return {x:a.x+(b.x-a.x)*k,z:a.z+(b.z-a.z)*k};}
-function slotTarget(cv,i){const f=FORMS[cv.formIdx].slot(i);f.back*=1+.22*GRIP.wet*Math.min(1,Math.abs(cv.leader.speed)/9);const s=leaderS(cv)-f.back;
+function slotTarget(cv,i){const f=FORMS[cv.formIdx].slot(i),s=leaderS(cv)-f.back;
   const p=trailPos(cv,s),p1=trailPos(cv,s-2),p2=trailPos(cv,s+2);let dx=p2.x-p1.x,dz=p2.z-p1.z;const l=Math.hypot(dx,dz);
   if(l<.01){dx=Math.sin(cv.leader.h);dz=Math.cos(cv.leader.h);}else{dx/=l;dz/=l;}
   const tg={x:p.x+dz*f.side,z:p.z-dx*f.side,dx,dz,h:Math.atan2(dx,dz)};
@@ -3049,25 +3033,6 @@ function behindLeader(L,tg,f,i){
   const s=Math.sin(L.h),c=Math.cos(L.h),at=(back,side)=>({x:L.x-s*back+c*side,z:L.z-c*back-s*side,dx:s,dz:c,h:L.h}),w=f.side<0||!f.side&&i%2?-1:1;
   for(const [b,d] of [[f.back,f.side],[f.back*.6,w*3.8],[f.back*.6,-w*3.8],[1.2+f.back*.3,w*5.6],[1.2+f.back*.3,-w*5.6]]){const q=at(b,d);if(!blocked(q.x,q.z,.9))return q;}
   return at(f.back,f.side);}
-/* свои смотрят на след ведущего впереди себя и сбрасывают скорость до поворота, а не в нём */
-function trailCap(b,cv){
-  const ls=leaderS(cv),s0=cv.trail[0].s;let best=1e9,at=b.ts7;
-  const near=(a,c,st)=>{for(let q=a;q<=c;q+=st){if(q<s0||q>ls)continue;const p=trailPos(cv,q),d=(p.x-b.x)**2+(p.z-b.z)**2;if(d<best){best=d;at=q;}}};
-  if(at!==undefined)near(at-3,at+4,1);
-  if(at===undefined||best>30){best=1e9;near(Math.max(s0,ls-190),ls,4);}
-  b.ts7=at;if(at===undefined||best>90)return 99;
-  let cap=99;const m=gripMu(),lat=GRIP.lat*(1.2-.2*GRIP.wet)*m,br=GRIP.brake*m*.62;
-  for(const d of [2,6,10,15,21,28]){const s=at+d;if(s+3>ls)break;
-    const a=trailPos(cv,s-3),o=trailPos(cv,s),c=trailPos(cv,s+3),k=Math.abs(wrapA(Math.atan2(c.x-o.x,c.z-o.z)-Math.atan2(o.x-a.x,o.z-a.z)))/3;
-    if(k>.012)cap=Math.min(cap,Math.sqrt(lat/k+2*br*Math.max(0,d-2)));}
-  return Math.max(4,cap);}
-/* свой впереди на той же линии: не ближе корпуса, скорость под него */
-function peerCap(b){let cap=99;if(!DYN.allies||b.speed<4)return cap;const sn=Math.sin(b.h),cs=Math.cos(b.h),far=3.4+b.speed*(.34+.12*GRIP.wet),br=GRIP.brake*gripMu()*.7;
-  for(const o of DYN.bikes){if(o===b||!DYN.allies.has(o)||o.fallen)continue;const x=o.x-b.x,z=o.z-b.z,al=x*sn+z*cs;if(al<.6||al>far)continue;
-    const sd=Math.abs(x*cs-z*sn);if(sd>.85+al*.03)continue;const free=al-2.75,v=Math.max(0,o.speed);cap=Math.min(cap,free>0?Math.sqrt(v*v+2*br*free):Math.max(2,v-2));}
-  return cap;}
-/* то же без следа: насколько круто надо повернуть к точке на расстоянии d */
-function turnCap(b,diff,d){const a=Math.min(1.5,Math.abs(diff));return a<.12?99:Math.max(3.5,Math.sqrt(GRIP.lat*1.2*gripMu()*Math.max(5,d)/(2*Math.sin(a))));}
 function followSlot(b,cv,i,dt){const tg=slotTarget(cv,i),L=cv.leader;
   if(L.speed<-.15){b.steer*=Math.exp(-6*dt);const ex=tg.x-b.x,ez=tg.z-b.z,al=ex*Math.sin(b.h)+ez*Math.cos(b.h);b.revT=.6;
     const want=clamp(L.speed+clamp(al*.4,-.8,.6),-2.6,0);b.speed+=clamp(want-b.speed,-8*dt,8*dt);moveBike(b,dt);return Math.hypot(ex,ez);}
@@ -3075,7 +3040,7 @@ function followSlot(b,cv,i,dt){const tg=slotTarget(cv,i),L=cv.leader;
   const diff=wrapA(Math.atan2(tg.x+tg.dx*6-b.x,tg.z+tg.dz*6-b.z)-b.h);steerTo(b,diff,dt);
   const ex=tg.x-b.x,ez=tg.z-b.z,dist=Math.hypot(ex,ez),along=ex*tg.dx+ez*tg.dz;
   let want=L.speed+clamp(along*1.3,-14,18);want*=Math.max(.35,Math.cos(diff));if(dist<.8&&L.speed<.5)want=0;
-  b.vCap=Math.min(peerCap(b),trailCap(b,cv),turnCap(b,diff,Math.hypot(tg.x+tg.dx*6-b.x,tg.z+tg.dz*6-b.z)));drive(b,want,42,dt);return dist;}
+  drive(b,want,42,dt);return dist;}
 
 /* ================= player & club ================= */
 const HERO_LOOK=Object.freeze({hero:true,referenceLook:true,closed:true,vestKind:'leather',helmet:'none',
@@ -3437,11 +3402,11 @@ function driveCar(t,k,dt){
   const input=(k.gas?1:0)-(k.brake?1:0),initial=t.speed||0,hand=!!k.hand,steer=(k.left?1:0)-(k.right?1:0);
   const powerSlide=hand&&!!steer&&Math.abs(initial)>4&&initial>0;
   let v=initial;
-  if(hand)v-=Math.sign(v)*Math.min(Math.abs(v),(powerSlide?8.4+Math.abs(v)*.10:25*gripMu())*dt);
-  else if(input){const want=input>0?23:-5,opposed=v*input<0,rate=(opposed?17:input>0?8.4:5.5)*gripMu();v+=clamp(want-v,-rate*dt,rate*dt);}
+  if(hand)v-=Math.sign(v)*Math.min(Math.abs(v),(powerSlide?8.4+Math.abs(v)*.10:25)*dt);
+  else if(input){const want=input>0?23:-5,opposed=v*input<0,rate=opposed?17:input>0?8.4:5.5;v+=clamp(want-v,-rate*dt,rate*dt);}
   else v-=Math.sign(v)*Math.min(Math.abs(v),4.5*dt);
   t.steer=(t.steer||0)+(steer-(t.steer||0))*(1-Math.exp(-dt*(hand?7.5:9.3)));
-  const lim=13*gripMu()*(powerSlide?2.4:1)/Math.max(2,Math.abs(v)),yaw=t.h+clamp(t.steer*Math.min(1,Math.abs(v)/4.8)*(powerSlide?2.10:1.45),-lim,lim)*dt*Math.sign(v),old=t.vh??t.h;
+  const yaw=t.h+t.steer*Math.min(1,Math.abs(v)/4.8)*(powerSlide?2.10:1.45)*dt*Math.sign(v),old=t.vh??t.h;
   const raw=old+wrapA(yaw-old)*(1-Math.exp(-dt*(powerSlide?2.25:hand?6:14)));
   const slip=yaw+clamp(wrapA(raw-yaw),-.52,.52);t.skid=wrapA(yaw-slip);
   const x=t.x+Math.sin(slip)*v*dt,z=t.z+Math.cos(slip)*v*dt;t.vh=slip;t.speed=v;
@@ -3941,7 +3906,6 @@ function clubFollowing(u,i,dt){
   const cruise=Math.min(wait?24:43,Math.max(11,L.speed+Math.min(13,slot*.38)+3));
   const speed=q===tg&&slot<16?Math.max(2.5,L.speed+clamp(slot*.85,-4,11)):q===u.catchAvoid?headingSpeed:
     qNext&&corner>.39?Math.min(cruise,Math.max(5.4, gap*1.72)):cruise;
-  b.vCap=Math.min(peerCap(b),turnCap(b,turn,gap),qNext&&corner>.39?Math.sqrt(75*gripMu()+16*gripMu()*Math.max(0,gap-3)):99,L.speed>-.2?trailCap(b,club):99);
   drive(b,speed*aligned,43,dt);return slot;
 }
 function goHomeMember(u,i,dt){
@@ -4949,7 +4913,7 @@ if(RACE){$('heatRow').style.display='none';$('bRace').textContent='Старт г
   document.querySelector('#intro p').textContent='Проведи колонну по ночной трассе до финиша. По двум полосам в твою сторону едут попутные машины, по двум встречным летит встречка. Перестраивай колонну (F), чтобы никто не влетел в машину. Сзади будут догонять Black Vultures, отстреливайся (R). Награда идёт в уважение клуба.';
   if(MOUNTAIN){
     $('bRace').textContent='Ночной серпантин';$('bRace').classList.remove('main');$('bMountain').textContent='Старт на перевале';$('bMountain').classList.add('main');
-    document.querySelector('#intro h1 span').textContent='0.46 · горный перевал';
+    document.querySelector('#intro h1 span').textContent='0.47 · горный перевал';
     document.querySelector('#intro p').textContent='Отдельная лесная трасса: подъёмы, повороты, гребни и обочины, по которым можно проехать. Отдельный длинный маршрут. В городе есть свой западный перевал между Литейным и Даунтауном.';
     DN.u=.37;
   }}
@@ -5427,7 +5391,7 @@ function frameStep(){const wallDt=clock.getDelta(),dt=Math.min(wallDt,.05);T+=dt
   if(started&&!WR.on){
     const contact=stepPlayerDrive(player,K,dt);
     const drift=Math.abs(wrapA(player.h-player.vh));
-    if(drift>.22&&player.speed>7&&GRIP.wet<.5&&Math.random()<.5)emit(smokeP,player.x-Math.sin(player.vh)*1.1+rnd(-.3,.3),.4,player.z-Math.cos(player.vh)*1.1+rnd(-.3,.3),.4,.9,.8,2.6);
+    if(drift>.22&&player.speed>7&&Math.random()<.7)emit(smokeP,player.x-Math.sin(player.vh)*1.1+rnd(-.3,.3),.4,player.z-Math.cos(player.vh)*1.1+rnd(-.3,.3),.4,.9,.8,2.6);
     ride7(player,drift,dt);
     if(contact)crash(contact);
     if(hitPoles(player))shake=Math.max(shake,.2);
@@ -5459,7 +5423,7 @@ function frameStep(){const wallDt=clock.getDelta(),dt=Math.min(wallDt,.05);T+=dt
     if(u.state==='fallen'){tickDefeatedEnemy(u,dt);continue;}
     b.contact=null;
     if(u.state==='patrol'){const g=u.g;
-      if(u===g.leader){const w=g.route[g.wp];if(Math.hypot(w.x-b.x,w.z-b.z)<7)g.wp=(g.wp+1)%g.route.length;const w2=g.route[g.wp];const diff=wrapA(Math.atan2(w2.x-b.x,w2.z-b.z)-b.h);steerTo(b,diff,dt,2);b.vCap=turnCap(b,diff,Math.hypot(w2.x-b.x,w2.z-b.z));drive(b,15*Math.max(.35,Math.cos(diff)),20,dt);}
+      if(u===g.leader){const w=g.route[g.wp];if(Math.hypot(w.x-b.x,w.z-b.z)<7)g.wp=(g.wp+1)%g.route.length;const w2=g.route[g.wp];const diff=wrapA(Math.atan2(w2.x-b.x,w2.z-b.z)-b.h);steerTo(b,diff,dt,2);drive(b,15*Math.max(.35,Math.cos(diff)),20,dt);}
       else{const idx=g.units.filter(q=>q!==g.leader&&q.state==='patrol').indexOf(u);followSlot(b,g.convoy,Math.max(0,idx),dt);}}
     else if(u.state==='guard'){b.speed=0;}
     else if(u.state==='chase'&&!carRecognized(DRIVE.car,u.g)){
@@ -5468,7 +5432,7 @@ function frameStep(){const wallDt=clock.getDelta(),dt=Math.min(wallDt,.05);T+=dt
         recognizeCarContact(DRIVE.car,b,b.contact.normal);}
     else if(u.state==='chase'){
       const tx=focus.x-fx*u.back+(-fz)*u.side,tz=focus.z-fz*u.back+fx*u.side,pd=D(b,focus);
-      const la=pd<25?6:0,diff=wrapA(Math.atan2(tx+fx*la-b.x,tz+fz*la-b.z)-b.h);steerTo(b,diff,dt,2.6);b.vCap=turnCap(b,diff,Math.hypot(tx+fx*la-b.x,tz+fz*la-b.z));
+      const la=pd<25?6:0,diff=wrapA(Math.atan2(tx+fx*la-b.x,tz+fz*la-b.z)-b.h);steerTo(b,diff,dt,2.6);
       const along=(tx-b.x)*fx+(tz-b.z)*fz;let want=pd>30?38:focus.speed+clamp(along*1.4,-12,16);want*=Math.max(.35,Math.cos(diff));drive(b,want,38,dt);
       u.lostT=pd>170?u.lostT+dt:0;if(u.lostT>6){removeEnemy(u);continue;}
       u.fireCd-=dt;if(u.fireCd<=0&&started){u.fireCd=rnd(.9,1.6);let best=null,bd=34;const cts=clubTargets(u.g);for(const t of cts){if(t.b.fallen)continue;const d=D(t.b,b);if(d<bd){bd=d;best=t;}}if(best&&u.tgt&&u.tgt!==best&&cts.some(t=>t.b===u.tgt.b)&&!u.tgt.b.fallen&&D(u.tgt.b,b)<bd+3){best=u.tgt;bd=D(best.b,b);}u.tgt=best;
@@ -5683,7 +5647,7 @@ try{GFX5=buildStorm5({THREE,scene,camera,renderer,lamps:()=>LAMPS,heads:HEADL,la
     flat:!RACE,oldRain:RAIN,final:()=>composer?.passes?.[2],groundY});
   onStage(n=>GFX5.setOn(n>=5));if(GFX.stage>=5&&!BENCH)WX.t=Math.min(WX.t,25);
 }catch(e){console.warn('ступень 5 не собралась',e);GFX5=null;}
-window.__G={splashTick:dt=>updWeather(dt),GRIP,gripMu,puddleAt,ride7,drive,steerTo,get RIDE7(){return RIDE7;},get NAT6(){return NAT6;},setRain,WX,get GFX5(){return GFX5;},get GFX4(){return GFX4;},stepPlayerDrive,leaderFrame,trailPush,resetTrail,DYN,get GFX3(){return GFX3;},setBody,MODELS,GFX,GFX1,get GFX2(){return GFX2;},setStage,blockedAt:(x,z)=>blocked(x,z,.05),groveLow036,SKYLINE036,skylineOutside036,TREESPOTS,collectGameMarks,gameMarkAnchor,gameMarkValid,clubFollowing,convoyClear,CITY_PASS,cityPassGround,onCityPass,spawnRaceCar,raceTrafficPose,rTraffic,renderStatus:()=>({lost:DRAW.lost,post:DRAW.post,mirror:DRAW.mirror,last:DRAW.last,errors:DRAW.errorCount,frames:DRAW.frames}),shotState,nudgeParked,streetReaction,cameraRead:()=>({mode:camMode,yaw:ORBIT.yaw,pitch:ORBIT.pitch,drag:ORBIT.moving,target:ORBIT.target,aim:ORBIT.markOn,follow:ORBIT.follow}),DRIVE,activeActor,ownBike,ownBikeChoice,rosterLook,carFootprint,driveCar,groundY,footVertical,routeToClub,rescueOwnBike,PEDS,trafficTarget:loanTrafficTarget,updArms,updRide,updLegs,poseRider,WR,startWreck,startDismount,wrInteract,updWreck,syncBike,stepFallenBike,hullDepth,DN,WX,setRain,POL,addHeat,raidStart:()=>raidStart(),DIST,setMission:n=>{mission=makeMission(n);},get mission(){return mission},groups,enemies,dentCar,BIKES,club,scene,camera,renderer,composer,traffic,PARKED,STATIC,get player(){return player;},CARLIST,vehicleHP,takeBike,tryVehicleAction,fallEnemy,tickDefeatedEnemy,cabinDriver,buildCockpit,track:TR,mode:MOUNTAIN?'mountain':RACE?'race':BENCH?'bench':'city'};
+window.__G={splashTick:dt=>updWeather(dt),GRIP,puddleAt,ride7,drive,steerTo,get RIDE7(){return RIDE7;},get NAT6(){return NAT6;},setRain,WX,get GFX5(){return GFX5;},get GFX4(){return GFX4;},stepPlayerDrive,leaderFrame,trailPush,resetTrail,DYN,get GFX3(){return GFX3;},setBody,MODELS,GFX,GFX1,get GFX2(){return GFX2;},setStage,blockedAt:(x,z)=>blocked(x,z,.05),groveLow036,SKYLINE036,skylineOutside036,TREESPOTS,collectGameMarks,gameMarkAnchor,gameMarkValid,clubFollowing,convoyClear,CITY_PASS,cityPassGround,onCityPass,spawnRaceCar,raceTrafficPose,rTraffic,renderStatus:()=>({lost:DRAW.lost,post:DRAW.post,mirror:DRAW.mirror,last:DRAW.last,errors:DRAW.errorCount,frames:DRAW.frames}),shotState,nudgeParked,streetReaction,cameraRead:()=>({mode:camMode,yaw:ORBIT.yaw,pitch:ORBIT.pitch,drag:ORBIT.moving,target:ORBIT.target,aim:ORBIT.markOn,follow:ORBIT.follow}),DRIVE,activeActor,ownBike,ownBikeChoice,rosterLook,carFootprint,driveCar,groundY,footVertical,routeToClub,rescueOwnBike,PEDS,trafficTarget:loanTrafficTarget,updArms,updRide,updLegs,poseRider,WR,startWreck,startDismount,wrInteract,updWreck,syncBike,stepFallenBike,hullDepth,DN,WX,setRain,POL,addHeat,raidStart:()=>raidStart(),DIST,setMission:n=>{mission=makeMission(n);},get mission(){return mission},groups,enemies,dentCar,BIKES,club,scene,camera,renderer,composer,traffic,PARKED,STATIC,get player(){return player;},CARLIST,vehicleHP,takeBike,tryVehicleAction,fallEnemy,tickDefeatedEnemy,cabinDriver,buildCockpit,track:TR,mode:MOUNTAIN?'mountain':RACE?'race':BENCH?'bench':'city'};
 frame();
 }
 </script>
