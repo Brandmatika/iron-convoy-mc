@@ -1,0 +1,1 @@
+window.SNAP=(px,py,pz,tx,ty,tz)=>{const G=__G;const v=G.camera.position.clone();G.camera.position.set(px,py,pz);v.set(tx,ty,tz);G.camera.lookAt(v);G.camera.updateMatrixWorld();G.composer?G.composer.render():G.renderer.render(G.scene,G.camera);return G.renderer.domElement.toDataURL('image/jpeg',.85);}
