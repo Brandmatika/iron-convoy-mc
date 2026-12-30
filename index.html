@@ -248,6 +248,7 @@ document.getElementById('ldRe').onclick=()=>location.reload();document.getElemen
 setTimeout(()=>{if(LD.left.size){for(const k of [...LD.left])LD.fail(k,'не уложились в 90 секунд');}},90000);
 // файлы m/*.js с моделями: если какой-то не пришёл к событию load, грузим его ещё раз
 const MFILES={BIKE_GLB:'m/models.js',PEOPLE_B64:'m/people.js',CARS_B64:'m/cars.js',NATURE_B64:'m/nature.js',NATURE2_B64:'m/nature2.js',PROPS_B64:'m/props.js',KENNEY_B64:'m/kenney.js',POLICE_LITE_B64:'m/police_lite.js',ANIM2_B64:'m/anim2.js'};
+if(RACE)MFILES.FOREST039="m/forest039.js";
 const MREADY=new Promise(ok=>{const chk=()=>{const miss=Object.keys(MFILES).filter(k=>!window[k]);if(!miss.length){ok();return;}
     let n=miss.length;for(const k of miss){const sc=document.createElement('script');sc.src=MFILES[k]+'?r='+Date.now();sc.onload=sc.onerror=()=>{if(!window[k])console.warn('не загрузился файл',MFILES[k]);if(!--n)ok();};document.head.appendChild(sc);}};
   if(document.readyState==='complete')chk();else addEventListener('load',chk);});
@@ -1819,8 +1820,11 @@ function updTrees(dt){if(!treeGroup)return;treeT-=dt;if(treeT>0)return;
       im.setMatrixAt(n,m);if(u.leaf){const b=t.forest36;col.setHSL((b===3?.28:.25)+u.tint[i][0],b===3?.32:.39,(b===3?.31:.39)*u.tint[i][1]);im.setColorAt(n,col);}n++;}
     im.count=n;im.instanceMatrix.needsUpdate=true;if(im.instanceColor)im.instanceColor.needsUpdate=true;}}let treesPlanted=false,treeGroup=null;
 const TREE_H={CommonTree_1:8.5,CommonTree_3:7.5,CommonTree_5:7,Pine_1:10,Pine_3:11,Bush_Common:1.4,Bush_Common_Flowers:1.3,Grass_Common_Short:.32,Grass_Wispy_Tall:.75,Fern_1:.8,Plant_1:.9,Flower_3_Group:.45,Flower_4_Group:.5,DeadTree_1:7,DeadTree_3:6.5,Rock_Medium_1:.8};
+Object.assign(TREE_H,{"Pine_2": 9.5, "Pine_4": 10.5, "Pine_5": 8, "CommonTree_4": 7.4, "TwistedTree_1": 6.5, "Grass_Common_Tall": 0.68, "Mushroom_Common": 0.24, "Pebble_Round_1": 0.22, "Plant_1_Big": 1.2, "Rock_Medium_2": 1.15, "Rock_Medium_3": 1.6});
 const SMALLT=new Set(['Bush_Common','Bush_Common_Flowers','Grass_Common_Short','Grass_Wispy_Tall','Fern_1','Plant_1','Flower_3_Group','Flower_4_Group','Rock_Medium_1']),NOTINT=new Set(['Flower_3_Group','Flower_4_Group','Rock_Medium_1']);
-function loadTrees(cb){const N=Object.assign({},window.NATURE_B64||{},window.NATURE2_B64||{});if(!Object.keys(N).length||!THREE.GLTFLoader){cb();return;}const L=new THREE.GLTFLoader(),ks=Object.keys(N);let left=ks.length;
+for(const k of ['Grass_Common_Tall','Mushroom_Common','Pebble_Round_1','Plant_1_Big','Rock_Medium_2','Rock_Medium_3'])SMALLT.add(k);
+for(const k of ['Mushroom_Common','Pebble_Round_1','Rock_Medium_2','Rock_Medium_3'])NOTINT.add(k);
+function loadTrees(cb){const N=Object.assign({},window.NATURE_B64||{},window.NATURE2_B64||{},RACE?window.FOREST039||{}:{});if(!Object.keys(N).length||!THREE.GLTFLoader){cb();return;}const L=new THREE.GLTFLoader(),ks=Object.keys(N);let left=ks.length;
   ks.forEach(k=>L.parse(Uint8Array.from(atob(N[k]),c=>c.charCodeAt(0)).buffer,'',g=>{try{const G=new THREE.Group();G.add(g.scene);mergeInto(G);const bx=new THREE.Box3().setFromObject(G),ct=bx.getCenter(V3()),sc=TREE_H[k]/(bx.max.y-bx.min.y);
       const parts=[];G.children.forEach(m=>{if(!m.isMesh)return;const geo=m.geometry;geo.translate(-ct.x,-bx.min.y,-ct.z);geo.scale(sc,sc,sc);geo.computeBoundingSphere();
         const src=m.material,leaf=!!(src.alphaTest>0||src.transparent||/leaf|leaves/i.test(src.name+(src.map&&src.map.name||'')));const small=SMALLT.has(k);if(small&&leaf&&/Grass|Fern|Plant|Bush/.test(k)){}const mt=new THREE.MeshStandardMaterial({map:src.map,normalMap:src.normalMap||null,color:src.color,roughness:.85,metalness:0,vertexColors:leaf&&!small});
@@ -1860,7 +1864,7 @@ function plantTrees(){if(!Object.keys(TREEM).length){return;}if(treeGroup){scene
      (by[k]=by[k]||[]).push(t);}}
 
   for(const k in by){const list=by[k],parts=k.startsWith('Grove:')?groveLow036(k):TREEM[k];if(!parts)continue;const rot=list.map(()=>Math.random()*6.28),tint=list.map(()=>[rnd(-.04,.04),rnd(.75,1.1)]);
-    const mats=list.map((t,i)=>{o.position.set(t.x,Math.max(t.y??terrainHeight(t.x,t.z),.025),t.z);o.rotation.set(0,rot[i],0);o.scale.setScalar(t.s);o.updateMatrix();return o.matrix.clone();});
+    const mats=list.map((t,i)=>{o.position.set(t.x,t.y??Math.max(terrainHeight(t.x,t.z),.025),t.z);o.rotation.set(0,rot[i],0);o.scale.setScalar(t.s);o.updateMatrix();return o.matrix.clone();});
     for(const p of parts){const im=new THREE.InstancedMesh(p.geo,p.mt,list.length);im.userData={list,mats,tint,leaf:p.leaf,small:p.small,far:p.far};if(p.leaf){for(let i=0;i<list.length;i++)im.setColorAt(i,c.setHSL(.26,.38,.39));}im.count=0;im.castShadow=!p.small&&!p.far;im.receiveShadow=!p.leaf;im.frustumCulled=false;treeGroup.add(im);}}
   treeT=0;
   treesPlanted=true;}
@@ -2433,9 +2437,41 @@ function buildRaceWorld(){buildTrackPts();if(MOUNTAIN){buildMountainWorld();retu
   {const rr=ASPH.rt.clone();rr.needsUpdate=true;rr.repeat.set(1.5,1);const rm=new THREE.MeshStandardMaterial({map:roadTex,roughnessMap:rr,roughness:1,metalness:.06});wetify(rm);ribbon(TR.halfW,.02,rm,12);}
   let mnx=1e9,mxx=-1e9,mnz=1e9,mxz=-1e9;Pt.forEach(p=>{mnx=Math.min(mnx,p.x);mxx=Math.max(mxx,p.x);mnz=Math.min(mnz,p.z);mxz=Math.max(mxz,p.z);});
   const cxw=(mnx+mxx)/2,czw=(mnz+mxz)/2,sz=Math.max(mxx-mnx,mxz-mnz)+800;
-  const raceEarth=passSoil().clone();raceEarth.vertexColors=false;raceEarth.color.setHex(0x38472e);
-  raceEarth.map=raceEarth.map.clone();raceEarth.map.repeat.set(sz/16,sz/16);
-  const gr=new THREE.Mesh(new THREE.PlaneGeometry(sz,sz).rotateX(-Math.PI/2),raceEarth);gr.position.set(cxw,-.03,czw);gr.receiveShadow=true;scene.add(gr);
+  // Terrain is visual only; keep the asphalt and collision corridor at their existing height.
+  const segmentBins=new Map(),binSize=40;
+  for(let i=1;i<n;i++){
+    const a=Pt[i-1],b=Pt[i],bx=Math.floor(a.x/binSize),bz=Math.floor(a.z/binSize);
+    const key=bx+','+bz;if(!segmentBins.has(key))segmentBins.set(key,[]);segmentBins.get(key).push([a,b]);
+  }
+  function roadDist(x,z){
+    const ix=Math.floor(x/binSize),iz=Math.floor(z/binSize);let best=85*85;
+    for(let j=-1;j<=1;j++)for(let k=-1;k<=1;k++){
+      const bin=segmentBins.get((ix+j)+','+(iz+k));if(!bin)continue;
+      for(const [a,b] of bin){const dx=b.x-a.x,dz=b.z-a.z;
+        const t=clamp(((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz),0,1);
+        best=Math.min(best,(x-a.x-t*dx)**2+(z-a.z-t*dz)**2);}}
+    return Math.sqrt(best);
+  }
+  const terrain=new THREE.PlaneGeometry(sz,sz,Math.ceil(sz/7),Math.ceil(sz/7)).rotateX(-Math.PI/2);
+  const rp=terrain.attributes.position,uv=terrain.attributes.uv,colors=new Float32Array(rp.count*3);
+  const moss=new THREE.Color(0x64794c),litter=new THREE.Color(0x7c6350),fern=new THREE.Color(0x536549),tone=new THREE.Color();
+  const h=(x,z,d)=>-.095+wrEase(d,17,49)*(3.6+2.7*Math.sin(x*.047+z*.033)+1.55*Math.sin(x*.079-z*.063)+.65*Math.sin(x*.21+z*.13));
+  for(let i=0;i<rp.count;i++){
+    const x=rp.getX(i)+cxw,z=rp.getZ(i)+czw,d=roadDist(x,z);
+    // Account for the mesh spacing to prevent interpolated slopes from entering the road.
+    rp.setY(i,h(x,z,Math.max(0,d-5)));
+    uv.setXY(i,x/14,z/14);
+    tone.copy(moss).lerp(litter,.5+.43*Math.sin(x*.085+Math.sin(z*.065)*1.5)).lerp(fern,.32+.27*Math.sin(z*.129+x*.06));
+    colors.set([tone.r,tone.g,tone.b],i*3);
+  }
+  terrain.setAttribute('color',new THREE.BufferAttribute(colors,3));terrain.computeVertexNormals();
+  const groundAt=(x,z)=>{
+    const w=terrain.parameters.widthSegments,step=sz/w,px=clamp((x-cxw+sz/2)/step,0,w-.00001),pz=clamp((z-czw+sz/2)/step,0,w-.00001);
+    const ix=Math.floor(px),iz=Math.floor(pz),u=px-ix,v=pz-iz,i=iz*(w+1)+ix;
+    const a=rp.getY(i),b=rp.getY(i+w+1),c=rp.getY(i+1),d=rp.getY(i+w+2);
+    return u+v<=1?a+(c-a)*u+(b-a)*v:d+(b-d)*(1-u)+(c-d)*(1-v);
+  };
+  const gr=new THREE.Mesh(terrain,passSoil());gr.name='ForestFloor039';gr.position.set(cxw,0,czw);gr.receiveShadow=true;scene.add(gr);
   const o=new THREE.Object3D(),rails=[],lamps=[];for(let i=0;i<n;i+=2){const p=Pt[i];for(const s of [-1,1])rails.push([p.x+(-Math.cos(p.h))*s*(TR.halfW+1),p.z+Math.sin(p.h)*s*(TR.halfW+1),p.h]);if(i%25===0)lamps.push([p.x+(-Math.cos(p.h))*(TR.halfW+2.4),p.z+Math.sin(p.h)*(TR.halfW+2.4)]);}
   const rail=new THREE.InstancedMesh(new THREE.BoxGeometry(.12,.32,4.1),mat(0x9a9aa2,.35,.7),rails.length),post=new THREE.InstancedMesh(new THREE.BoxGeometry(.12,.7,.12),mat(0x5a5a62,.5,.5),rails.length);
   rails.forEach(([x,z,h],i)=>{o.position.set(x,.6,z);o.rotation.set(0,h,0);o.updateMatrix();rail.setMatrixAt(i,o.matrix);o.position.y=.35;o.updateMatrix();post.setMatrixAt(i,o.matrix);});rail.castShadow=true;scene.add(rail,post);
@@ -2444,21 +2480,44 @@ function buildRaceWorld(){buildTrackPts();if(MOUNTAIN){buildMountainWorld();retu
   lamps.forEach(([x,z],i)=>{o.rotation.set(0,0,0);o.position.set(x,0,z);o.updateMatrix();lp.setMatrixAt(i,o.matrix);o.position.set(x,.05,z);o.updateMatrix();pool.setMatrixAt(i,o.matrix);gp.push(x,8,z);});
   const lh=new THREE.InstancedMesh(new THREE.BoxGeometry(.9,.16,.5).translate(-.7,8,0),new THREE.MeshBasicMaterial({color:new THREE.Color(1.7,1.3,.8)}),lamps.length);lamps.forEach(([x,z],i)=>{o.position.set(x,0,z);o.updateMatrix();lh.setMatrixAt(i,o.matrix);});
   scene.add(lp,pool,lh);LAMPS=lamps.map(([x,z])=>({x,z,t:-1,y:7.8}));DN.heads.push(lh.material);DN.pools.push(pool.material);
-  const far=(x,z,m)=>{for(let i=0;i<n;i+=4){const dx=Pt[i].x-x,dz=Pt[i].z-z;if(dx*dx+dz*dz<m*m)return false;}return true;};
-  const trees=[];for(let k=0;k<2050&&trees.length<850;k++){
-    const p=Pt[rint(n)],s=Math.random()<.5?-1:1,d=rnd(13,111),
-      theCut=.5+.5*Math.sin(p.s*.065+s*.82),glade=Math.sin(p.s*.022+s*1.14);
-    if(d<32&&glade>.76)continue; // breaks between canopy walls, not a uniform row
-    const x=p.x-Math.cos(p.h)*s*d,z=p.z+Math.sin(p.h)*s*d;
-    if(far(x,z,13))trees.push([x,z,rnd(.77,1.48)+theCut*.29,d]);}
-  const treeType=['Pine_1','Pine_3','Pine_1','CommonTree_3','CommonTree_5'],lowType=['Grass_Wispy_Tall','Fern_1','Bush_Common','Rock_Medium_1','Grass_Common_Short','Bush_Common_Flowers'];
-  for(const [x,z,sc,d] of trees){
-    TREESPOTS.push({x,z,s:sc*.83,k:pick(treeType),forest36:d<32?1:3});
-    if(d<50&&Math.random()<.65)for(let i=0;i<3;i++){
-      const u=x+rnd(-3.5,3.5),v=z+rnd(-3.5,3.5),sc=rnd(.69,1.42),k=pick(lowType);
-      if(far(u,v,11.1))TREESPOTS.push({x:u,z:v,s:sc,k,forest36:2});}}
+  // Seeded sections alternate conifer stands, mixed edges and open glades.
+  let seed=39038;
+  const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+  const range=(a,b)=>a+(b-a)*rand(),choose=a=>a[Math.floor(rand()*a.length)];
+  const pines=['Pine_1','Pine_2','Pine_3','Pine_4','Pine_5'];
+  const broad=['CommonTree_3','CommonTree_4','CommonTree_5','TwistedTree_1'];
+  const understory=['Fern_1','Grass_Common_Tall','Grass_Wispy_Tall','Bush_Common','Plant_1_Big'];
+  const rocks=['Rock_Medium_1','Rock_Medium_2','Rock_Medium_3'];
+  const add=(p,side,off,jitter,k,s,band)=>{
+    const x=p.x-Math.cos(p.h)*side*off+Math.sin(p.h)*jitter;
+    const z=p.z+Math.sin(p.h)*side*off+Math.cos(p.h)*jitter;
+    if(roadDist(x,z)<(band===2?12.4:15))return;
+    TREESPOTS.push({x,z,y:groundAt(x,z)+.015,k,s,forest36:band});
+  };
+  for(let at=9;at<TR.len-6;at+=7.5){
+    const p=trackAt(at);
+    for(const side of [-1,1]){
+      const openings=Math.sin(at*.024+side*1.53)+.43*Math.sin(at*.067-side),pine=Math.sin(at*.014+side)>.05;
+      if(openings<.76&&rand()<.82)add(p,side,range(16,31),range(-3,3),choose(pine?pines:broad),range(.72,1.31),1);
+      if(rand()<.87)add(p,side,range(34,105),range(-9,9),choose(pine?pines:broad),range(.85,1.5),3);
+      if(rand()<.87){const edge=range(12.6,25);
+        for(let j=0;j<3;j++)add(p,side,edge+range(0,4),range(-3.3,3.3),choose(understory),range(.79,1.6),2);
+        if(rand()<.32)add(p,side,edge+1,range(-2,2),choose(rocks),range(.58,1.36),2);
+        if(rand()<.29)add(p,side,edge+.3,range(-2,2),choose(['Mushroom_Common','Pebble_Round_1']),range(.85,1.8),2);
+      }
+    }
+  }
   plantTrees();
-  const mm=mat(0x161220,1,0);for(let k=0;k<26;k++){const a=k/26*Math.PI*2,r=sz/2+rnd(50,200),h=rnd(80,220);const m=new THREE.Mesh(new THREE.ConeGeometry(rnd(120,260),h,6),mm);m.position.set(cxw+Math.cos(a)*r,h/2-5,czw+Math.sin(a)*r);scene.add(m);}
+  // Two continuous ridge profiles sit behind the foliage, with no repeated cone peaks.
+  for(const [radius,hex,level,phase] of [[sz*.44,0x39463f,72,1.2],[sz*.53,0x515c67,110,3.4]]){
+    const p=[],ix=[],N=144;
+    for(let i=0;i<=N;i++){
+      const a=i/N*Math.PI*2,peak=level+30*Math.sin(3*a+phase)+18*Math.cos(7*a-phase)+9*Math.sin(13*a);
+      for(const [r,y] of [[radius-95,-8],[radius,peak],[radius+110,-4]])p.push(cxw+r*Math.cos(a),y,czw+r*Math.sin(a));
+      if(i)for(let j=0;j<2;j++){const k=(i-1)*3+j;ix.push(k,k+1,k+3,k+1,k+4,k+3);}}
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setIndex(ix);g.computeVertexNormals();
+    scene.add(new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:hex,roughness:1,side:THREE.DoubleSide})));
+  }
   const arch=(s,word,col)=>{const p=trackAt(s),rx=-Math.cos(p.h),rz=Math.sin(p.h);for(const k of [-1,1])box(scene,.4,7,.4,p.x+rx*k*(TR.halfW+1.5),3.5,p.z+rz*k*(TR.halfW+1.5),M.black);
     const sg=new THREE.Mesh(new THREE.PlaneGeometry(TR.halfW*2+3,3),new THREE.MeshBasicMaterial({map:signTex(word,col),transparent:true,side:THREE.DoubleSide}));sg.position.set(p.x,7,p.z);sg.rotation.y=p.h+Math.PI;scene.add(sg);};
   arch(12,'START','#5dff9e');arch(TR.len-30,'FINISH','#ff7a1a');}
