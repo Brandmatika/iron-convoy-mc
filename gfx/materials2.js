@@ -148,7 +148,8 @@ if(vG2B.w>.5){vec3 b=vG2B.xyz;float wheel=step(1.5,vG2B.w);vec2 f=vec2(b.z+b.x*.
  float up=1.-smoothstep(uTop*.35,uTop*1.15,b.y),fine=g2n(f*vec2(58.,74.))*.55+g2n(f*133.)*.45;
  float spl=smoothstep(.66,.84,fine)*up*smoothstep(.25,.75,g2n(f*2.7+4.));       // мелкие брызги, гуще местами
  float run=smoothstep(.55,.9,g2n(vec2(f.x*34.,f.y*2.3)))*up;                     // потёки вниз
- g2D=mix(clamp(low*(.40+.30*fine)+spl*.30+run*.10,0.,.8),.14+.26*n+.10*fine,wheel);
+ g2D=mix(clamp(low*(.40+.30*fine)+spl*.30+run*.10,0.,.8),.05+.20*n+.06*fine,wheel);
+ g2D*=uAmt;
  // царапины вдоль борта: тонкие, редкие, с обрывами
  float r1=g2n(vec2(b.z*1.7+3.,b.y*95.+b.z*11.)),r2=g2n(vec2(b.z*2.9+b.x*3.,b.y*130.-b.z*23.));
  g2S=(smoothstep(.90,.96,r1)*step(.60,g2n(f*1.9+2.))+smoothstep(.93,.97,r2)*step(.66,g2n(f*2.6+7.)))*(1.-wheel)*(1.-g2D)*.6;
@@ -161,7 +162,7 @@ export function buildMaterials2(ctx){
   const px=(r,g,b,srgb)=>{const t=new THREE.DataTexture(new Uint8Array([r,g,b,255]),1,1);if(srgb)t.colorSpace=THREE.SRGBColorSpace;t.needsUpdate=true;return t;};
   const U={brick:{value:px(97,59,29,1)},wall:{value:px(141,134,112,1)},pav:{value:px(127,117,102,1)},pavN:{value:px(128,128,255)},pavA:{value:px(255,215,0)},asR:{value:px(200,200,200)}};
   const win={get value(){return winK();}};
-  let on=false,loaded=false;const mats=new Set(),done=new WeakSet();
+  let on=false,loaded=false;const mats=new Set(),bodies=new Set(),done=new WeakSet();
   /* обёртка материала: выключено — прежний код и прежний ключ программы */
   /* uniforms добавляются всегда: Three.js при возврате к готовой программе берёт набор последней сборки */
   const patch=(m,kind,un,fn)=>{if(!m||done.has(m))return;done.add(m);mats.add(m);const prev=m.onBeforeCompile,key=m.customProgramCacheKey;
@@ -218,16 +219,16 @@ vG2P=(modelMatrix*g2w).xyz;}`);}
 
   /* транспорт: координаты кузова пишутся в вершины один раз на геометрию */
   const inv=new THREE.Matrix4(),mx=new THREE.Matrix4(),v=new THREE.Vector3();
-  function vehicle(root,parts,wheels,top){root.updateMatrixWorld(true);inv.copy(root.matrixWorld).invert();const ws=new Set(wheels||[]);
+  function vehicle(root,parts,wheels,top,amt=1){root.updateMatrixWorld(true);inv.copy(root.matrixWorld).invert();const ws=new Set(wheels||[]);
     for(const part of parts)part&&part.traverse(o=>{if(!o.isMesh||o.isSkinnedMesh||Array.isArray(o.material)||!o.material.isMeshStandardMaterial)return;
       const m=o.material;if(m.transparent||/lamp|lens/i.test(m.name))return;const g=o.geometry;
       if(!g.attributes.aG2){let wheel=false;for(let p=o;p&&p!==root;p=p.parent)if(ws.has(p))wheel=true;
         const P=g.attributes.position,a=new Float32Array(P.count*4);mx.multiplyMatrices(inv,o.matrixWorld);
         for(let i=0;i<P.count;i++){v.fromBufferAttribute(P,i);if(!wheel)v.applyMatrix4(mx);a[i*4]=v.x;a[i*4+1]=v.y;a[i*4+2]=v.z;a[i*4+3]=wheel?2:1;}
         g.setAttribute('aG2',new THREE.BufferAttribute(a,4));}
-      patch(m,'body',{uTop:{value:top}},sh=>{
+      bodies.add(m);patch(m,'body',{uTop:{value:top},uAmt:{value:amt}},sh=>{
         sh.vertexShader='attribute vec4 aG2;varying vec4 vG2B;\n'+once(sh.vertexShader,'#include <begin_vertex>','#include <begin_vertex>\nvG2B=aG2;');
-        frag(sh,'varying vec4 vG2B;uniform float uTop;\n');swap(sh,'#include <color_fragment>',BODY_MAP);
+        frag(sh,'varying vec4 vG2B;uniform float uTop,uAmt;\n');swap(sh,'#include <color_fragment>',BODY_MAP);
         swap(sh,'#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(mix(roughnessFactor,.95,g2D),.62,g2S);');
         swap(sh,'#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\nmetalnessFactor*=1.-.85*g2D;');});});}
 
@@ -242,4 +243,4 @@ vG2P=(modelMatrix*g2w).xyz;}`);}
     L('red_bricks_04_diff','brick',true);L('concrete_wall_008_diff','wall',true);L('asphalt_rough','asR');
     L('concrete_pavement_diff','pav',true);L('concrete_pavement_nor','pavN');L('concrete_pavement_arm','pavA');}
   const rad=moon?moon.shadow.radius:1;
-  return {mats,ao,vehicle,get on(){return on;},setOn(v){if(v===on)return;on=v;if(v)load();for(const m of mats)m.needsUpdate=true;if(ao)ao.visible=v;if(moon)moon.shadow.radius=v?2.2:rad;}};}
+  return {mats,bodies,ao,vehicle,get on(){return on;},setOn(v){if(v===on)return;on=v;if(v)load();for(const m of mats)m.needsUpdate=true;if(ao)ao.visible=v;if(moon)moon.shadow.radius=v?2.2:rad;}};}

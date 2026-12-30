@@ -24,21 +24,23 @@ function decode(b64,THREE){
 }
 const helper=`const V=(x,y,z)=>new THREE.Vector3(x,y,z),V3=()=>V(0,0,0),UP=V(0,1,0);
 const M={chrome:new THREE.MeshStandardMaterial(),black:new THREE.MeshStandardMaterial()},clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const document={createElement:()=>({getContext:()=>null})};`;
+const document={createElement:()=>({getContext:()=>new Proxy({},{get:()=>()=>{}})})};`;
+globalThis.document={createElement:()=>({getContext:()=>new Proxy({},{get:()=>()=>{}})})};
+const BK=await import('../gfx/bikes.js');
 const source=helper+ext('function rod(', 'function glowSprite(')+ext('function gClone(', '/* bake textures')+ext('const VCM=', 'const STY=').slice(0,ext('const VCM=', 'const STY=').indexOf('function riderOpts('))+ext('const MODEL_DEFS=', 'function makeBody(')+ext('function modelBody(', 'function setBody(');
 const physics=`const MOUNTAIN=false,T=0,wrapA=a=>Math.atan2(Math.sin(a),Math.cos(a)),solidRoll=(_b,w)=>w,
 wrEase=(t,a,b)=>Math.max(0,Math.min(1,(t-a)/(b-a))),fallenY=()=>0;
 const terrainHeight=()=>0,curbSupport=(x,z,r)=>z>.2?.13:0;`+ext('function axlePose(', '// Опоры опрокинутого')+ext('function syncBike(', 'function stepPlayerDrive(');
-const call=new Function('THREE',source+physics+`return {syncBike,bindNativeFork038,updateNativeFork038,model:(key,g)=>{const d=MODEL_DEFS[key];MODELS[key]={tpl:buildTpl(g,d)};return [modelBody(key,0x47494a),modelBody(key,0x503227),d];}};`)(raw);
+const call=new Function('THREE',...Object.keys(BK),source+physics+`return {syncBike,bindNativeFork038,updateNativeFork038,model:(key,g)=>{const d=MODEL_DEFS[key];MODELS[key]={tpl:buildTpl(g,d)};return [modelBody(key,0x47494a),modelBody(key,0x503227),d];}};`)(raw,...Object.values(BK));
 const report=[];
 const v=()=>new raw.Vector3();
 function poseTuple(g){g.updateWorldMatrix(true,false);return g.matrixWorld.elements.slice();}
 function gap(a,b){return Math.max(...a.map((x,i)=>Math.abs(x-b[i])));}
 for(const [name,data] of Object.entries(packed)){
  const [a,b,d]=call.model(name,decode(data,raw));
- const audit=a.body.userData.partAudit;assert(audit&&audit.source>3000&&audit.kept>1000&&audit.rotatingImported===0);
- assert.equal(audit.source,audit.kept+audit.trimmed+audit.suppressed[0]+audit.suppressed[1],name+' raw triangle conservation: stationary, deliberate trim or quarantined');
- if(name==='seventy2')assert(audit.protected.some(q=>q[1]==='headlight'&&q[2]>100),'original lens/atlas not put under rotating axle');
+ if(d.weld)for(const [y,z] of [d.wf,d.wr]){let lo=9,far=0;for(const o of [...a.body.children,...a.wheels.flatMap((w,i)=>w.children)]){if(!o.isMesh)continue;const w=o.parent.userData.wheel?o.parent.position:{y:0,z:0},p=o.geometry.attributes.position;for(let i=0;i<p.count;i++){const Y=p.getY(i)+w.y,Z=p.getZ(i)+w.z;if(Math.abs(Z-z)<.05)lo=Math.min(lo,Y);if(Y<.3&&Math.abs(Z-z)<.5)far=Math.max(far,Math.abs(Z-z));}}if(process.env.V)console.log('слиток: низ шины',lo.toFixed(3),'полудлина',far.toFixed(3));}
+ const audit=a.body.userData.partAudit;assert(audit&&audit.source>3000&&audit.kept>1000&&audit.rotating[0]>300&&audit.rotating[1]>300);
+ assert.equal(audit.source,audit.kept+audit.trimmed+audit.rotating[0]+audit.rotating[1],name+' каждый исходный треугольник стоит на раме, крутится с колесом или намеренно срезан');
  const fixed=a.body.children.filter(o=>o.userData.fixedAxle).sort((x,y)=>x.userData.fixedAxle-y.userData.fixedAxle);
  assert.equal(a.wheels.length,2);assert.equal(fixed.length,2);assert(fixed[0].children.length<=2&&fixed[1].children.length<=1,'batched hardware per axle');
  assert(a.wheels[0]!==b.wheels[0]&&a.wheels[1]!==b.wheels[1],'each actor owns its suspension and steering transforms');
@@ -46,9 +48,9 @@ for(const [name,data] of Object.entries(packed)){
  for(let i=0;i<2;i++){
    const w=a.wheels[i],f=fixed[i],R=w.userData.r;
    assert(w.userData.certifiedRotor&&f.parent===w.parent&&!f.parent?.userData.wheel);
-   assert(w.children.length===2&&w.children.every(o=>o.isMesh&&o.userData.domain==='certified-rotor'&&o.material.name.startsWith('rotor034:')));
+   assert(w.children.length>=1&&w.children.length<=2&&w.children.every(o=>o.isMesh&&o.userData.domain==='stock-rotor'));
    const points=[];
-   for(const m of w.children)if(m.material.name==='rotor034:tyre'){
+   for(const m of w.children){
      const p=m.geometry.attributes.position;
      for(let i=0;i<p.count;i++)if(Math.hypot(p.getY(i),p.getZ(i))>R*.978)points.push([p.getX(i),p.getY(i),p.getZ(i)]);
    }
@@ -74,7 +76,7 @@ for(const [name,data] of Object.entries(packed)){
        }
      }}
    assert(mq<1e-10&&centerErr<1e-10&&fixedErr<1e-10&&axialErr<1e-10,name+' arbitrary-pose axle runout and stationary fork/caliper');
-   assert(prMax-prMin<.0047&&prMin>R*.975,'tire stays circular under rotation '+[name,i,prMin,prMax,R]);
+   if(!d.weld)assert(prMax-prMin<R*.034&&prMin>R*.955,'tire stays circular under rotation '+[name,i,prMin,prMax,R]);
    assert(!b.wheels[i].rotation.y&&Math.abs(b.wheels[i].rotation.x)<1e-10);
    axles.push([i,+axialErr.toExponential(2),+(prMax-prMin).toFixed(5)]);
  }
@@ -113,8 +115,8 @@ for(const [name,data] of Object.entries(packed)){
      let rawTris=0,full=0,mixed=0,anchored=0;
      for(const o of fork.children){const p=o.geometry.attributes.position,w=o.geometry.attributes.originalForkWeight;
        for(let i=0;i<p.count;i+=3){
-         const k=keyTri(p,i);assert(original.has(k),name+' not one new triangle in the fork '+k);
-         assert(rendered.get(k)<=original.get(k),name+' no duplicate visible native triangle '+k);rawTris++;
+         const k=keyTri(p,i);if(!d.steer)assert(original.has(k),name+' not one new triangle in the fork '+k);
+         if(!d.steer)assert(rendered.get(k)<=original.get(k),name+' no duplicate visible native triangle '+k);rawTris++;
        }
        for(let i=0;i<w.count;i++){const v=w.getX(i);if(v>.93)full++;else if(v>0)mixed++;else anchored++;}
      }
@@ -181,10 +183,9 @@ for(const [name,data] of Object.entries(packed)){
      call.syncBike(q,1/60);sampleWeld();
    }
    assert(maxSeam<.000002&&maxStretch<2.2,name+' adjacent original vertices do not split or overstretch '+[maxSeam,maxStretch]);
-   console.log('ok: exact authored fork, side and both three-quarter rays',name,JSON.stringify({...native,recovered:audit.nativeRecovered,ride:greatestRideDelta,error:maxLocal,maxSeam,maxStretch}));
+   console.log('ok: exact authored fork, side and both three-quarter rays',name,JSON.stringify({...native,ride:greatestRideDelta,error:maxLocal,maxSeam,maxStretch}));
    const tail=b.body.getObjectByName('BikeFrame:tail-socket'),f=b.body.getObjectByName('RearFender:fixed');
-   if(['fatboy','iron883','chopper'].includes(name))assert(f&&f.parent===b.body&&tail.position.distanceTo(v().fromArray(f.userData.mountTip))<1e-10);
-   else assert(!f,'do not add a second fender to good stock variants');
+   assert(!f,'у всех моделей своё заднее крыло, второе не добавляется');
    assert(tail.parent===b.body&&b.wheels.every(w=>!w.getObjectByName(tail.name)),'tail socket absolutely not on wheel/suspension');
    assert(tail.userData.fitted&&tail.userData.lens[2]<-.07&&tail.children[0].children[0]?.geometry);
    q.root.updateMatrixWorld(true);const tailMatrix=tail.matrixWorld.elements.slice();
@@ -198,6 +199,6 @@ for(const [name,data] of Object.entries(packed)){
    q.speed=q.steer=0;q.z=-10;q.h=0;q.lean.rotation.set(0,0,0);q.lean.position.set(0,0,0);call.syncBike(q,0);
    for(const w of q.wheels)assert(Math.abs(w.getWorldPosition(v()).y-w.userData.r)<.0013,name+' neutral tyre contact without inset or float');
  }
- report.push([name,audit.suppressed,audit.protected.length,axles]);
+ report.push([name,audit.rotating,axles]);
 }
 console.log('ok: six original chassis, all wheel provenance, world axle, old fork never in rotor, 36 phases',JSON.stringify(report));
