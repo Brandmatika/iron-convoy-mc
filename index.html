@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Iron Convoy MC — 0.44</title>
+<title>Iron Convoy MC — 0.45</title>
 <meta name="claude:search" content="Браузерная 3D-игра про мотоклуб: игрок ведёт колонну чопперов, бэггеров и круизеров по ночному городу, собирает байкеров-одиночек, держит строй и отстреливается от враждебного клуба Black Vultures. Есть трафик, сбиваемые фонари, бонусы, задания, погони и сохранение в гараже клубхауса. Похоже на аркадный байкерский экшен в духе GTA.">
 <style>
 /* VOICE: ночной байкерский клуб, грубо и тепло
@@ -170,7 +170,7 @@ body.mob #mHand{right:168px;bottom:120px;width:56px;height:56px;border:2px solid
 </style>
 <div id="loader"><div>IRON CONVOY<small id="ldtxt">Загружаю 3D-модели…</small><div class="ldb"><button id="ldRe">Обновить страницу</button><button id="ldGo">Играть так</button></div></div></div>
 <div id="intro"><div class="card">
-  <h1>IRON CONVOY<span>версия 0.44 · колонна против Black Vultures</span></h1>
+  <h1>IRON CONVOY<span>версия 0.45 · колонна против Black Vultures</span></h1>
   <p>Собирай одиночек, держи строй и выполняй задания. Black Vultures патрулируют город и охраняют свой клубхаус. Авария рассыпает колонну: если быстро не собрать строй, кто-то потеряется в городе. Машину перед собой можно расстрелять. Прогресс сохраняется, только если колонна заехала в гараж клубхауса целой.</p>
   <p id="visualLoad" hidden></p><div class="btns"><button class="main" id="bCont" style="display:none">Продолжить</button><button id="bNew">Новая игра</button><button id="bRace">Гонка по трассе</button><button id="bMountain">Горный перевал</button></div>
   <small id="mload">Загружаю 3D-модели байков…</small>
@@ -224,6 +224,8 @@ import {buildMaterials2} from './gfx/materials2.js';
 import {buildNight4} from './gfx/night4.js';
 import {buildReflect3} from './gfx/reflect3.js';
 import {buildStorm5} from './gfx/storm5.js';
+import {buildNature6,vnoise} from './gfx/nature6.js';
+import {buildWater6} from './gfx/water6.js';
 import {wheelParts,straightenFront,bikeMaterial,bikeTune,softSpec} from './gfx/bikes.js';
 const THREE=Object.assign({},T,{GLTFLoader,SkeletonUtils,EffectComposer,RenderPass,ShaderPass,UnrealBloomPass});
 THREE.ColorManagement.enabled=false; // keep r128 colour behaviour for this step
@@ -280,15 +282,21 @@ const FOGC=new THREE.Color(FOG).convertSRGBToLinear();scene.fog=new THREE.FogExp
 scene.background=FOGC.clone();
 const camera=new THREE.PerspectiveCamera(60,1,0.1,900);
 let composer=null;
-if(POST)try{composer=new THREE.EffectComposer(renderer);composer.addPass(new THREE.RenderPass(scene,camera));
+if(POST)try{composer=new THREE.EffectComposer(renderer);composer.renderTarget1.samples=composer.renderTarget2.samples=4;composer.addPass(new THREE.RenderPass(scene,camera));
   composer.addPass(new THREE.UnrealBloomPass(new THREE.Vector2(innerWidth/2,innerHeight/2),.3,.45,1.7));
-  composer.addPass(new THREE.ShaderPass({uniforms:{tDiffuse:{value:null},exposure:{value:1.25},uLens:{value:0},uLensT:{value:0},uAsp:{value:1.6}},
+  composer.addPass(new THREE.ShaderPass({uniforms:{tDiffuse:{value:null},exposure:{value:1.25},uLens:{value:0},uLensT:{value:0},uAsp:{value:1.6},uG6:{value:0},uSpd:{value:0}},
     vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
-    fragmentShader:'uniform sampler2D tDiffuse;uniform float exposure,uLens,uLensT,uAsp;varying vec2 vUv;float lh(vec2 p){return fract(sin(dot(p,vec2(41.7,289.3)))*43758.5);}'+
+    fragmentShader:'uniform sampler2D tDiffuse;uniform float exposure,uLens,uLensT,uAsp,uG6,uSpd;varying vec2 vUv;float lh(vec2 p){return fract(sin(dot(p,vec2(41.7,289.3)))*43758.5);}'+
       // редкие капли на стекле: каждая появляется, медленно сползает и высыхает
       'vec2 lens(vec2 u){vec2 g=vec2(u.x*uAsp,u.y)*4.5,c=floor(g),f=fract(g);float h=lh(c),t=uLensT*(.07+.06*h)+h*9.,n=floor(t),k=fract(t);if(lh(c+n*3.1)>uLens*.18)return vec2(0.);vec2 q=vec2(.3)+.4*vec2(lh(c+n),lh(c+n+5.))-vec2(0.,k*k*.14);float R=.045+.07*lh(c+n+9.);vec2 d=(f-q)*vec2(1.,.82);float l=length(d);return l<R?-d*(1.-l/R*.35)*.42*smoothstep(0.,.06,k)*smoothstep(1.,.7,k):vec2(0.);}'+
       'vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}'+
-      'void main(){vec2 uv=vUv;if(uLens>.01)uv+=lens(vUv);vec3 c=aces(texture2D(tDiffuse,uv).rgb*exposure);c=pow(c,vec3(1./2.2));float l=dot(c,vec3(.299,.587,.114));'+
+      'void main(){vec2 uv=vUv;if(uLens>.01)uv+=lens(vUv);vec2 q=vUv-.5;float e=dot(q,q);vec3 h=texture2D(tDiffuse,uv).rgb;'+
+      // ступень 6: смаз к краям на скорости и едва заметное расхождение цвета
+      'if(uG6>.5){vec2 k=q*e*.0085;h.r=texture2D(tDiffuse,uv-k).r;h.b=texture2D(tDiffuse,uv+k).b;float b=uSpd*smoothstep(.05,.30,e);if(b>.01){vec3 s=h;for(int i=1;i<6;i++)s+=texture2D(tDiffuse,uv-q*b*float(i)*.011).rgb;h=s/6.;}}'+
+      'vec3 c=aces(h*exposure);c=pow(c,vec3(1./2.2));float l=dot(c,vec3(.299,.587,.114));'+
+      'if(uG6>.5){c=mix(c,c*c*(3.-2.*c),.34);l=dot(c,vec3(.299,.587,.114));float sa=max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b));c=mix(vec3(l),c,1.05+.22*(1.-sa));'+
+      'c+=vec3(-.016,.006,.022)*(1.-smoothstep(.0,.42,l));c*=mix(vec3(1.),vec3(1.055,1.005,.925),smoothstep(.38,.95,l));c=c*.985+.008;'+
+      'c*=mix(.70,1.,1.-smoothstep(.12,.52,e));float n=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));c+=(n-.5)*.014*(1.-l);gl_FragColor=vec4(c,1.);return;}'+
       'c=mix(vec3(l),c,1.05);c*=mix(vec3(.92,.97,1.08),vec3(1.06,1.,.92),smoothstep(.2,.8,l));c=(c-.5)*1.08+.5;'+
       'float v=1.-smoothstep(.3,.95,length(vUv-.5));c*=mix(.5,1.,v);gl_FragColor=vec4(c,1.);}'}));}
 catch(e){DRAW.post=false;DRAW.last='post-init';composer=null;renderer.toneMapping=THREE.ACESFilmicToneMapping;console.warn('3D: post-init fallback',e);}
@@ -1174,26 +1182,33 @@ function setPatch(b,tex){b.patchMat.map=b.patchMat.emissiveMap=tex;b.patchMat.ne
 /* HDRI sky (Poly Haven: cobblestone_street_night for the city, clarens_night_02 for the highway), converted to LDR equirect */
 /* ===== смена дня и ночи ===== */
 // Круг суток DAYLEN секунд: ночь → рассвет → день → закат. Небо — сфера с шейдером, смешивает ночное небо (sky_race) и закатное (sky_victoria_sunset);
-// днём то же sky_race на полной яркости. Отражения: ночь — sky_city (в #race — sky_race), рассвет/закат — victoria, день — schadowplatz.
+// днём то же — небо из шейдера: синева, солнце, плывущие облака (0.45; раньше была панорама площади, и в небе стояли дома). Отражения: ночь — sky_city (в #race — sky_race), рассвет/закат — victoria, день — снимок того же неба.
 const DAYLEN=540;
-const DN={u:BENCH?0:.12,run:!BENCH,skyK:0,env:{},envCur:null,lamp:1,win:1,heads:[],pools:[],lx:47,ly:77,lz:-44,fogN:null,last:{}};
+const DN={u:BENCH?0:MOUNTAIN?.285:.12,run:!BENCH,skyK:0,env:{},envCur:null,lamp:1,win:1,heads:[],pools:[],lx:47,ly:77,lz:-44,fogN:null,last:{}};
 const DNK=[[0,'n'],[.2,'n'],[.27,'s'],[.34,'d'],[.66,'d'],[.73,'s'],[.8,'n'],[1,'n']]; // u — доля суток (0 — полночь)
 const DNP={ // hs/hg/hi — небо/земля/сила HemisphereLight, mc/mi — луна или солнце, fc/fi — заполняющий свет, fog/fd — туман, si — яркость неба,
             // sk — доля закатного неба, dw — доля дневного направления света, ex — экспозиция, bt — порог bloom, lamp — фонари, win — окна, ei — сила отражений
   n:{hs:0x7a84b8,hg:0x3a2a1e,hi:.6,mc:0xb4c0ff,mi:1,fc:0xff9a5a,fi:.12,fog:null,fd:.0075,si:RACE?.32:.22,sk:0,dw:0,ex:1.25,bt:1.7,lamp:1,win:1,ei:RACE?.55:.45},
-  s:{hs:0xd0a090,hg:0x4a3326,hi:.75,mc:0xffa868,mi:1.3,fc:0xff7a48,fi:.3,fog:0x8a6a6c,fd:.006,si:.55,sk:1,dw:.5,ex:1.05,bt:2.1,lamp:.6,win:.6,ei:.5},
-  d:{hs:0xc4d6ff,hg:0x6b5a48,hi:1.1,mc:0xfff0dc,mi:2.2,fc:0xcfe0ff,fi:.3,fog:0xa9b8c8,fd:.0042,si:1,sk:0,dw:1,ex:.9,bt:2.8,lamp:0,win:.1,ei:.7}};
+  s:{hs:0xd0a090,hg:0x4a3326,hi:.75,mc:0xffa868,mi:1.3,fc:0xff7a48,fi:.3,fog:0x8a6a6c,fd:.0046,si:.55,sk:1,dw:.5,ex:.9,bt:2.1,lamp:.6,win:.6,ei:.5},
+  d:{hs:0xc4d6ff,hg:0x6b5a48,hi:1.12,mc:0xfff0dc,mi:1.95,fc:0xcfe0ff,fi:.3,fog:0xa9b8c8,fd:.0032,si:1,sk:0,dw:1,ex:.74,bt:2.8,lamp:0,win:.1,ei:.7}};
 for(const k in DNP)for(const c of ['hs','hg','mc','fc','fog'])if(DNP[k][c]!==null)DNP[k][c]=new THREE.Color(DNP[k][c]);
+DNP.d.fog.setRGB(.43,.56,.69);DNP.s.fog.setRGB(.50,.33,.27);if(MOUNTAIN)for(const k in DNP)DNP[k].fd*=.62; // дымка: раньше день и закат выбеливали всё вдали
 const SKYD=new THREE.Mesh(new THREE.SphereGeometry(500,48,24),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,
-  uniforms:{tN:{value:null},tS:{value:null},tD:{value:null},day:{value:0},si:{value:0},sk:{value:0},gr:{value:0},rot:{value:RACE?0:1.2},fogC:{value:new THREE.Color()}},
+  uniforms:{tN:{value:null},tS:{value:null},sunD:{value:new THREE.Vector3(0,1,0)},uT:{value:0},uEnv:{value:0},day:{value:0},si:{value:0},sk:{value:0},gr:{value:0},rot:{value:RACE?0:1.2},fogC:{value:new THREE.Color()}},
   vertexShader:'varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader:'uniform sampler2D tN,tS,tD;uniform float si,sk,gr,rot,day;uniform vec3 fogC;varying vec3 vD;'+
+  fragmentShader:'uniform sampler2D tN,tS;uniform float si,sk,gr,rot,day,uT,uEnv;uniform vec3 fogC,sunD;varying vec3 vD;'+
     'vec2 eq(vec3 d,float r){float c=cos(r),s=sin(r);d=vec3(c*d.x+s*d.z,d.y,-s*d.x+c*d.z);return vec2(atan(d.z,d.x)*.1591549+.5,asin(clamp(d.y,-1.,1.))*.3183099+.5);}'+
-    'void main(){vec3 d=normalize(vD);vec3 c=texture2D(tN,eq(d,rot)).rgb*si;'+
+    'float sh(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}float sn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(sh(i),sh(i+vec2(1,0)),f.x),mix(sh(i+vec2(0,1)),sh(i+1.),f.x),f.y);}'+
+    'float cl(vec2 p){return sn(p)*.5+sn(p*2.03+3.1)*.26+sn(p*4.1+1.7)*.14+sn(p*8.3)*.07+sn(p*16.7)*.035;}'+
+    'vec3 daySky(vec3 d){float y=max(d.y,0.),m=max(dot(d,sunD),0.);vec3 c=mix(vec3(.46,.62,.78),vec3(.085,.235,.54),pow(y,.52));c+=vec3(1.,.86,.62)*(pow(m,6.)*.10+pow(m,60.)*.16);'+
+      'float w=0.,l=1.;if(y>.015){vec2 p=d.xz/(y+.16)*1.15+vec2(uT*.006,uT*.0035);float a=cl(p),b=cl(p+sunD.xz*.16);w=smoothstep(.50,.72,a)*smoothstep(.02,.22,y);l=clamp(1.+(a-b)*3.4,.55,1.25);}'+
+      'c=mix(c,mix(vec3(.56,.63,.72),vec3(1.02,.99,.94),l*.8)*.92,w*.88);return c+vec3(3.2,2.9,2.3)*smoothstep(.99955,.9998,m)*(1.-w);}'+
+    'void main(){vec3 d=normalize(vD);float y0=d.y;d=normalize(vec3(d.x,max(d.y,.075),d.z));vec3 c=texture2D(tN,eq(d,rot)).rgb*si;'+ // ниже — холмы и земля панорам, их не показываем
+
     // у закатной панорамы слева холм — берём только правую половину (море и солнце), отражённую по кругу
-    'if(sk>.001){vec2 q=eq(d,rot+1.3);q.x=.52+.46*(1.-abs(2.*q.x-1.));c=mix(c,texture2D(tS,q).rgb*.85,sk);}'+
-    'if(day>.01){vec3 lightSky=texture2D(tD,eq(d,rot+.7)).rgb;c=mix(c,lightSky*.86,smoothstep(.025,.46,d.y)*day);}' +
-    'c=mix(c,fogC,(1.-smoothstep(-.03,.16,d.y))*.6);c=mix(c,fogC*1.15,gr*.7);gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'}));
+    'if(sk>.001){vec2 q=eq(d,rot+1.3);q.x=.54+.42*(1.-abs(2.*q.x-1.));vec3 e=texture2D(tS,q).rgb*.85;e+=vec3(.95,.40,.13)*pow(1.-max(d.y,0.),7.)*.34;c=mix(c,e,sk);}'+
+    'if(day>.01)c=mix(c,daySky(normalize(vec3(d.x,max(y0,0.),d.z))),day);'+
+    'c=mix(c,fogC,(1.-smoothstep(-.01,.15,y0))*mix(.93,.55,uEnv));c=mix(c,fogC*1.15,gr*.7);if(uEnv>.5&&y0<0.)c=mix(c,vec3(.20,.19,.17),smoothstep(0.,-.12,y0));gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'}));
 SKYD.frustumCulled=false;SKYD.renderOrder=-1000;SKYD.visible=false;scene.add(SKYD);
 {const TL=new THREE.TextureLoader(),prep=t=>{t.mapping=THREE.EquirectangularReflectionMapping;t.colorSpace=THREE.SRGBColorSpace;return t;},
   noMip=t=>{t.generateMipmaps=false;t.minFilter=THREE.LinearFilter;return t;}, // без мипмапов нет шва на стыке панорамы
@@ -1203,7 +1218,9 @@ SKYD.frustumCulled=false;SKYD.renderOrder=-1000;SKYD.visible=false;scene.add(SKY
     if(SKYM)SKYM.visible=false;SKYD.visible=true;scene.background=null;});
   if(!RACE)visualTexture(TL,'m/sky_city.webp',t=>{prep(t);DN.env.n=pmrem(t);if(!DN.envCur||DN.envCur==='n'){scene.environment=DN.env.n;DN.envCur='n';}scene.environmentIntensity=.45;});
   visualTexture(TL,'m/sky_victoria_sunset.webp',t=>{prep(noMip(t));SKYD.material.uniforms.tS.value=t;DN.env.s=pmrem(t);});
-  visualTexture(TL,'m/sky_schadowplatz.webp',t=>{prep(t);SKYD.material.uniforms.tD.value=t;DN.env.d=pmrem(t);});}
+  // отражения днём — с самого неба, без чужой площади
+  try{const m=SKYD.material.clone();m.uniforms.day.value=1;m.uniforms.uEnv.value=1;m.uniforms.sunD.value.set(.35,.75,-.4).normalize();m.uniforms.fogC.value.setRGB(.52,.62,.72);
+    const sc=new THREE.Scene();sc.add(new THREE.Mesh(new THREE.SphereGeometry(10,32,16),m));const pm=new THREE.PMREMGenerator(renderer);DN.env.d=pm.fromScene(sc,0,.1,40).texture;pm.dispose();}catch(e){console.warn('дневные отражения',e);}}
 DN.fogN=scene.fog.color.clone();
 const dnC=new THREE.Color(),dnF=new THREE.Color();
 function updDayNight(dt){
@@ -1214,13 +1231,13 @@ function updDayNight(dt){
   col('hs',hemi.color);col('hg',hemi.groundColor);hemi.intensity=f('hi')*LPI;
   col('mc',moon.color);moon.intensity=f('mi')*LPI;col('fc',sun.color);sun.intensity=f('fi')*LPI;
   col('fog',scene.fog.color);scene.fog.density=f('fd');
-  DN.skyK=Math.min(1,DN.skyK+dt/1.5);const U=SKYD.material.uniforms;U.si.value=f('si')*DN.skyK;U.sk.value=U.tS.value?f('sk'):0;U.fogC.value.copy(scene.fog.color);SKYD.position.copy(camera.position);
-  SKYD.material.uniforms.day.value=DN.env.d?Math.max(0,f('dw')*2-1):0;const ex=f('ex');if(composer){const P=composer.passes;if(P[2]&&P[2].uniforms)P[2].uniforms.exposure.value=ex;if(P[1]){P[1].threshold=f('bt');if(P[1].highPassUniforms)P[1].highPassUniforms.luminosityThreshold.value=P[1].threshold;}}else renderer.toneMappingExposure=ex*.92;
+  DN.skyK=Math.min(1,DN.skyK+dt/1.5);const U=SKYD.material.uniforms;U.si.value=f('si')*DN.skyK;U.sk.value=U.tS.value?f('sk'):0;U.fogC.value.copy(scene.fog.color);SKYD.position.copy(camera.position);U.uT.value=T;U.sunD.value.set(DN.lx,DN.ly,DN.lz).normalize();
+  SKYD.material.uniforms.day.value=DN.env.d?Math.max(0,f('dw')*2-1):0;const ex=f('ex');if(composer){const P=composer.passes;if(P[2]&&P[2].uniforms){const Q=P[2].uniforms;Q.exposure.value=ex;Q.uG6.value=GFX.stage>=6?1:0;Q.uSpd.value=clamp((Math.abs((DRIVE.car||player)?.speed||0)-14)/26,0,1);}if(P[1]){P[1].threshold=f('bt');if(P[1].highPassUniforms)P[1].highPassUniforms.luminosityThreshold.value=P[1].threshold;}}else renderer.toneMappingExposure=ex*.92;
   // направление основного света: ночью луна сверху-сбоку, днём солнце идёт по дуге с востока на запад
   const dw=f('dw'),ang=clamp((u-.25)/.5,0,1)*Math.PI,sx=-Math.cos(ang)*75,sy=Math.max(Math.sin(ang),.45)*90;
-  DN.lx=47+(sx-47)*dw;DN.ly=77+(sy-77)*dw;DN.lz=-44+(-35+44)*dw;
+  DN.lx=47+(sx-47)*dw;DN.ly=(77+(sy-77)*dw)*(MOUNTAIN?1-.45*Math.sin(Math.PI*clamp(dw,0,1)):1);DN.lz=-44+(-35+44)*dw;
   const ph=k<.5?DNK[i][1]:DNK[i+1][1];if(DN.env[ph]&&DN.envCur!==ph){scene.environment=DN.env[ph];DN.envCur=ph;}if(DN.envCur)scene.environmentIntensity=f('ei');
-  DN.lamp=f('lamp');DN.win=f('win');
+  DN.lamp=f('lamp');DN.win=f('win');if(typeof SKYLW!=='undefined')SKYLW.value.set(clamp(f('hi')*1.55-.85,0,1),DN.win);
   if(Math.abs(DN.lamp-(DN.last.lamp??-1))>.004){DN.last.lamp=DN.lamp;const L=DN.lamp;dnC.setRGB(.5+1.2*L,.48+.82*L,.45+.35*L);
     for(const m of DN.heads)m.color.copy(dnC);for(const m of DN.pools)m.opacity=.1*L;}
   if(Math.abs(DN.win-(DN.last.win??-1))>.004){DN.last.win=DN.win;for(const m of FACM.values())m.emissiveIntensity=1.25*DN.win;for(const m of FACMD.values())m.emissiveIntensity=.7*DN.win;}}
@@ -1256,7 +1273,7 @@ const SPRAY=(()=>{const N=420,pos=new Float32Array(N*3),al=new Float32Array(N),s
   const P=new THREE.Points(g,m);P.frustumCulled=false;P.renderOrder=4;scene.add(P);return {P,N,pos,al,sz,vel,life,max,i:0};})();
 function sprayAt(x,z,h,sp){const S=SPRAY,i=S.i;S.i=(i+1)%S.N;const bx=x-Math.sin(h)*1.15,bz=z-Math.cos(h)*1.15;
   S.pos[i*3]=bx+rnd(-.12,.12);S.pos[i*3+1]=.12;S.pos[i*3+2]=bz+rnd(-.12,.12);
-  S.vel[i*3]=-Math.sin(h)*sp*.12+rnd(-.6,.6);S.vel[i*3+1]=rnd(1.2,2.4);S.vel[i*3+2]=-Math.cos(h)*sp*.12+rnd(-.6,.6);S.life[i]=S.max[i]=rnd(.35,.6);S.sz[i]=rnd(.25,.4);}
+  S.vel[i*3]=-Math.sin(h)*sp*.12+rnd(-.6,.6);S.vel[i*3+1]=rnd(1.2,2.4);S.vel[i*3+2]=-Math.cos(h)*sp*.12+rnd(-.6,.6);S.life[i]=S.max[i]=rnd(.35,.6);S.sz[i]=rnd(.07,.15);}
 let rainSnd=null;
 function rainSound(){if(rainSnd||!audio)return rainSnd;try{const ac=audio.ac,b=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate),d=b.getChannelData(0);let l=0;for(let i=0;i<d.length;i++){l=l*.6+(Math.random()*2-1)*.4;d[i]=l;}
   const src=ac.createBufferSource();src.buffer=b;src.loop=true;const hp=ac.createBiquadFilter();hp.type='highpass';hp.frequency.value=900;const g=ac.createGain();g.gain.value=0;
@@ -1273,10 +1290,10 @@ function updWeather(dt){
   SKYD.material.uniforms.gr.value=r;
   const R=RAIN.material.uniforms;RAIN.visible=r>.01;R.uRain.value=r;R.uT.value=T;R.uCam.value.copy(camera.position);R.uCol.value.setRGB(.42+.5*day,.45+.52*day,.52+.5*day);
   // брызги
-  const S=SPRAY;if(WX.wet>.25){WX.spray-=dt;if(WX.spray<=0){WX.spray=.045;const cp=camera.position;let n=0;
-    for(const b of BIKES){if(n>=8)break;if(!b.root.visible||Math.abs(b.speed)<5)continue;if((b.x-cp.x)**2+(b.z-cp.z)**2>45*45)continue;n++;sprayAt(b.x,b.z,b.h,Math.abs(b.speed));if(GFX.stage>=5&&n<5)sprayAt(b.x,b.z,b.h,Math.abs(b.speed)*1.3);}}}
+  const S=SPRAY;if(WX.wet>.45){WX.spray-=dt;if(WX.spray<=0){WX.spray=.02;const cp=camera.position;let n=0;
+    for(const b of BIKES){if(n>=8)break;if(!b.root.visible||Math.abs(b.speed)<5)continue;if((b.x-cp.x)**2+(b.z-cp.z)**2>45*45)continue;n++;sprayAt(b.x,b.z,b.h,Math.abs(b.speed));}}}
   let any=false;for(let i=0;i<S.N;i++){if(S.life[i]<=0){S.al[i]=0;continue;}any=true;S.life[i]-=dt;const k=Math.max(0,S.life[i]/S.max[i]);
-    S.vel[i*3+1]-=9*dt;for(let a=0;a<3;a++)S.pos[i*3+a]+=S.vel[i*3+a]*dt;if(S.pos[i*3+1]<.05){S.pos[i*3+1]=.05;S.vel[i*3+1]=0;}S.al[i]=.42*k*Math.min(1,WX.wet*1.4);S.sz[i]+=dt*.9;}
+    S.vel[i*3+1]-=9*dt;for(let a=0;a<3;a++)S.pos[i*3+a]+=S.vel[i*3+a]*dt;if(S.pos[i*3+1]<.05){S.pos[i*3+1]=.05;S.vel[i*3+1]=0;}S.al[i]=.15*k*k*Math.min(1,WX.wet*1.4);S.sz[i]+=dt*.55;}
   S.P.visible=any;if(any){const g=S.P.geometry;g.attributes.position.needsUpdate=g.attributes.aA.needsUpdate=g.attributes.aS.needsUpdate=true;
     S.P.material.uniforms.uCol.value.setRGB(.5+.4*day,.53+.42*day,.6+.4*day);S.P.material.uniforms.uPx.value=renderer.domElement.height*.9;}
   if(audio){const rs=rainSound();if(rs&&rs.g)rs.g.gain.setTargetAtTime(muted?0:.05*r,audio.ac.currentTime,.4);}}
@@ -1712,7 +1729,7 @@ function loadTrees(cb){const N=Object.assign({},window.NATURE_B64||{},window.NAT
         if(leaf&&!small){geo.computeBoundingBox();const lb=geo.boundingBox,lc=lb.getCenter(V3());lc.y-= (lb.max.y-lb.min.y)*.12;const P=geo.attributes.position,Nn=geo.attributes.normal,n=P.count,col=new Float32Array(n*3),q=V3();let mr=0;for(let i=0;i<n;i++)mr=Math.max(mr,q.fromBufferAttribute(P,i).sub(lc).length());
           for(let i=0;i<n;i++){q.fromBufferAttribute(P,i).sub(lc);const d=q.length()/mr,hy=(P.getY(i)-lb.min.y)/(lb.max.y-lb.min.y);q.y*=1.15;q.normalize();Nn.setXYZ(i,q.x,q.y,q.z);const a=clamp(.38+.62*Math.pow(d,1.3)+.18*hy,.3,1.15);col[i*3]=a*.97;col[i*3+1]=a;col[i*3+2]=a*.9;}
           Nn.needsUpdate=true;geo.setAttribute('color',new THREE.BufferAttribute(col,3));}
-        const recol=/^Bush/.test(k)&&leaf;if(leaf){mt.alphaTest=.5;mt.side=THREE.DoubleSide;mt.onBeforeCompile=sh=>{sh.uniforms.uTime=WIND;if(recol)sh.fragmentShader=sh.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n diffuseColor.rgb=vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11)))*vec3(.62,1.05,.5)*1.5;');sh.vertexShader='uniform float uTime;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n#ifdef USE_INSTANCING\n float wh=max(position.y,0.);vec4 ip=instanceMatrix[3];transformed.x+=sin(uTime*1.6+ip.x*.21+ip.z*.17)*.004*wh*wh;transformed.z+=cos(uTime*1.3+ip.x*.13)*.003*wh*wh;\n#endif');};mt.customProgramCacheKey=()=>recol?'leafwindR':'leafwind';}
+        const recol=/^Bush/.test(k)&&leaf;if(/^(Fern|Plant)/.test(k))mt.color.setRGB(.50,.58,.34);if(leaf){mt.alphaTest=.5;mt.side=THREE.DoubleSide;mt.onBeforeCompile=sh=>{sh.uniforms.uTime=WIND;if(recol)sh.fragmentShader=sh.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n diffuseColor.rgb=vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11)))*vec3(.62,1.05,.5)*1.5;');sh.vertexShader='uniform float uTime;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n#ifdef USE_INSTANCING\n float wh=max(position.y,0.);vec4 ip=instanceMatrix[3];transformed.x+=sin(uTime*1.6+ip.x*.21+ip.z*.17)*.004*wh*wh;transformed.z+=cos(uTime*1.3+ip.x*.13)*.003*wh*wh;\n#endif');};mt.customProgramCacheKey=()=>recol?'leafwindR':'leafwind';}
         parts.push({geo,mt,leaf:leaf&&!NOTINT.has(k),small});});TREEM[k]=parts;}catch(e){console.warn('tree',k,e);}if(--left===0)cb();},()=>{if(--left===0)cb();}));}
 /* Distance silhouettes replace, rather than double, expensive original leaf/trunk meshes. */
 const GROVELOD036={};
@@ -1738,7 +1755,10 @@ function groveLow036(k){
   return GROVELOD036[k]=[{geo,mt:m,leaf:false,small:false,far:true}];
 }
 function plantTrees(){if(!Object.keys(TREEM).length){return;}if(treeGroup){scene.remove(treeGroup);}treeGroup=new THREE.Group();scene.add(treeGroup);const o=new THREE.Object3D(),c=new THREE.Color();
-  const by={};for(const t of TREESPOTS){
+  // деревья гор и трассы рисует gfx/nature6.js: вблизи модели, дальше карточки
+  const wild=nat6()?t=>/^(Pine|CommonTree|TwistedTree)/.test(t.k)&&(RACE||t.forest36===1||t.forest36===3):()=>false;
+  if(NAT6)NAT6.plant(TREEM,TREESPOTS.filter(wild).map(t=>({x:t.x,z:t.z,y:t.y??Math.max(terrainHeight(t.x,t.z),.025),s:t.s,k:t.k})));
+  const by={};for(const t of TREESPOTS){if(wild(t))continue;
    if(t.forest36!==3)(by[t.k]=by[t.k]||[]).push(t);
    if(t.forest36===1||t.forest36===3){
      const k=/^Pine/.test(t.k)?'Grove:far-pine':'Grove:far-broadleaf';
@@ -1894,7 +1914,7 @@ let WATER=null;
 if(!RACE){
   WATER=new THREE.Mesh(new THREE.PlaneGeometry(1400,RIV.z1-RIV.z0+2).rotateX(-Math.PI/2),new THREE.MeshStandardMaterial({color:0x0a1820,roughness:.14,metalness:.55,normalMap:WATERN,normalScale:new THREE.Vector2(.35,.35),envMapIntensity:1.4}));
   WATER.position.set(0,RIV.y,(RIV.z0+RIV.z1)/2);WATER.receiveShadow=true;scene.add(WATER);
-  const EMB=mat(0x4a4850,.95,0),RAIL=mat(0x1c1c22,.5,.6);
+  const EMB=mat(0x2a2a2e,.95,0),RAIL=mat(0x1c1c22,.5,.6);
   for(const [z,s] of [[RIV.z0,1],[RIV.z1,-1]]){box(STATIC,1400,3.2,1.2,0,-1.3,z+s*.6,EMB);
     const segs=[[-700,BRIDGES[0]-BRW],[BRIDGES[0]+BRW,BRIDGES[1]-BRW],[BRIDGES[1]+BRW,BRIDGES[2]-BRW],[BRIDGES[2]+BRW,700]];
     for(const [a,b] of segs){const L=b-a,mx=(a+b)/2;box(STATIC,L,.55,.5,mx,.28,z+s*.35,EMB);box(STATIC,L,.07,.07,mx,1.05,z+s*.35,RAIL);
@@ -2014,7 +2034,7 @@ function setPole(i,ang){
   o.quaternion.identity();o.position.set(p.x,.34,p.z);o.scale.setScalar(ang>0?0:1);o.updateMatrix();poolIM.setMatrixAt(i,o.matrix);
   poleIM.instanceMatrix.needsUpdate=headIM.instanceMatrix.needsUpdate=poolIM.instanceMatrix.needsUpdate=true;}
 /* Skyline pieces are distant scenery, never walls on the playable surface. */
-const SKYLINE036=[];
+const SKYLINE036=[],SKYLW={value:new THREE.Vector2(0,1)};
 function skylineOutside036(x,z,w){
   const r=w*.5+2,city=LIM+12;
   if(x+r>-city&&x-r<city&&z+r>-city&&z-r<city)return false;
@@ -2026,6 +2046,13 @@ function skylineOutside036(x,z,w){
 (()=>{
   // Tall scenic silhouettes stay outside the playable terrain. Curb/road closure is a separate low cue.
   const sm=new THREE.MeshBasicMaterial({color:new THREE.Color(0x292836).convertSRGBToLinear()});
+  sm.name='Skyline';sm.onBeforeCompile=sh=>{sh.uniforms.uDW=SKYLW;
+    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vSP;').replace('#include <project_vertex>','#include <project_vertex>\nvSP=(modelMatrix*vec4(transformed,1.)).xyz;');
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vSP;uniform vec2 uDW;float skh(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}')
+      .replace('#include <map_fragment>',`vec3 n=normalize(cross(dFdx(vSP),dFdy(vSP)));vec2 u=vec2(abs(n.x)>.5?vSP.z:vSP.x,vSP.y)/vec2(3.1,3.7),c=floor(u),f=fract(u);float aa=clamp(max(fwidth(u.x),fwidth(u.y))*1.6,0.,1.);
+ float w=smoothstep(.16,.24,f.x)*smoothstep(.84,.76,f.x)*smoothstep(.22,.32,f.y)*smoothstep(.86,.78,f.y)*step(abs(n.y),.5);w=mix(w,.36,aa);float h=skh(c+floor(vSP.xz/90.)*7.),on=step(h,.24);on=mix(on,.24,aa);
+ float shade=.72+.28*max(dot(n,vec3(.45,.6,-.66)),0.)+.12*abs(n.x);vec3 wall=mix(vec3(.017,.018,.030),vec3(.27,.275,.29),uDW.x)*shade*(.85+.3*skh(floor(vSP.xz/22.)));
+ vec3 win=mix(vec3(.010,.013,.024),vec3(.10,.145,.20),uDW.x)+mix(vec3(1.,.66,.32),vec3(.75,.86,1.),step(.17,h))*on*uDW.y*(.35+2.*skh(c+3.));diffuseColor.rgb=mix(wall,win,w);`);};
   for(let k=0;k<70;k++){
     const a=k/70*Math.PI*2,h=rnd(21,94),w=rnd(14,30),cs=Math.cos(a),sn=Math.sin(a);let r=rnd(292,355);
     while(!skylineOutside036(cs*r,sn*r,w))r+=12;
@@ -2198,7 +2225,13 @@ function gateLampMat(){
     DN.heads.push(m);}
   return gateLampMat.m;
 }
+let NAT6=null;
+function nat6(){if(NAT6===null)try{NAT6=buildNature6({THREE,renderer,scene,camera,ltex,time:WIND,
+    sun:()=>({haze:scene.fog.color,dir:NSUN.set(DN.lx,DN.ly,DN.lz),color:moon.color,power:moon.intensity,amb:NAMB.copy(hemi.color).multiplyScalar(hemi.intensity/Math.PI*.42)})});}
+  catch(e){console.warn('природа не собралась',e);NAT6=false;}return NAT6;}
+const NSUN=new THREE.Vector3(),NAMB=new THREE.Color();
 function passSoil(){
+  if(nat6())return passSoil.n??=NAT6.land(true);
   if(passSoil.m)return passSoil.m;
   const [c,g]=cv(128,128),im=g.createImageData(128,128),d=im.data;
   for(let i=0;i<128*128;i++){
@@ -2258,7 +2291,7 @@ function buildCityPass(){
       }
     }
     const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(p,3));geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));
-    if(!roadside)geo.setAttribute('color',new THREE.BufferAttribute(rgb,3));
+    if(!roadside){geo.setAttribute('color',new THREE.BufferAttribute(rgb,3));const rd=new Float32Array(n*w);for(let i=0;i<n*w;i++)rd[i]=Math.max(0,Math.abs(offsets[i%w])-pass.road);geo.setAttribute('aRoad',new THREE.BufferAttribute(rd,1));}
     geo.setIndex(idx);geo.computeVertexNormals();const o=new THREE.Mesh(geo,mat);o.receiveShadow=true;root.add(o);
   };
   const chunk=34;
@@ -2266,6 +2299,10 @@ function buildCityPass(){
     const j=Math.min(pass.points.length-1,i+chunk);strip(i,j,rows,earth,0.009);strip(i,j,[-pass.road,0,pass.road],road,0.038,true);
   }
   pass.plants=seedPassPlanting(pass);
+  if(nat6()){const tf=[];for(let i=6;i<pass.points.length-6;i++){const p=pass.points[i];if(p.x>-214)continue;
+      for(let k=0;k<34;k++){const o=(k&1?1:-1)*(pass.road+1.3+Math.pow(Math.random(),1.5)*17),f=rnd(-1.4,1.4),x=p.x+p.nx*o+Math.sin(p.h)*f,z=p.z+p.nz*o+Math.cos(p.h)*f;
+        if(x>-209||vnoise(x*.16,z*.16)<.34||cityPassProbe(x,z).d<pass.road+.9)continue;tf.push([x,terrainHeight(x,z),z,rnd(.34,.78),vnoise(x*.06+9,z*.06)]);}}
+    NAT6.grass(tf);}
   const line=[],posts=[];
   for(let i=1;i<pass.points.length-1;i++){
     const p=pass.points[i];
@@ -2340,16 +2377,17 @@ function buildRaceWorld(){buildTrackPts();if(MOUNTAIN){buildMountainWorld();retu
   const terrain=new THREE.PlaneGeometry(sz,sz,Math.ceil(sz/7),Math.ceil(sz/7)).rotateX(-Math.PI/2);
   const rp=terrain.attributes.position,uv=terrain.attributes.uv,colors=new Float32Array(rp.count*3);
   const moss=new THREE.Color(0x64794c),litter=new THREE.Color(0x7c6350),fern=new THREE.Color(0x536549),tone=new THREE.Color();
-  const h=(x,z,d)=>-.095+wrEase(d,17,49)*(3.6+2.7*Math.sin(x*.047+z*.033)+1.55*Math.sin(x*.079-z*.063)+.65*Math.sin(x*.21+z*.13));
+  const h=(x,z,d)=>-.095+wrEase(d,17,49)*(3.6+2.7*Math.sin(x*.047+z*.033)+1.55*Math.sin(x*.079-z*.063)+.65*Math.sin(x*.21+z*.13))+(nat6()?wrEase(d,38,85)*NAT6.crag(x*.0085+5,z*.0085)*38:0);
+  const aRoad=new Float32Array(rp.count);
   for(let i=0;i<rp.count;i++){
     const x=rp.getX(i)+cxw,z=rp.getZ(i)+czw,d=roadDist(x,z);
     // Account for the mesh spacing to prevent interpolated slopes from entering the road.
-    rp.setY(i,h(x,z,Math.max(0,d-5)));
+    rp.setY(i,h(x,z,Math.max(0,d-5)));aRoad[i]=Math.max(0,d-TR.halfW-3);
     uv.setXY(i,x/14,z/14);
     tone.copy(moss).lerp(litter,.5+.43*Math.sin(x*.085+Math.sin(z*.065)*1.5)).lerp(fern,.32+.27*Math.sin(z*.129+x*.06));
     colors.set([tone.r,tone.g,tone.b],i*3);
   }
-  terrain.setAttribute('color',new THREE.BufferAttribute(colors,3));terrain.computeVertexNormals();
+  terrain.setAttribute('color',new THREE.BufferAttribute(colors,3));terrain.setAttribute('aRoad',new THREE.BufferAttribute(aRoad,1));terrain.computeVertexNormals();
   const groundAt=(x,z)=>{
     const w=terrain.parameters.widthSegments,step=sz/w,px=clamp((x-cxw+sz/2)/step,0,w-.00001),pz=clamp((z-czw+sz/2)/step,0,w-.00001);
     const ix=Math.floor(px),iz=Math.floor(pz),u=px-ix,v=pz-iz,i=iz*(w+1)+ix;
@@ -2392,9 +2430,16 @@ function buildRaceWorld(){buildTrackPts();if(MOUNTAIN){buildMountainWorld();retu
       }
     }
   }
+  if(nat6()){
+    // лес до самых холмов и трава у ограждения
+    for(let i=0;i<19000;i++){const p=trackAt(range(0,TR.len)),sd=rand()<.5?-1:1,o=22+Math.pow(rand(),.8)*250,x=p.x-Math.cos(p.h)*sd*o,z=p.z+Math.sin(p.h)*sd*o,w=vnoise(x*.018,z*.018);
+      if(w<.36||roadDist(x,z)<21)continue;TREESPOTS.push({x,z,y:groundAt(x,z)-.06,k:choose(vnoise(x*.011+40,z*.011)>.44?pines:broad),s:range(.8,1.55),forest36:3});}
+    const tf=[];for(let at=4;at<TR.len-4;at+=.42)for(const sd of [-1,1])for(let k=0;k<4;k++){const p=trackAt(at),o=TR.halfW+4.2+Math.pow(rand(),1.5)*17,x=p.x-Math.cos(p.h)*sd*o,z=p.z+Math.sin(p.h)*sd*o;
+      if(vnoise(x*.15,z*.15)<.28||roadDist(x,z)<TR.halfW+3.8)continue;tf.push([x,groundAt(x,z),z,range(.36,.86),vnoise(x*.05+9,z*.05)]);}
+    NAT6.grass(tf);NAT6.ridges(false);}
   plantTrees();
   // Two continuous ridge profiles sit behind the foliage, with no repeated cone peaks.
-  for(const [radius,hex,level,phase] of [[sz*.44,0x39463f,72,1.2],[sz*.53,0x515c67,110,3.4]]){
+  if(!NAT6)for(const [radius,hex,level,phase] of [[sz*.44,0x39463f,72,1.2],[sz*.53,0x515c67,110,3.4]]){
     const p=[],ix=[],N=144;
     for(let i=0;i<=N;i++){
       const a=i/N*Math.PI*2,peak=level+30*Math.sin(3*a+phase)+18*Math.cos(7*a-phase)+9*Math.sin(13*a);
@@ -2435,13 +2480,21 @@ function buildMountainWorld(){
   const tx=ctex(cc);tx.wrapT=THREE.RepeatWrapping;
   const road=new THREE.MeshStandardMaterial({map:tx,roughness:.92,metalness:.01});wetify(road);
   for(let a=-48;a<MT.len+48;a+=96){
-    patch(a,a+96,2,strips,material,-.046,true);
+    if(!nat6())patch(a,a+96,2,strips,material,-.046,true);
     patch(a,a+96,1.5,[-TR.halfW,0,TR.halfW],road,.026);}
+  const mtH=NAT6?NAT6.pass({axisX:mountainX,ridge:mountainRidge,len:MT.len,group:g}):mountainRidge;
+  if(NAT6){NAT6.ridges(true);
+    for(let i=0;i<30000;i++){const z=rnd(-205,MT.len+205),u=(Math.random()<.5?-1:1)*(TR.halfW+7+Math.pow(Math.random(),.85)*305),x=mountainX(z)+u,w=vnoise(x*.02,z*.02)*.65+vnoise(x*.055,z*.055)*.35;
+      if(w<(Math.abs(u)<24?.55:.33))continue;const y=mtH(x,z),sl=Math.hypot(mtH(x+1.5,z)-mtH(x-1.5,z),mtH(x,z+1.5)-mtH(x,z-1.5))/3;if(sl>rnd(.85,1.35))continue;
+      TREESPOTS.push({x,z,y:y-.1-sl*.25,s:rnd(.75,1.6)*(1-.25*clamp((y-mountainRoad(z)-60)/90,0,1)),k:Math.random()<.9?pick(['Pine_1','Pine_2','Pine_3','Pine_4','Pine_5']):pick(['CommonTree_3','CommonTree_5'])});}
+    const tf=[];for(let z=-40;z<MT.len+40;z+=.2)for(const sd of [-1,1])for(let k=0;k<4;k++){const u=sd*(TR.halfW+1.1+Math.pow(Math.random(),1.5)*21),q=z+rnd(-.3,.3),x=mountainX(q)+u;
+      if(vnoise(x*.15,q*.15)<.27)continue;tf.push([x,mtH(x,q),q,rnd(.34,.84),vnoise(x*.05+9,q*.05)]);}
+    NAT6.grass(tf);}
   // Посадки ассетов m/nature: кроны сосен, широколиственные и мягкая кромка.
   for(let z=12;z<MT.len;z+=5.0){
     const x=mountainX(z);
     for(const q of [-1,1]){
-      if(Math.sin(z*.061+q)>.15||z%11>4){
+      if(!NAT6&&(Math.sin(z*.061+q)>.15||z%11>4)){
         const v=x+q*rnd(18,118);
         TREESPOTS.push({x:v,z:z+rnd(-2,2),s:rnd(.74,1.67),k:pick(['Pine_1','Pine_3','CommonTree_3'])});}
       if((z+q)%3<2){
@@ -4835,7 +4888,7 @@ if(RACE){$('heatRow').style.display='none';$('bRace').textContent='Старт г
   document.querySelector('#intro p').textContent='Проведи колонну по ночной трассе до финиша. По двум полосам в твою сторону едут попутные машины, по двум встречным летит встречка. Перестраивай колонну (F), чтобы никто не влетел в машину. Сзади будут догонять Black Vultures, отстреливайся (R). Награда идёт в уважение клуба.';
   if(MOUNTAIN){
     $('bRace').textContent='Ночной серпантин';$('bRace').classList.remove('main');$('bMountain').textContent='Старт на перевале';$('bMountain').classList.add('main');
-    document.querySelector('#intro h1 span').textContent='0.44 · горный перевал';
+    document.querySelector('#intro h1 span').textContent='0.45 · горный перевал';
     document.querySelector('#intro p').textContent='Отдельная лесная трасса: подъёмы, повороты, гребни и обочины, по которым можно проехать. Отдельный длинный маршрут. В городе есть свой западный перевал между Литейным и Даунтауном.';
     DN.u=.37;
   }}
@@ -5001,7 +5054,7 @@ function lodActorShadow(o,on,stamp){
   o.root.traverse(m=>{if(m.isMesh){m.userData.riderCast??=m.castShadow;m.castShadow=on&&m.userData.riderCast;}});}
 function lodActors(cp,fx,fz,top){
   const bike=[],car=[];
-  for(const b of BIKES){const v=lodActorView(b.x,b.z,cp,fx,fz,126,top);
+  for(const b of BIKES){const nr=b!==player&&!b.offBike&&(b.y||0)+3.2>cp.y&&Math.hypot(b.x-cp.x,b.z-cp.z)<(b.camHid?3.1:2.7);b.camHid=nr;const v=!nr&&lodActorView(b.x,b.z,cp,fx,fz,126,top);
     if(b.root.visible!==v)b.root.visible=v;
     if(v)bike.push([b,(b.x-cp.x)**2+(b.z-cp.z)**2]);
     else if(b.lodShadow!==false)lodActorShadow(b,false,b.ch?.root||b.lean);}
@@ -5019,7 +5072,7 @@ function lodActors(cp,fx,fz,top){
     if(c.art)c.art.visible=!BENCH&&i<(RACE?3:5)&&d<(c.art.visible?34*34:29*29);
     detailCarAxles(c,i<(RACE?6:8)&&d<(c.closeAxles?43*43:36*36));}
 }
-let fpsAcc=0,fpsN=0,dbgN=0,dbgMax=0,dbgT=0;let lastT=performance.now();const clock={getDelta(){const n=performance.now(),d=(n-lastT)/1000;lastT=n;return d;}};let T=0,hudT=0,pickT=20;
+const fpsM=[];let fpsAcc=0,fpsN=0,dbgN=0,dbgMax=0,dbgT=0;let lastT=performance.now();const clock={getDelta(){const n=performance.now(),d=(n-lastT)/1000;lastT=n;return d;}};let T=0,hudT=0,pickT=20;
 const camPos=new THREE.Vector3(player.x,(player.y||0)+6,player.z-12),look=new THREE.Vector3(player.x,(player.y||0)+1,player.z),tmp=new THREE.Vector3();camera.position.copy(camPos);
 const MILES=[[60,'Город замечает колонну'],[200,'О вас говорят в барах'],[500,'Vultures нервничают'],[1000,'Iron Convoy — сила района']];let mileIdx=0;
 /* ===== 0.35 · civilians: original two rigs, opaque layered everyday clothes ===== */
@@ -5458,7 +5511,7 @@ function frameStep(){const wallDt=clock.getDelta(),dt=Math.min(wallDt,.05);T+=dt
   for(let i=0;i<TRN;i++){if(trLife[i]<=0)continue;trLife[i]-=dt;if(trLife[i]<=0)for(let k=0;k<6;k++)trCol[i*6+k]=0;}
   trGeo.attributes.position.needsUpdate=trGeo.attributes.color.needsUpdate=true;
   updPool(flashP,dt);updPool(sparkP,dt);updPool(smokeP,dt);
-  pedBatches(dt);WIND.value=T;updTerritory(dt);if(WATER)WATERN.offset.set(T*.003,T*.01);for(let i=0;i<FIRES.length;i++){const f=FIRES[i];f.material.opacity=.42+.16*Math.sin(T*11+i*2.1)+.08*Math.sin(T*23+i);f.scale.setScalar(1.5+.25*Math.sin(T*7+i));}updTrees(dt);updRide(dt);updArms(dt);updLegs(dt);updHeadlights(dt);updLamps(dt);updTail(dt);
+  pedBatches(dt);WIND.value=T;NAT6&&NAT6.tick();updTerritory(dt);if(WATER)WATERN.offset.set(T*.003,T*.01);for(let i=0;i<FIRES.length;i++){const f=FIRES[i];f.material.opacity=.42+.16*Math.sin(T*11+i*2.1)+.08*Math.sin(T*23+i);f.scale.setScalar(1.5+.25*Math.sin(T*7+i));}updTrees(dt);updRide(dt);updArms(dt);updLegs(dt);updHeadlights(dt);updLamps(dt);updTail(dt);
   /* --- camera --- */
   const n=Math.min(club.members.length,8),back=K.back&&started;
   const foot=!DRIVE.car&&WR.on&&player.offBike?player.ch.root.position:null,head=foot?WR.camYaw??focus.h:focus.h;
@@ -5499,13 +5552,18 @@ function frameStep(){const wallDt=clock.getDelta(),dt=Math.min(wallDt,.05);T+=dt
   if(foot)WR.renderYaw=glen>.001?Math.atan2(gx,gz):footViewBasis(player);
   lodActors(camera.position,gx/glen,gz/glen,camMode===2);
   updShotDot(aimMark,started&&st.ready&&(aiming||firing||T<(ORBIT.shotHint||0)),aimLocked,aiming,aimLocked?markAnchor:null,explicit&&!aimLocked&&!firing);
-  fpsAcc+=wallDt;fpsN++;if(fpsAcc>3){
+  fpsAcc+=wallDt;fpsN++;if(fpsM.length<400)fpsM.push(wallDt);if(fpsAcc>3){
     const fps=fpsN/fpsAcc,limit=Math.min(devicePixelRatio,1.5);fpsAcc=0;fpsN=0;
-    DRAW.densityHold=fps<50?Math.min(-1,DRAW.densityHold-1):fps>58?Math.max(1,DRAW.densityHold+1):0;
-    const next=DRAW.densityHold<=-2?Math.max(.75,PR-.25):DRAW.densityHold>=(DRAW.raiseAfter||3)?Math.min(PR+.25,limit):PR;if(next<PR)DRAW.raiseAfter=Math.min(40,(DRAW.raiseAfter||3)*2);
+    // решает обычный кадр (медиана), а не редкие рывки загрузки: раньше чёткость падала на старте и не возвращалась
+    const md=fpsM.sort((a,b)=>a-b)[fpsM.length>>1]||fps&&1/fps;fpsM.length=0;DRAW.warm=(DRAW.warm||0)+1;
+    DRAW.densityHold=DRAW.warm<4?0:md>.0215?Math.min(-1,DRAW.densityHold-1):md<.0178?Math.max(1,DRAW.densityHold+1):0;
+    if(T>(DRAW.capUntil||0))DRAW.cap=9;
+    const next=DRAW.densityHold<=-2?Math.max(.75,PR-.25):DRAW.densityHold>=2?Math.max(PR,Math.min(PR+.25,limit,DRAW.cap??9)):PR;
+    if(next<PR){DRAW.cap=next;DRAW.capUntil=T+90;}
+    if(DRAW.densityHold<=-4&&PR<=.75&&composer&&composer.renderTarget1.samples){DRAW.densityHold=0;for(const t of [composer.renderTarget1,composer.renderTarget2]){t.samples=0;t.dispose();}}
     if(Math.abs(next-PR)>.01){PR=next;DRAW.densityHold=0;renderer.setPixelRatio(PR);resize();}}
   drawScene(cabinView,dt);
-  dbgN++;dbgT+=wallDt;dbgMax=Math.max(dbgMax,wallDt);if(dbgT>.5){const d=$('dbg');if(d.style.display!=='none'){const I=renderer.info;d.textContent='FPS '+(dbgN/dbgT).toFixed(0)+'  худший кадр '+(dbgMax*1000).toFixed(0)+' мс  процессор '+(DRAW.cpu||0).toFixed(1)+' мс\npixelRatio '+PR.toFixed(2)+'\ndraw calls '+I.render.calls+'  треугольников '+(I.render.triangles/1000).toFixed(0)+' тыс.\nтекстур '+I.memory.textures+'  геометрий '+I.memory.geometries+'\nвремя суток '+dnClock()+'  дождь '+WX.rain.toFixed(2)+'  мокро '+WX.wet.toFixed(2)+'\nполиция: шум '+POL.heat.toFixed(0)+'  звёзд '+POL.lvl+'  байков '+POL.g.units.length+' · служебный '+(traffic.some(t=>t.kind==='policeBike'&&t.mode==='service')?'готов':'—')+'\n'+stageLine()+(GFX3?.on?' · отражения '+GFX3.ms.toFixed(1)+' мс':'');window.DBG={fps:dbgN/dbgT,calls:I.render.calls,tris:I.render.triangles,tex:I.memory.textures,geo:I.memory.geometries};}dbgMax=0;dbgN=0;dbgT=0;}
+  dbgN++;dbgT+=wallDt;dbgMax=Math.max(dbgMax,wallDt);if(dbgT>.5){const d=$('dbg');if(d.style.display!=='none'){const I=renderer.info;d.textContent='FPS '+(dbgN/dbgT).toFixed(0)+'  худший кадр '+(dbgMax*1000).toFixed(0)+' мс  процессор '+(DRAW.cpu||0).toFixed(1)+' мс\npixelRatio '+PR.toFixed(2)+(composer?.renderTarget1.samples?'  сглаживание':'')+'\ndraw calls '+I.render.calls+'  треугольников '+(I.render.triangles/1000).toFixed(0)+' тыс.\nтекстур '+I.memory.textures+'  геометрий '+I.memory.geometries+'\nвремя суток '+dnClock()+'  дождь '+WX.rain.toFixed(2)+'  мокро '+WX.wet.toFixed(2)+'\nполиция: шум '+POL.heat.toFixed(0)+'  звёзд '+POL.lvl+'  байков '+POL.g.units.length+' · служебный '+(traffic.some(t=>t.kind==='policeBike'&&t.mode==='service')?'готов':'—')+'\n'+stageLine()+(GFX3?.on?' · отражения '+GFX3.ms.toFixed(1)+' мс':'');window.DBG={fps:dbgN/dbgT,calls:I.render.calls,tris:I.render.triangles,tex:I.memory.textures,geo:I.memory.geometries};}dbgMax=0;dbgN=0;dbgT=0;}
   /* --- hud --- */
   if(toastT>0){toastT-=dt;if(toastT<=0)toastEl.classList.remove('on');}
   hurtA=Math.max(0,hurtA-dt*1.4);
@@ -5550,6 +5608,7 @@ try{const G1H=GFX1?GFX1.group.children.filter(o=>/:(ac|bracket|vent|antenna)$/.t
     time:()=>T,wet:WXU,rain:()=>WX.rain});
   onStage(n=>GFX3.setOn(n>=3));
 }catch(e){console.warn('ступень 3 не собралась',e);GFX3=null;}
+if(WATER)try{WATER.material.normalMap=null;buildWater6({THREE,mesh:WATER,mirror:GFX3?.U,time:WIND,zone:[RIV.z0,RIV.z1]});}catch(e){console.warn('вода',e);}
 /* ===== ступень 4: окна, вывески, узкий блум (gfx/night4.js), цифра 4 ===== */
 try{
   GFX4=buildNight4({composer:()=>composer,points:LAMPL,signMats:()=>[...SIGNM.values(),...(GFX1?.signMat?[GFX1.signMat]:[])],
@@ -5561,7 +5620,7 @@ try{GFX5=buildStorm5({THREE,scene,camera,renderer,lamps:()=>LAMPS,heads:HEADL,la
     flat:!RACE,oldRain:RAIN,final:()=>composer?.passes?.[2],groundY});
   onStage(n=>GFX5.setOn(n>=5));if(GFX.stage>=5&&!BENCH)WX.t=Math.min(WX.t,25);
 }catch(e){console.warn('ступень 5 не собралась',e);GFX5=null;}
-window.__G={setRain,WX,get GFX5(){return GFX5;},get GFX4(){return GFX4;},stepPlayerDrive,leaderFrame,trailPush,resetTrail,DYN,get GFX3(){return GFX3;},setBody,MODELS,GFX,GFX1,get GFX2(){return GFX2;},setStage,blockedAt:(x,z)=>blocked(x,z,.05),groveLow036,SKYLINE036,skylineOutside036,TREESPOTS,collectGameMarks,gameMarkAnchor,gameMarkValid,clubFollowing,convoyClear,CITY_PASS,cityPassGround,onCityPass,spawnRaceCar,raceTrafficPose,rTraffic,renderStatus:()=>({lost:DRAW.lost,post:DRAW.post,mirror:DRAW.mirror,last:DRAW.last,errors:DRAW.errorCount,frames:DRAW.frames}),shotState,nudgeParked,streetReaction,cameraRead:()=>({mode:camMode,yaw:ORBIT.yaw,pitch:ORBIT.pitch,drag:ORBIT.moving,target:ORBIT.target,aim:ORBIT.markOn,follow:ORBIT.follow}),DRIVE,activeActor,ownBike,ownBikeChoice,rosterLook,carFootprint,driveCar,groundY,footVertical,routeToClub,rescueOwnBike,PEDS,trafficTarget:loanTrafficTarget,updArms,updRide,updLegs,poseRider,WR,startWreck,startDismount,wrInteract,updWreck,syncBike,stepFallenBike,hullDepth,DN,WX,setRain,POL,addHeat,raidStart:()=>raidStart(),DIST,setMission:n=>{mission=makeMission(n);},get mission(){return mission},groups,enemies,dentCar,BIKES,club,scene,camera,renderer,composer,traffic,PARKED,STATIC,get player(){return player;},CARLIST,vehicleHP,takeBike,tryVehicleAction,fallEnemy,tickDefeatedEnemy,cabinDriver,buildCockpit,track:TR,mode:MOUNTAIN?'mountain':RACE?'race':BENCH?'bench':'city'};
+window.__G={get NAT6(){return NAT6;},setRain,WX,get GFX5(){return GFX5;},get GFX4(){return GFX4;},stepPlayerDrive,leaderFrame,trailPush,resetTrail,DYN,get GFX3(){return GFX3;},setBody,MODELS,GFX,GFX1,get GFX2(){return GFX2;},setStage,blockedAt:(x,z)=>blocked(x,z,.05),groveLow036,SKYLINE036,skylineOutside036,TREESPOTS,collectGameMarks,gameMarkAnchor,gameMarkValid,clubFollowing,convoyClear,CITY_PASS,cityPassGround,onCityPass,spawnRaceCar,raceTrafficPose,rTraffic,renderStatus:()=>({lost:DRAW.lost,post:DRAW.post,mirror:DRAW.mirror,last:DRAW.last,errors:DRAW.errorCount,frames:DRAW.frames}),shotState,nudgeParked,streetReaction,cameraRead:()=>({mode:camMode,yaw:ORBIT.yaw,pitch:ORBIT.pitch,drag:ORBIT.moving,target:ORBIT.target,aim:ORBIT.markOn,follow:ORBIT.follow}),DRIVE,activeActor,ownBike,ownBikeChoice,rosterLook,carFootprint,driveCar,groundY,footVertical,routeToClub,rescueOwnBike,PEDS,trafficTarget:loanTrafficTarget,updArms,updRide,updLegs,poseRider,WR,startWreck,startDismount,wrInteract,updWreck,syncBike,stepFallenBike,hullDepth,DN,WX,setRain,POL,addHeat,raidStart:()=>raidStart(),DIST,setMission:n=>{mission=makeMission(n);},get mission(){return mission},groups,enemies,dentCar,BIKES,club,scene,camera,renderer,composer,traffic,PARKED,STATIC,get player(){return player;},CARLIST,vehicleHP,takeBike,tryVehicleAction,fallEnemy,tickDefeatedEnemy,cabinDriver,buildCockpit,track:TR,mode:MOUNTAIN?'mountain':RACE?'race':BENCH?'bench':'city'};
 frame();
 }
 </script>
