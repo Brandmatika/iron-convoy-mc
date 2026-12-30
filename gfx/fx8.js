@@ -10,13 +10,13 @@ export function buildFx8({THREE,scene,time}){
     vertexShader:`attribute vec3 aV;attribute vec2 aB,aC;uniform float uT;varying float vK;varying float vS;
 void main(){float t=uT-aB.x,k=t/aB.y;vK=k;vS=aC.y;if(k<0.||k>=1.){gl_Position=vec4(2.,2.,2.,1.);return;}
  vec3 q=position+aV*t+vec3(0.,-4.9*t*t,0.),d=aV+vec3(0.,-9.8*t,0.);
- float y=max(q.y,.03);q.y=y;vec4 a=modelViewMatrix*vec4(q,1.),b=modelViewMatrix*vec4(q-d*min(.022,t),1.);
+ float y=max(q.y,.03);q.y=y;vec4 a=modelViewMatrix*vec4(q,1.),b=modelViewMatrix*vec4(q-d*min(.03,t),1.);
  vec3 e=a.xyz-b.xyz;vec2 w=length(e.xy)>1e-4?normalize(vec2(-e.y,e.x)):vec2(1.,0.);vec4 r=mix(b,a,aC.y);
- r.xy+=w*aC.x*max(.006,-r.z*.0009);gl_Position=projectionMatrix*r;}`,
-    fragmentShader:`varying float vK;varying float vS;void main(){if(vK>=1.)discard;float f=(1.-vK*vK)*(.25+.75*vS);gl_FragColor=vec4(mix(vec3(1.,.72,.34),vec3(.9,.22,.04),vK)*f,f);}`});
+ r.xy+=w*aC.x*max(.009,-r.z*.0016);gl_Position=projectionMatrix*r;}`,
+    fragmentShader:`varying float vK;varying float vS;void main(){if(vK>=1.)discard;float f=(1.-vK*vK)*(.25+.75*vS);gl_FragColor=vec4(mix(vec3(1.,.72,.34),vec3(.9,.22,.04),vK)*f*1.5,f);}`});
   const o=new THREE.Mesh(g,m);o.name='Fx8:sparks';o.frustumCulled=false;o.renderOrder=5;o.visible=false;scene.add(o);
   /* поворотники */
-  const M=96,lamp=new THREE.InstancedMesh(new THREE.BoxGeometry(.075,.075,.17),new THREE.MeshBasicMaterial({color:new THREE.Color(1,.56,.06)}),M);
+  const M=96,lamp=new THREE.InstancedMesh(new THREE.BoxGeometry(.03,.05,.10),new THREE.MeshBasicMaterial({color:new THREE.Color(1,.56,.06)}),M);
   lamp.name='Fx8:blink';lamp.frustumCulled=false;lamp.count=0;lamp.visible=false;scene.add(lamp);
   const mx=new THREE.Matrix4(),lm=new THREE.Matrix4();
   return {sparks:o,lamp,get count(){return n;},

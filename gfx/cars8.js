@@ -1,7 +1,7 @@
 /* ===== Машины (0.50): кузова из tools/car-gen.py =====
    Краска, пластик, хром и салон лежат в одной сетке: цвет в вершинах, шероховатость и металл в uv,
    краска помечена и берёт цвет машины. Стекло прозрачное, салон и водитель видны. */
-export const PAINTS=[0xc6c7c5,0x0b0c0e,0x3b3f45,0x8f959b,0x5b1014,0x12233f,0xb9b2a2,0x1e3a2f,0x7a1d12,0x274a63,0xaeb2b4,0x23262b,0x54483a,0x9a3412];
+export const PAINTS=[0xc6c7c5,0x0b0c0e,0x3b3f45,0x8f959b,0x5b1014,0x12233f,0xb9b2a2,0x1e3a2f,0x7a1d12,0x274a63,0xaeb2b4,0x23262b,0x54483a,0x7c3a1e];
 export function buildCars8({THREE,lens,wheelNode,pack}){
   const D=window.CARS8;if(!D)return null;const bin=Uint8Array.from(atob(D.b64),c=>c.charCodeAt(0)).buffer;D.b64='';
   const geo=([n,ni,p,nn,c,r,ix],flat)=>{const I=new Uint16Array(bin,ix,ni),P=new Int16Array(bin,p,n*3),N=new Int8Array(bin,nn,n*3),C=new Uint8Array(bin,c,n*4),R=new Uint8Array(bin,r,n*2),m=ni,pos=new Float32Array(m*3),nor=new Float32Array(m*3),col=new Float32Array(m*3),uv=new Float32Array(m*2);
