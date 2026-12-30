@@ -86,4 +86,5 @@ function sample(key,dt,dir,wall=false,tier=dir===0?'park':'split'){world=[];rect
 for(const key of ['seventy2','electra','chopper','iron883','fatboy'])for(const hz of [60,20])for(const dir of [0,-1,1])sample(key,1/hz,dir);
 for(const hz of [60,20])for(const side of [-1,1])for(const tier of ['together','split'])sample('seventy2',1/hz,side,true,tier);
 `;
-try{new Function("THREE","body","clips","assert","fs",env+'let player;const BIKES=[];'+setup+test)(THREE,body,clips,assert,fs)}catch(e){console.error(e.message,e.stack.split('\n').map(x=>x.slice(0,110)).slice(0,5));process.exitCode=1}
+const BK=await import('../gfx/bikes.js');
+try{new Function("THREE","body","clips","assert","fs",...Object.keys(BK),env+'let player;const BIKES=[];'+setup+test)(THREE,body,clips,assert,fs,...Object.values(BK))}catch(e){console.error(e.message,e.stack.split('\n').map(x=>x.slice(0,110)).slice(0,5));process.exitCode=1}
