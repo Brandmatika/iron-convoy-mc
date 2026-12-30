@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Iron Convoy MC — 0.48</title>
+<title>Iron Convoy MC — 0.49</title>
 <meta name="claude:search" content="Браузерная 3D-игра про мотоклуб: игрок ведёт колонну чопперов, бэггеров и круизеров по ночному городу, собирает байкеров-одиночек, держит строй и отстреливается от враждебного клуба Black Vultures. Есть трафик, сбиваемые фонари, бонусы, задания, погони и сохранение в гараже клубхауса. Похоже на аркадный байкерский экшен в духе GTA.">
 <style>
 /* VOICE: ночной байкерский клуб, грубо и тепло
@@ -170,7 +170,7 @@ body.mob #mHand{right:168px;bottom:120px;width:56px;height:56px;border:2px solid
 </style>
 <div id="loader"><div>IRON CONVOY<small id="ldtxt">Загружаю 3D-модели…</small><div class="ldb"><button id="ldRe">Обновить страницу</button><button id="ldGo">Играть так</button></div></div></div>
 <div id="intro"><div class="card">
-  <h1>IRON CONVOY<span>версия 0.48 · колонна против Black Vultures</span></h1>
+  <h1>IRON CONVOY<span>версия 0.49 · колонна против Black Vultures</span></h1>
   <p>Собирай одиночек, держи строй и выполняй задания. Black Vultures патрулируют город и охраняют свой клубхаус. Авария рассыпает колонну: если быстро не собрать строй, кто-то потеряется в городе. Машину перед собой можно расстрелять. Прогресс сохраняется, только если колонна заехала в гараж клубхауса целой.</p>
   <p id="visualLoad" hidden></p><div class="btns"><button class="main" id="bCont" style="display:none">Продолжить</button><button id="bNew">Новая игра</button><button id="bRace">Гонка по трассе</button><button id="bMountain">Горный перевал</button></div>
   <small id="mload">Загружаю 3D-модели байков…</small>
@@ -227,6 +227,8 @@ import {buildStorm5} from './gfx/storm5.js';
 import {buildNature6,vnoise} from './gfx/nature6.js';
 import {buildWater6} from './gfx/water6.js';
 import {buildRide7} from './gfx/ride7.js';
+import {buildTrees8} from './gfx/trees8.js';
+import {buildGorge8} from './gfx/gorge8.js';
 import {wheelParts,straightenFront,bikeMaterial,bikeTune,softSpec} from './gfx/bikes.js';
 const THREE=Object.assign({},T,{GLTFLoader,SkeletonUtils,EffectComposer,RenderPass,ShaderPass,UnrealBloomPass});
 THREE.ColorManagement.enabled=false; // keep r128 colour behaviour for this step
@@ -285,15 +287,17 @@ const camera=new THREE.PerspectiveCamera(60,1,0.1,900);
 let composer=null;
 if(POST)try{composer=new THREE.EffectComposer(renderer);composer.renderTarget1.samples=composer.renderTarget2.samples=4;composer.addPass(new THREE.RenderPass(scene,camera));
   composer.addPass(new THREE.UnrealBloomPass(new THREE.Vector2(innerWidth/2,innerHeight/2),.3,.45,1.7));
-  composer.addPass(new THREE.ShaderPass({uniforms:{tDiffuse:{value:null},exposure:{value:1.25},uLens:{value:0},uLensT:{value:0},uAsp:{value:1.6},uG6:{value:0},uSpd:{value:0}},
+  composer.addPass(new THREE.ShaderPass({uniforms:{tDiffuse:{value:null},exposure:{value:1.25},uLens:{value:0},uLensT:{value:0},uAsp:{value:1.6},uG6:{value:0},uSpd:{value:0},tFog:{value:null},tDep:{value:null},uFog:{value:0},uFpx:{value:new THREE.Vector2(1,1)},uNF:{value:new THREE.Vector2(.1,900)}},
     vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
-    fragmentShader:'uniform sampler2D tDiffuse;uniform float exposure,uLens,uLensT,uAsp,uG6,uSpd;varying vec2 vUv;float lh(vec2 p){return fract(sin(dot(p,vec2(41.7,289.3)))*43758.5);}'+
+    fragmentShader:'uniform sampler2D tDiffuse;uniform float exposure,uLens,uLensT,uAsp,uG6,uSpd,uFog;uniform sampler2D tFog,tDep;uniform vec2 uFpx,uNF;float lz(vec2 u){float z=texture2D(tDep,u).r*2.-1.;return 2.*uNF.x*uNF.y/(uNF.y+uNF.x-z*(uNF.y-uNF.x));}varying vec2 vUv;float lh(vec2 p){return fract(sin(dot(p,vec2(41.7,289.3)))*43758.5);}'+
       // редкие капли на стекле: каждая появляется, медленно сползает и высыхает
       'vec2 lens(vec2 u){vec2 g=vec2(u.x*uAsp,u.y)*4.5,c=floor(g),f=fract(g);float h=lh(c),t=uLensT*(.07+.06*h)+h*9.,n=floor(t),k=fract(t);if(lh(c+n*3.1)>uLens*.18)return vec2(0.);vec2 q=vec2(.3)+.4*vec2(lh(c+n),lh(c+n+5.))-vec2(0.,k*k*.14);float R=.045+.07*lh(c+n+9.);vec2 d=(f-q)*vec2(1.,.82);float l=length(d);return l<R?-d*(1.-l/R*.35)*.42*smoothstep(0.,.06,k)*smoothstep(1.,.7,k):vec2(0.);}'+
       'vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}'+
       'void main(){vec2 uv=vUv;if(uLens>.01)uv+=lens(vUv);vec2 q=vUv-.5;float e=dot(q,q);vec3 h=texture2D(tDiffuse,uv).rgb;'+
       // ступень 6: смаз к краям на скорости и едва заметное расхождение цвета
       'if(uG6>.5){vec2 k=q*e*.0085;h.r=texture2D(tDiffuse,uv-k).r;h.b=texture2D(tDiffuse,uv+k).b;float b=uSpd*smoothstep(.05,.30,e);if(b>.01){vec3 s=h;for(int i=1;i<6;i++)s+=texture2D(tDiffuse,uv-q*b*float(i)*.011).rgb;h=s/6.;}}'+
+      // туман ущелья: половинный размер, соседи берутся по близкой глубине, чтобы не было каймы у деревьев
+      'if(uFog>.5){float z=lz(uv),w=.0001;vec4 f=vec4(0.,0.,0.,.0001);for(int i=0;i<4;i++){vec2 o=(vec2(float(i&1),float(i>>1))-.5)*uFpx*1.2;float k=1./(.02+abs(lz(uv+o)-z)/z);f+=texture2D(tFog,uv+o)*k;w+=k;}f/=w;h=h*f.a+f.rgb;}'+
       'vec3 c=aces(h*exposure);c=pow(c,vec3(1./2.2));float l=dot(c,vec3(.299,.587,.114));'+
       'if(uG6>.5){c=mix(c,c*c*(3.-2.*c),.34);l=dot(c,vec3(.299,.587,.114));float sa=max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b));c=mix(vec3(l),c,1.05+.22*(1.-sa));'+
       'c+=vec3(-.016,.006,.022)*(1.-smoothstep(.0,.42,l));c*=mix(vec3(1.),vec3(1.055,1.005,.925),smoothstep(.38,.95,l));c=c*.985+.008;'+
@@ -1299,7 +1303,10 @@ function updWeather(dt){
   S.P.visible=any;if(any){const g=S.P.geometry;g.attributes.position.needsUpdate=g.attributes.aA.needsUpdate=g.attributes.aS.needsUpdate=true;
     S.P.material.uniforms.uCol.value.setRGB(.5+.4*day,.53+.42*day,.6+.4*day);S.P.material.uniforms.uPx.value=renderer.domElement.height*.9;}
   if(audio){const rs=rainSound();if(rs&&rs.g)rs.g.gain.setTargetAtTime(muted?0:.05*r,audio.ac.currentTime,.4);}}
-{const tr=()=>loadTrees(()=>{try{plantTrees();}catch(e){console.warn('trees',e);}LD.done('trees');});if(window.NATURE_B64)tr();else MREADY.then(tr);}
+let TR8=null;
+{const tr=()=>loadTrees(()=>{const go=ok=>{try{if(ok&&TR8)TR8.apply(TREEM);plantTrees();}catch(e){console.warn('trees',e);}LD.done('trees');};
+    // настоящие ветки; если их снимок не пришёл, остаются прежние деревья
+    try{TR8=buildTrees8({THREE,ltex,wind:WIND});if(NAT6){TR8.SU.uSun8=NAT6.RU.uSunD;TR8.SU.uSunC8=NAT6.RU.uSunC;}TR8.onReady(go);}catch(e){console.warn('деревья',e);TR8=null;go(false);}});if(window.NATURE_B64)tr();else MREADY.then(tr);}
 (()=>{if(!THREE.GLTFLoader||!THREE.SkeletonUtils)return;const L=new THREE.GLTFLoader();
   const go=async()=>{const P=window.PEOPLE_B64;if(!P){LD.fail('people','нет файла m/people.js');return;}try{
     const ps=k=>new Promise((ok,no)=>L.parse(b64buf(P[k]),'',ok,no));
@@ -1717,7 +1724,7 @@ function updTrees(dt){if(!treeGroup)return;treeT-=dt;if(treeT>0)return;
           TREE_DRAW.rot.makeRotationAxis(axis.set(t.flexZ,0,-t.flexX).multiplyScalar(1/an),an);
           TREE_DRAW.tmp.multiplyMatrices(TREE_DRAW.rot,m).setPosition(el[12],el[13],el[14]);m=TREE_DRAW.tmp;}
       }
-      im.setMatrixAt(n,m);if(u.leaf){const b=t.forest36;col.setHSL((b===3?.28:.25)+u.tint[i][0],b===3?.32:.39,(b===3?.31:.39)*u.tint[i][1]);im.setColorAt(n,col);}n++;}
+      im.setMatrixAt(n,m);if(u.leaf&&u.t8){const q=u.tint[i][1];col.setRGB(q*(1+u.tint[i][0]*2),q,q*(1-Math.abs(u.tint[i][0])*2));im.setColorAt(n,col);}else if(u.leaf){const b=t.forest36;col.setHSL((b===3?.28:.25)+u.tint[i][0],b===3?.32:.39,(b===3?.31:.39)*u.tint[i][1]);im.setColorAt(n,col);}n++;}
     im.count=n;im.instanceMatrix.needsUpdate=true;if(im.instanceColor)im.instanceColor.needsUpdate=true;}}let treesPlanted=false,treeGroup=null;
 const TREE_H={CommonTree_1:8.5,CommonTree_3:7.5,CommonTree_5:7,Pine_1:10,Pine_3:11,Bush_Common:1.4,Bush_Common_Flowers:1.3,Grass_Common_Short:.32,Grass_Wispy_Tall:.75,Fern_1:.8,Plant_1:.9,Flower_3_Group:.45,Flower_4_Group:.5,DeadTree_1:7,DeadTree_3:6.5,Rock_Medium_1:.8};
 Object.assign(TREE_H,{"Pine_2": 9.5, "Pine_4": 10.5, "Pine_5": 8, "CommonTree_4": 7.4, "TwistedTree_1": 6.5, "Grass_Common_Tall": 0.68, "Mushroom_Common": 0.24, "Pebble_Round_1": 0.22, "Plant_1_Big": 1.2, "Rock_Medium_2": 1.15, "Rock_Medium_3": 1.6});
@@ -1768,7 +1775,7 @@ function plantTrees(){if(!Object.keys(TREEM).length){return;}if(treeGroup){scene
 
   for(const k in by){const list=by[k],parts=k.startsWith('Grove:')?groveLow036(k):TREEM[k];if(!parts)continue;const rot=list.map(()=>Math.random()*6.28),tint=list.map(()=>[rnd(-.04,.04),rnd(.75,1.1)]);
     const mats=list.map((t,i)=>{o.position.set(t.x,t.y??Math.max(terrainHeight(t.x,t.z),.025),t.z);o.rotation.set(0,rot[i],0);o.scale.setScalar(t.s);o.updateMatrix();return o.matrix.clone();});
-    for(const p of parts){const im=new THREE.InstancedMesh(p.geo,p.mt,list.length);im.userData={list,mats,tint,leaf:p.leaf,small:p.small,far:p.far};if(p.leaf){for(let i=0;i<list.length;i++)im.setColorAt(i,c.setHSL(.26,.38,.39));}im.count=0;im.castShadow=!p.small&&!p.far;im.receiveShadow=!p.leaf;im.frustumCulled=false;treeGroup.add(im);}}
+    for(const p of parts){const im=new THREE.InstancedMesh(p.geo,p.mt,list.length);im.userData={list,mats,tint,leaf:p.leaf,small:p.small,far:p.far,t8:p.t8};if(p.leaf){for(let i=0;i<list.length;i++)im.setColorAt(i,c.setHSL(.26,.38,.39));}im.count=0;im.castShadow=!p.small&&!p.far;im.receiveShadow=!p.leaf;im.frustumCulled=false;treeGroup.add(im);}}
   treeT=0;
   treesPlanted=true;}
 
@@ -2251,7 +2258,7 @@ let NAT6=null;
 function nat6(){if(NAT6===null)try{NAT6=buildNature6({THREE,renderer,scene,camera,ltex,time:WIND,
     sun:()=>({haze:scene.fog.color,dir:NSUN.set(DN.lx,DN.ly,DN.lz),color:moon.color,power:moon.intensity,amb:NAMB.copy(hemi.color).multiplyScalar(hemi.intensity/Math.PI*.42)})});}
   catch(e){console.warn('природа не собралась',e);NAT6=false;}return NAT6;}
-const NSUN=new THREE.Vector3(),NAMB=new THREE.Color();
+const NGS=new THREE.Color(),NSUN=new THREE.Vector3(),NAMB=new THREE.Color();
 function passSoil(){
   if(nat6())return passSoil.n??=NAT6.land(true);
   if(passSoil.m)return passSoil.m;
@@ -4924,7 +4931,7 @@ if(RACE){$('heatRow').style.display='none';$('bRace').textContent='Старт г
   document.querySelector('#intro p').textContent='Проведи колонну по ночной трассе до финиша. По двум полосам в твою сторону едут попутные машины, по двум встречным летит встречка. Перестраивай колонну (F), чтобы никто не влетел в машину. Сзади будут догонять Black Vultures, отстреливайся (R). Награда идёт в уважение клуба.';
   if(MOUNTAIN){
     $('bRace').textContent='Ночной серпантин';$('bRace').classList.remove('main');$('bMountain').textContent='Старт на перевале';$('bMountain').classList.add('main');
-    document.querySelector('#intro h1 span').textContent='0.48 · горный перевал';
+    document.querySelector('#intro h1 span').textContent='0.49 · горный перевал';
     document.querySelector('#intro p').textContent='Отдельная лесная трасса: подъёмы, повороты, гребни и обочины, по которым можно проехать. Отдельный длинный маршрут. В городе есть свой западный перевал между Литейным и Даунтауном.';
     DN.u=.37;
   }}
@@ -5652,6 +5659,10 @@ try{
     lens:M.lens,signals:signalIM.slice(2).map(m=>m.material),night:GFX2?.night,lampK:()=>DN.lamp,winK:()=>DN.win});
   onStage(n=>GFX4.setOn(n>=4));
 }catch(e){console.warn('ступень 4 не собралась',e);GFX4=null;}
+/* ===== туман в ущелье (gfx/gorge8.js), только перевал ===== */
+let GORGE=null;if(MOUNTAIN&&composer)try{GORGE=buildGorge8({THREE,renderer,camera,composer,time:()=>T,
+    road:'float roadY(float z){float p=clamp(z/1280.,0.,1.),s=sin(3.14159*p);return 13.+66.*s*s+15.*sin(z*.014)*s+.017*z;}',
+    state:()=>{const U=SKYD.material.uniforms,k=GFX.stage<5?0:clamp(.62+.55*U.sk.value-.30*U.day.value+.35*WX.rain,0,1.3);return {k,haze:scene.fog.color,dir:NSUN,sun:NGS.copy(moon.color).multiplyScalar(moon.intensity/Math.PI)};}});}catch(e){console.warn('туман не собрался',e);}
 try{RIDE7=buildRide7({THREE,scene,ground:groundY,time:()=>T});}catch(e){console.warn('следы шин',e);}
 /* ===== ступень 5: лучи света и ливень (gfx/storm5.js), цифра 5 ===== */
 try{GFX5=buildStorm5({THREE,scene,camera,renderer,lamps:()=>LAMPS,heads:HEADL,lampK:()=>DN.lamp,day:()=>DN.skyK?SKYD.material.uniforms.si.value/DN.skyK:.2,rain:()=>WX.rain,time:()=>T,

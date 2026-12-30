@@ -32,7 +32,7 @@ export function buildNature6(ctx){
  float scree=clamp(max(edge,smoothstep(.80,.90,up)*0.+(1.-smoothstep(.80,.93,up))*(1.-rock)*.85),0.,1.);
  // трава: два масштаба, чтобы не было видно повтора
  vec3 g=mix(texture2D(uGd,P.xz*.31).rgb,texture2D(uGd,P.xz*.047+.37).rgb,.45+.4*far);
- g*=mix(vec3(.30,.44,.17),vec3(.56,.52,.25),smoothstep(.34,.74,big))*mix(.66,1.2,mid);
+ g*=mix(vec3(.27,.39,.16),vec3(.44,.45,.22),smoothstep(.34,.74,big))*mix(.66,1.2,mid);
  vec3 r=mix(texture2D(uRd,P.xz*.24).rgb,texture2D(uRd,P.xz*.052).rgb,.35+.4*far)*mix(.44,.66,big);
  vec3 w=pow(abs(N),vec3(4.));w/=w.x+w.y+w.z;
  #define TRI(T,s) (texture2D(T,P.zy*s).rgb*w.x+texture2D(T,P.xz*s).rgb*w.y+texture2D(T,P.xy*s).rgb*w.z)
@@ -84,14 +84,14 @@ export function buildNature6(ctx){
     range.name='Nature6:ridges';range.frustumCulled=false;range.renderOrder=-900;scene.add(range);return range;}
 
   /* --- лес --- */
-  const VIEWS=8,CW=128,CH=192;let forest=null;
+  const VIEWS=8,CW=160,CH=288;let forest=null;
   function bake(TREEM,kinds){const K=kinds.length,W=VIEWS*CW,Hh=K*CH,mk=()=>new THREE.WebGLRenderTarget(W,Hh,{generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter,magFilter:THREE.LinearFilter,depthBuffer:true});
     const A=mk(),N=mk(),sc=new THREE.Scene(),cam=new THREE.OrthographicCamera(-1,1,1,0,.1,60),size=[];
     const old={t:renderer.getRenderTarget(),tm:renderer.toneMapping,ac:renderer.autoClear,c:renderer.getClearColor(new THREE.Color()),a:renderer.getClearAlpha(),s:renderer.shadowMap.autoUpdate};
     renderer.toneMapping=THREE.NoToneMapping;renderer.autoClear=false;renderer.shadowMap.autoUpdate=false;
-    const mats=(p,nor)=>new THREE.ShaderMaterial({side:THREE.DoubleSide,uniforms:{map:{value:p.mt.map},tint:{value:new THREE.Color(p.leaf?0x7f9a58:0xffffff)},ct:{value:p.mt.alphaTest||0},vc:{value:p.geo.attributes.color?1:0}},
+    const mats=(p,nor)=>new THREE.ShaderMaterial({side:THREE.DoubleSide,uniforms:{map:{value:p.mt.map},tint:{value:new THREE.Color(p.leaf&&!p.t8?0x7f9a58:0xffffff)},ct:{value:p.mt.alphaTest||0},vc:{value:p.geo.attributes.color?1:0}},
       vertexShader:(p.geo.attributes.color?'attribute vec3 color;':'const vec3 color=vec3(1.);')+'varying vec2 vU;varying vec3 vN,vC;void main(){vU=uv;vN=normal;vC=color;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader:'uniform sampler2D map;uniform vec3 tint;uniform float ct;varying vec2 vU;varying vec3 vN,vC;void main(){vec4 t=texture2D(map,vU);if(t.a<ct)discard;gl_FragColor='+(nor?'vec4(normalize(vN)*.5+.5,1.)':'vec4(sqrt(t.rgb*vC*tint),1.)')+';}'});
+      fragmentShader:'uniform sampler2D map;uniform vec3 tint;uniform float ct;varying vec2 vU;varying vec3 vN,vC;void main(){vec4 t=texture2D(map,vU);t.a*=1.35;if(t.a<ct)discard;gl_FragColor='+(nor?'vec4(normalize(vN)*.5+.5,1.)':'vec4(sqrt(t.rgb*vC*tint),1.)')+';}'});
     for(const [rt,nor] of [[A,0],[N,1]]){renderer.setRenderTarget(rt);renderer.setClearColor(nor?0x80ff80:0x3c4a2c,0);rt.scissorTest=false;rt.viewport.set(0,0,W,Hh);renderer.clear();
       kinds.forEach((k,i)=>{const G=new THREE.Group();let R=0,H=0;for(const p of TREEM[k]){const g=p.geo;g.computeBoundingBox();const b=g.boundingBox;R=Math.max(R,Math.hypot(Math.max(-b.min.x,b.max.x),Math.max(-b.min.z,b.max.z)));H=Math.max(H,b.max.y);const o=new THREE.Mesh(g,mats(p,nor));o.frustumCulled=false;G.add(o);}
         sc.clear();sc.add(G);R*=.92;size[i]=[R*2,H*1.02];cam.left=-R;cam.right=R;cam.top=H*1.02;cam.bottom=0;cam.updateProjectionMatrix();
@@ -101,37 +101,39 @@ export function buildNature6(ctx){
       rt.scissorTest=false;rt.viewport.set(0,0,W,Hh);}
     renderer.setRenderTarget(old.t);renderer.toneMapping=old.tm;renderer.autoClear=old.ac;renderer.setClearColor(old.c,old.a);renderer.shadowMap.autoUpdate=old.s;
     return {A,N,size};}
+  const TA=new THREE.Color(.84,.96,.88),TB=new THREE.Color(1.20,1.04,.78); // оттенок дерева: от холодной ели к тёплой
   /* spots: {x,y,z,s,k} */
   function plant(TREEM,spots,near=52){
     if(forest){scene.remove(forest.group);forest=null;}
     const kinds=[...new Set(spots.map(t=>t.k))].filter(k=>TREEM[k]);spots=spots.filter(t=>TREEM[t.k]);if(!spots.length)return;
+    const T8=!!TREEM[kinds[0]][0].t8;
     const B=bake(TREEM,kinds),n=spots.length,p=new Float32Array(n*4),q=new Float32Array(n*4),w=new Float32Array(n*2),group=new THREE.Group();group.name='Nature6:forest';
     const cells=new Map();spots.forEach((t,i)=>{const k=kinds.indexOf(t.k);t.r=hash(i*7,i*3+1)*6.283;t.c=.78+.42*hash(i,91);t.hue=hash(i,17);p.set([t.x,t.y,t.z,t.s],i*4);q.set([t.r,k,t.c,t.hue],i*4);w.set(B.size[k],i*2);
       const key=Math.floor(t.x/24)+','+Math.floor(t.z/24);let c=cells.get(key);if(!c)cells.set(key,c=[]);c.push(t);});
     const g=new THREE.InstancedBufferGeometry();g.setIndex([0,1,2,0,2,3]);g.setAttribute('position',new THREE.BufferAttribute(new Float32Array([-.5,0,0,.5,0,0,.5,1,0,-.5,1,0]),3));g.setAttribute('normal',new THREE.BufferAttribute(new Float32Array([0,1,0,0,1,0,0,1,0,0,1,0]),3));
     g.setAttribute('aP',new THREE.InstancedBufferAttribute(p,4));g.setAttribute('aQ',new THREE.InstancedBufferAttribute(q,4));g.setAttribute('aW',new THREE.InstancedBufferAttribute(w,2));g.instanceCount=n;
-    const m=new THREE.MeshLambertMaterial({side:THREE.DoubleSide});const U={uA:{value:B.A.texture},uB:{value:B.N.texture},uK:{value:kinds.length},uNear:{value:near},uSunD:RU.uSunD,uSunC:RU.uSunC};
+    const m=new THREE.MeshLambertMaterial({side:THREE.DoubleSide});const U={uA:{value:B.A.texture},uB:{value:B.N.texture},uK:{value:kinds.length},uNear:{value:near},uTa:{value:T8?TA:new THREE.Color(.62,.78,.62)},uTb:{value:T8?TB:new THREE.Color(.98,.84,.52)},uSunD:RU.uSunD,uSunC:RU.uSunC};
     m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,U);
       sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 aP,aQ;attribute vec2 aW;uniform float uK,uNear;varying vec2 vAU;varying vec3 vI;varying float vRot;')
         .replace('#include <begin_vertex>',`vec3 toC=cameraPosition-aP.xyz;float dC=length(toC.xz);vec2 f=toC.xz/max(dC,.01);vec3 rt=vec3(f.y,0.,-f.x);
  vec3 transformed=aP.xyz+rt*position.x*aW.x*aP.w+vec3(0.,position.y*aW.y*aP.w,0.);
  float an=atan(f.x,f.y)-aQ.x,vw=mod(floor(an/6.2831853*${VIEWS}.+.5),${VIEWS}.);vRot=aQ.x;
  vAU=vec2((vw+clamp(position.x+.5,.012,.988))/${VIEWS}.,(aQ.y+clamp(position.y,.008,.992))/uK);vI=vec3(aQ.z,aQ.w,smoothstep(uNear-2.,uNear+2.,dC));if(dC<uNear-2.)transformed=vec3(0.,-1e4,0.);`);
-      sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D uA,uB;uniform vec3 uSunD,uSunC;varying vec2 vAU;varying vec3 vI;varying float vRot;vec4 fA;'+NOISE)
+      sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D uA,uB;uniform vec3 uSunD,uSunC,uTa,uTb;varying vec2 vAU;varying vec3 vI;varying float vRot;vec4 fA;'+NOISE)
         .replace('#include <map_fragment>',`fA=texture2D(uA,vAU);if(fA.a<.38||n6h(gl_FragCoord.xy)>vI.z)discard;
- vec3 tc=fA.rgb*fA.rgb/max(fA.a*fA.a,.3);tc*=vI.x*mix(vec3(.62,.78,.62),vec3(.98,.84,.52),vI.y*vI.y);diffuseColor.rgb=tc;`)
+ vec3 tc=fA.rgb*fA.rgb/max(fA.a*fA.a,.3);tc*=vI.x*mix(uTa,uTb,vI.y*vI.y);diffuseColor.rgb=tc;`)
         .replace('#include <normal_fragment_begin>',`vec3 nn=texture2D(uB,vAU).xyz*2.-1.;float cr=cos(vRot),sr=sin(vRot);nn=normalize(vec3(cr*nn.x+sr*nn.z,nn.y+.25,-sr*nn.x+cr*nn.z));vec3 normal=normalize((viewMatrix*vec4(nn,0.)).xyz),nonPerturbedNormal=normal;float faceDirection=1.;`)
         .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
  {vec3 V=normalize((vec4(-vViewPosition,0.)*viewMatrix).xyz);totalEmissiveRadiance+=diffuseColor.rgb*uSunC*pow(max(dot(V,uSunD),0.),5.)*.35;}`);
       if(!/vViewPosition/.test(sh.vertexShader)||!sh.fragmentShader.includes('varying vec3 vViewPosition'))sh.fragmentShader=sh.fragmentShader;};
     m.customProgramCacheKey=()=>'nature6-forest';
     const far=new THREE.Mesh(g,m);far.name='Nature6:far-trees';far.frustumCulled=false;group.add(far);
-    const CAP=190,near3=kinds.map(k=>TREEM[k].map(pt=>{const im=new THREE.InstancedMesh(pt.geo,pt.mt,CAP);im.count=0;im.frustumCulled=false;im.castShadow=true;im.receiveShadow=!pt.leaf;im.name='Nature6:near-tree';im.userData.leaf=pt.leaf;im.setColorAt(0,new THREE.Color(1,1,1));group.add(im);return im;}));
+    const CAP=190,near3=kinds.map(k=>TREEM[k].map(pt=>{const im=new THREE.InstancedMesh(pt.geo,pt.mt,CAP);im.count=0;im.frustumCulled=false;im.castShadow=true;im.receiveShadow=!pt.leaf;im.name='Nature6:near-tree';im.userData.leaf=pt.leaf;im.userData.t8=pt.t8;im.setColorAt(0,new THREE.Color(1,1,1));group.add(im);return im;}));
     scene.add(group);forest={group,cells,kinds,near3,near,lx:1e9,lz:1e9,n};}
   const o=new THREE.Object3D(),c=new THREE.Color();
   function nearTrees(){const F=forest,p=camera.position;if(!F||Math.hypot(p.x-F.lx,p.z-F.lz)<1.5)return;F.lx=p.x;F.lz=p.z;const R=F.near+3,R2=R*R,cnt=F.kinds.map(()=>0),i0=Math.floor((p.x-R)/24),i1=Math.floor((p.x+R)/24),j0=Math.floor((p.z-R)/24),j1=Math.floor((p.z+R)/24);
     for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const l=F.cells.get(i+','+j);if(!l)continue;for(const t of l){const d=(t.x-p.x)**2+(t.z-p.z)**2;if(d>R2||d<4)continue;const k=F.kinds.indexOf(t.k),a=F.near3[k],n=cnt[k];if(n>=190)continue;cnt[k]++;
-          o.position.set(t.x,t.y,t.z);o.rotation.set(0,t.r,0);o.scale.setScalar(t.s);o.updateMatrix();for(const im of a){im.setMatrixAt(n,o.matrix);if(im.userData.leaf)c.setHSL(.262-.05*t.hue*t.hue,.34,.27*t.c);else c.setRGB(1,1,1);im.setColorAt(n,c);}}}
+          o.position.set(t.x,t.y,t.z);o.rotation.set(0,t.r,0);o.scale.setScalar(t.s);o.updateMatrix();for(const im of a){im.setMatrixAt(n,o.matrix);if(im.userData.leaf&&im.userData.t8)c.copy(TA).lerp(TB,t.hue*t.hue).multiplyScalar(t.c);else if(im.userData.leaf)c.setHSL(.262-.05*t.hue*t.hue,.34,.27*t.c);else c.setRGB(1,1,1);im.setColorAt(n,c);}}}
     F.near3.forEach((a,k)=>a.forEach(im=>{im.count=cnt[k];im.instanceMatrix.needsUpdate=true;im.instanceColor.needsUpdate=true;}));}
 
   /* --- трава у дороги --- */
@@ -143,7 +145,7 @@ export function buildNature6(ctx){
     const m=new THREE.MeshLambertMaterial({map:tex,alphaTest:.34,side:THREE.DoubleSide});
     m.onBeforeCompile=sh=>{sh.uniforms.uT=time;sh.uniforms.uSunD=RU.uSunD;sh.uniforms.uSunC=RU.uSunC;
       sh.vertexShader='uniform float uT;attribute vec4 aP;attribute vec3 aQ;varying vec3 vG;varying float vH;\n'+sh.vertexShader.replace('#include <beginnormal_vertex>','vec3 objectNormal=vec3(0.,1.,0.);').replace('#include <begin_vertex>',`float cr=cos(aQ.x),sr=sin(aQ.x);float dC=distance(cameraPosition.xz,aP.xz),k=aP.w*(1.-smoothstep(44.,62.,dC));vec3 q=position*k*vec3(1.15,.85,1.15);
- vec3 transformed=vec3(cr*q.x+sr*q.z,q.y,-sr*q.x+cr*q.z)+aP.xyz;transformed.xz+=vec2(sin(uT*1.9+aP.x*.6+aP.z*.35),cos(uT*1.5+aP.z*.7))*.05*position.y*k;vG=mix(vec3(.30,.33,.13),vec3(.52,.45,.21),smoothstep(.3,.8,aQ.y))*aQ.z;vH=position.y;`);
+ vec3 transformed=vec3(cr*q.x+sr*q.z,q.y,-sr*q.x+cr*q.z)+aP.xyz;transformed.xz+=vec2(sin(uT*1.9+aP.x*.6+aP.z*.35),cos(uT*1.5+aP.z*.7))*.05*position.y*k;vG=mix(vec3(.21,.26,.10),vec3(.37,.35,.16),smoothstep(.3,.8,aQ.y))*aQ.z;vH=position.y;`);
       sh.fragmentShader='varying vec3 vG;varying float vH;\n'+sh.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\ndiffuseColor.rgb*=vG*mix(.62,1.12,vH);').replace('#include <normal_fragment_begin>','vec3 normal=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz),nonPerturbedNormal=normal;float faceDirection=1.;');};
     m.customProgramCacheKey=()=>'nature6-grass';
     const base=new Float32Array([-.5,0,0,.5,0,0,.5,1,0,-.5,1,0,0,0,-.5,0,0,.5,0,1,.5,0,1,-.5]),uv=new Float32Array([0,0,1,0,1,1,0,1,0,0,1,0,1,1,0,1]),nr=new Float32Array(24);for(let i=0;i<8;i++)nr[i*3+1]=1;
