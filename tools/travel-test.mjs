@@ -112,7 +112,7 @@ assert(route.some((p,i)=>i>0&&p.z<=30&&route[i-1].z>=90&&BRIDGES.includes(p.x)),
 const actor={x:30,z:-113};assert(rescueOwnBike(actor));assert.equal(BIKES.length,1);assert.equal(BIKES[0],ownBike);assert(!rescueOwnBike(actor));
 console.log('ok: terrain support, grounded jump, contextual auto-mount, car sweep, garage route and unique own bike');
 `;
-vm.runInNewContext(mocks+grab('const WOODS=','const DIST=')+grab('function addRect(','function unstick(')
+vm.runInNewContext('const scrapeCar8=()=>{};'+mocks+grab('const WOODS=','const DIST=')+grab('function addRect(','function unstick(')
   +grab('/* ================= physics ================= */','function steerTo(')+grab('function footVertical(','function wrFootMove(')
   +grab('function wrEase(', 'function wrPose(')+grab('function shouldAutoMount(','function wrPickupPoint(')+grab('function carPairDepth(','/* ===== 3D-кабина')+grab('function knockFixture(','function hitPoles(')
-  +grab('function garageSpot(','function clubReturn(')+grab('function edgeOK(','function lanePt(')+suite,{assert,Math,console});
+  +grab('function garageSpot(','function clubReturn(')+grab('function edgeOK(','const CITY8=')+suite,{assert,Math,console});
