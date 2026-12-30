@@ -8,6 +8,7 @@ const src=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const moduleText=src.split('<script type="module">')[1].split('</script>')[0]
   .split('\n').filter(l=>!l.startsWith('import ')).join('\n');
 const official=await import('data:text/javascript;base64,'+fs.readFileSync(resolve(process.argv[2])).toString('base64'));
+const BIKEMOD=await import('../gfx/bikes.js');const STAGE=await import('../gfx/stage.js');// ступени графики 0–6; детали города (gfx/city1.js) заменены пустой группой
 const nop=()=>{},faults=process.argv.includes('--render-faults'),convoyTest=process.argv.includes('--convoy'),raceTrafficTest=process.argv.includes('--race-traffic'),cityPassTest=process.argv.includes('--city-pass'),rosterTest=process.argv.includes('--roster');
 function run(hash,scenario='') {
  const elements=new Map(), raf=[], K=new Map();
@@ -43,7 +44,7 @@ function run(hash,scenario='') {
  class PMREMGenerator {fromScene(){return {texture:new official.Texture()};} fromEquirectangular(){return this.fromScene();} dispose(){}}
  const T={...official,ShaderChunk:new Proxy({...official.ShaderChunk},{get:(o,k)=>o[k]??''}),ColorManagement:{enabled:false},WebGLRenderer:Renderer,TextureLoader,PMREMGenerator};
  const window={},location={hash,protocol:'http:',reload:nop};
- const ctx={T,GLTFLoader:null,SkeletonUtils:null,EffectComposer:faults?Composer:null,RenderPass:faults?Pass:null,ShaderPass:faults?Pass:null,UnrealBloomPass:faults?Pass:null,window,location,document,
+ const ctx={...STAGE,buildCity1:()=>({group:new T.Group(),stats:{},setOn:nop}),buildMaterials2:()=>({setOn:nop,vehicle:nop,bodies:new Set()}),buildNight4:()=>({setOn:nop,tick:nop}),buildNature6:()=>{throw Error('без природы: проверяется запасной путь')},vnoise:()=>.5,buildWater6:nop,buildStorm5:()=>({setOn:nop,tick:nop,group:new T.Group()}),buildReflect3:()=>({setOn:nop,frame:nop,reset:nop,base:0}),...BIKEMOD,T,GLTFLoader:null,SkeletonUtils:null,EffectComposer:faults?Composer:null,RenderPass:faults?Pass:null,ShaderPass:faults?Pass:null,UnrealBloomPass:faults?Pass:null,window,location,document,
    innerWidth:1280,innerHeight:800,devicePixelRatio:1,navigator:{maxTouchPoints:0},performance:{now:()=>now},Math:math,
    setTimeout:nop,clearTimeout:nop,setInterval:nop,requestAnimationFrame(fn){raf.push(fn);},localStorage:{getItem:()=>stored?JSON.stringify(stored):null,removeItem:nop,setItem:nop},
    addEventListener(type,fn){K.set(type,fn);},console:{warn:nop,log:nop}};
