@@ -127,7 +127,7 @@ export function makeFoot8({THREE,ANIM3,clips,ch,ground}){
     if(aw>.001&&Tl){const iw=aw*(1-gunHold);if(iw>.001){const Cn=mid(X);let d=uni(sub(Tl,add(Cn,[0,0,0])));for(let i=0;i<3;i++){const B=face(d),h=add(Cn,rot(B,GR.r)),g=add(h,rot(mul(B,GR.hand),GR.grip));d=uni(sub(Tl,add(g,rot(B,[0,.075,.02]))));}
         const B=face(d),kick=mul(B,ax(1,0,0,-tRec*.13)),Bh=add(Cn,rot(B,add(GR.r,[0,tRec*.012,-tRec*.045]))),pr=add(Cn,rot(B,add(GR.er,[-.05,-.03,0])));
         ik(ID.upperarm_r,ID.lowerarm_r,HR,lerp(X[HR],Bh,iw),lerp(X[ID.lowerarm_r],pr,iw),mix(G[HR],mul(kick,GR.hand),iw));
-        const lw=iw*lf;if(lw>.001){const BB=add(Cn,rot(B,add(GR.l,[0,tRec*.012,-tRec*.045]))),pl=add(Cn,rot(B,add(GR.el,[.05,-.03,0])));ik(ID.upperarm_l,ID.lowerarm_l,HL,lerp(X[HL],BB,lw),lerp(X[ID.lowerarm_l],pl,lw),mix(G[HL],mul(kick,GR.lhand),lw));}}}
+        const lw=iw*lf;if(lw>.001){const BB=add(Cn,rot(B,add(GR.l,[0,tRec*.012,-tRec*.045+(S.long?.13:0)]))),pl=add(Cn,rot(B,add(GR.el,[.05,-.03,0])));ik(ID.upperarm_l,ID.lowerarm_l,HL,lerp(X[HL],BB,lw),lerp(X[ID.lowerarm_l],pl,lw),mix(G[HL],mul(kick,GR.lhand),lw));}}}
     // --- стопы: опора стоит на месте в мире, высота по земле
     const stand=m<.34&&!S.air,foot=[];
     for(let s=0;s<2;s++){const f=F.feet[s],t=base.t[s],ph=wrap((F.phase-(s?.5:0))*Math.PI*2)/(Math.PI*2),Wt=W(t.b);let lift=0,b=Wt.slice(),yw=0;
@@ -151,7 +151,7 @@ export function makeFoot8({THREE,ANIM3,clips,ch,ground}){
     L[PV]=mul(inv(G[par[PV]]),G[PV]);
     // --- оружие в кисти
     const gq=mul(G[HR],inv(GR.hand)),g=add(X[HR],rot(G[HR],GR.grip)),qw=mul(Y(F.yaw),gq),pw=W(g),gl=v=>add(pw,rot(qw,v));
-    F.gun={q:qw,p:gl([0,.075,.02]),show:Math.max(aw,gunHold)>.45};F.muzzle=add(F.gun.p,rot(qw,[0,0,.22]));F.lh={p:W(add(X[HL],rot(G[HL],[0,.09,.02]))),q:mul(Y(F.yaw),G[HL])};F.chest=W(X[ID.spine_03]);F.G=G;F.X=X;F.v=v;F.duty=duty;F.W=W;
+    F.gun={q:qw,p:gl([0,.075,.02]),show:Math.max(aw,gunHold)>.45};F.muzzle=add(F.gun.p,rot(qw,[0,0,S.long?.36:.22]));F.bat={p:gl([0,.01,.02]),q:mul(qw,ax(1,0,0,.35))};F.lh={p:W(add(X[HL],rot(G[HL],[0,.09,.02]))),q:mul(Y(F.yaw),G[HL])};F.chest=W(X[ID.spine_03]);F.G=G;F.X=X;F.v=v;F.duty=duty;F.W=W;
     let o={q:L,p};if(F.fade<1&&F.src){F.fade=Math.min(1,F.fade+dt/.2);const e=ss(F.fade,0,1);o={q:L.map((q,b)=>mix(F.src.q[b],q,e)),p:lerp(F.src.p,p,e)};if(F.fade>=1)F.src=null;}
     F.saved=grab();F.out=o;put(o);return F.yaw;};
   return F;}

@@ -2,7 +2,7 @@
    Общий выход с ограничителем: сумма звуков не уходит в перегруз.
    Шипение на мокрой дороге и визг в заносе собраны из шума, файлы не нужны. */
 export function masterOut(ac){const c=ac.createDynamicsCompressor();c.threshold.value=-14;c.knee.value=8;c.ratio.value=14;c.attack.value=.003;c.release.value=.18;
-  const g=ac.createGain();g.gain.value=.82;c.connect(g);g.connect(ac.destination);return c;}
+  const g=ac.createGain();g.gain.value=.82;c.connect(g);g.connect(ac.destination);c.vol=g;return c;}
 export function buildTyres8(ac,out){
   const b=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
   const src=ac.createBufferSource();src.buffer=b;src.loop=true;
