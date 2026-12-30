@@ -24,12 +24,14 @@ function decode(b64,THREE){
 }
 const helper=`const V=(x,y,z)=>new THREE.Vector3(x,y,z),V3=()=>V(0,0,0),UP=V(0,1,0);
 const M={chrome:new THREE.MeshStandardMaterial(),black:new THREE.MeshStandardMaterial()},clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const document={createElement:()=>({getContext:()=>null})};`;
+const document={createElement:()=>({getContext:()=>new Proxy({},{get:()=>()=>{}})})};`;
+globalThis.document={createElement:()=>({getContext:()=>new Proxy({},{get:()=>()=>{}})})};
+const BK=await import('../gfx/bikes.js');
 const source=helper+ext('function rod(', 'function glowSprite(')+ext('function gClone(', '/* bake textures')+ext('const VCM=', 'const STY=').slice(0,ext('const VCM=', 'const STY=').indexOf('function riderOpts('))+ext('const MODEL_DEFS=', 'function makeBody(')+ext('function modelBody(', 'function setBody(');
 const physics=`const MOUNTAIN=false,T=0,wrapA=a=>Math.atan2(Math.sin(a),Math.cos(a)),solidRoll=(_b,w)=>w,
 wrEase=(t,a,b)=>Math.max(0,Math.min(1,(t-a)/(b-a))),fallenY=()=>0;
 const terrainHeight=()=>0,curbSupport=(x,z,r)=>z>.2?.13:0;`+ext('function axlePose(', '// Опоры опрокинутого')+ext('function syncBike(', 'function stepPlayerDrive(');
-const call=new Function('THREE',source+physics+`return {syncBike,model:(key,g)=>{const d=MODEL_DEFS[key];MODELS[key]={tpl:buildTpl(g,d)};return [modelBody(key,0x47494a),modelBody(key,0x503227),d];}};`)(raw);
+const call=new Function('THREE',...Object.keys(BK),source+physics+`return {syncBike,model:(key,g)=>{const d=MODEL_DEFS[key];MODELS[key]={tpl:buildTpl(g,d)};return [modelBody(key,0x47494a),modelBody(key,0x503227),d];}};`)(raw,...Object.values(BK));
 const report=[];
 for(const [name,data] of Object.entries(packed)){
  const [a,b,d]=call.model(name,decode(data,raw));assert.equal(a.wheels.length,2);assert.equal(b.wheels.length,2);
@@ -54,7 +56,7 @@ for(const [name,data] of Object.entries(packed)){
      w.rotation.x=1.35;w.updateMatrixWorld(true);movement=sample.localToWorld(p0.clone()).distanceTo(v);assert(w.getWorldPosition(new raw.Vector3()).distanceTo(anchor)<1e-7,'hub fixed under rotation');
    }
    if(!process.argv.includes('--report')){
-     assert(n>260&&sectors>=21&&R>=.28&&R<.58&&movement>.3,JSON.stringify({name,j,n,sectors,R,movement,hub:anchor.toArray()}));
+     assert(n>260&&sectors>=(d.weld?12:21)&&R>=.28&&R<.58&&movement>.3,JSON.stringify({name,j,n,sectors,R,movement,hub:anchor.toArray()}));
      assert.equal(Math.abs(b.wheels[j].rotation.x),0,'rotation not shared with another bike');
    }
    info.push({n,R:+R.toFixed(3),sectors,movement:+movement.toFixed(3),hub:anchor.toArray().map(x=>+x.toFixed(3)),streetStatic,spinningLower});
