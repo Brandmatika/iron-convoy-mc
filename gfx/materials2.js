@@ -48,7 +48,7 @@ vec3 g2E=vec3(0.);float g2G=0.,g2R=.92;
    if(uVult>.5&&h3<.22){col=vec3(.20,.13,.08)*(.6+.7*g2n(vec2(q.x*2.,q.y*30.)));if(fract(q.y*2.6)<.06)col*=.25;}
    else if(bd<fr||abs(q.x-c.x)<fr*.55||abs(q.y-(a.y+(b.y-a.y)*.62))<fr*.5)col=uBrick>.5?vec3(.20,.19,.17):vec3(.035,.037,.042);
    else{
-    g=1.;bool lit=h1<uLit;vec3 room=g2room(id);float cur=0.;
+    g=1.;bool lit=h1<uLit+uNight.y;vec3 room=g2room(id);float cur=0.;
     float t=4.;int face=0;
     float tx=((s.x>0.?3.96:.04)-q.x)/(abs(s.x)<1e-4?1e-4:s.x);if(tx<t){t=tx;face=1;}
     float ty=((s.y>0.?3.75:.1)-q.y)/(abs(s.y)<1e-4?1e-4:s.y);if(ty<t){t=ty;face=s.y>0.?2:3;}
@@ -64,7 +64,7 @@ vec3 g2E=vec3(0.);float g2G=0.,g2R=.92;
     else if(h2>.86)cur=1.;else if(h2>.68&&q.y>b.y-(b.y-a.y)*(.25+.5*h3))cur=2.;
     if(cur>.5)rc=(cur>1.5?vec3(.55,.52,.45)*(.7+.3*step(.25,fract(q.y*11.))):mix(vec3(.42,.16,.11),vec3(.5,.45,.36),step(.4,h3))*(.72+.28*sin(q.x*42.)))*.75;
     vec3 warm=h3<.14?vec3(.62,.80,1.):h3<.6?vec3(1.,.74,.42):vec3(1.,.86,.62);
-    if(lit)g2E=rc*warm*(cur>.5?.8:1.25)*(.55+.6*h2);
+    if(lit)g2E=rc*warm*(cur>.5?.8:1.25)*(.55+.6*h2)*mix(1.,uNight.x*(.55+.9*h3),step(1.01,uNight.x));
     col=rc*(lit?.12:.10);g2R=.07;}
   }
   wall=mix(wall,col,win);g2E*=win;g2G=g*win;}
@@ -86,7 +86,7 @@ vec3 g2E=vec3(0.);
  {vec2 m=q+s*1.3;if(t>1.3&&m.y<.95&&m.x>-1.2+id&&m.x<.5+id)rc=m.y>.88?vec3(.45,.38,.3):vec3(.2,.13,.09)*(.7+.4*step(.1,fract(m.x*3.)));}
  rc*=.45+.75/(1.+.18*dot(hp-vec3(0.,2.8,1.5),hp-vec3(0.,2.8,1.5)));
  float shop=g2h(floor(vG2O.xz/15.)+3.3),open=mix(.10,1.,step(.25,shop));vec3 lc=mix(vec3(1.,.80,.55),vec3(.82,.92,1.),step(.72,shop));
- g2E=rc*lc*open*.5*max(uWinK,.3);diffuseColor.rgb=rc*.12;}`;
+ g2E=rc*lc*open*.5*max(uWinK,.3)*uNight.z;diffuseColor.rgb=rc*.12;}`;
 
 /* ---------- дорога ---------- */
 const ROAD_MAP=city=>`#include <map_fragment>
@@ -161,7 +161,7 @@ export function buildMaterials2(ctx){
   const {THREE,ltex,facades,roads,side,lot,dashes,shopGlass,buildings,scene,moon,winK}=ctx;
   const px=(r,g,b,srgb)=>{const t=new THREE.DataTexture(new Uint8Array([r,g,b,255]),1,1);if(srgb)t.colorSpace=THREE.SRGBColorSpace;t.needsUpdate=true;return t;};
   const U={brick:{value:px(97,59,29,1)},wall:{value:px(141,134,112,1)},pav:{value:px(127,117,102,1)},pavN:{value:px(128,128,255)},pavA:{value:px(255,215,0)},asR:{value:px(200,200,200)}};
-  const win={get value(){return winK();}};
+  const win={get value(){return winK();}},night={value:new THREE.Vector3(1,0,1)};// ступень 4: яркость окон, добавка горящих, яркость витрин
   let on=false,loaded=false;const mats=new Set(),bodies=new Set(),done=new WeakSet();
   /* обёртка материала: выключено — прежний код и прежний ключ программы */
   /* uniforms добавляются всегда: Three.js при возврате к готовой программе берёт набор последней сборки */
@@ -174,9 +174,9 @@ export function buildMaterials2(ctx){
 
   for(const f of facades){const w=f.win,u={uPh:f.brick?U.brick:U.wall,uRep:{value:f.brick?new THREE.Vector2(8,16):new THREE.Vector2(5,10)},uAvg:{value:f.brick?.062:.236},
       uBase:{value:(c=>THREE.ColorManagement.enabled?c:c.convertSRGBToLinear())(new THREE.Color(f.base))},uBrick:{value:f.brick?1:0},uVult:{value:f.vult?1:0},uLit:{value:f.lit},
-      uWin:{value:new THREE.Vector4(w.w/32*2,(1-(6+w.h)/32)*4,(1-6/32)*4,f.brick?.20:.09)}};
+      uWin:{value:new THREE.Vector4(w.w/32*2,(1-(6+w.h)/32)*4,(1-6/32)*4,f.brick?.20:.09)},uNight:night};
     patch(f.m,'facade',u,sh=>{world(sh);
-      frag(sh,VTX_DECL+'uniform sampler2D uPh;uniform vec2 uRep;uniform float uAvg,uBrick,uVult,uLit;uniform vec3 uBase;uniform vec4 uWin;\n');
+      frag(sh,VTX_DECL+'uniform sampler2D uPh;uniform vec2 uRep;uniform float uAvg,uBrick,uVult,uLit;uniform vec3 uBase;uniform vec4 uWin;uniform vec3 uNight;\n');
       swap(sh,'#include <map_fragment>',FACADE_MAP);
       swap(sh,'#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,g2R,g2G);');
       swap(sh,'#include <normal_fragment_maps>','#include <normal_fragment_maps>\nnormal=normalize(mix(normal,normalize(vNormal),g2G));');
@@ -184,9 +184,9 @@ export function buildMaterials2(ctx){
       swap(sh,'#include <lights_fragment_end>','#include <lights_fragment_end>\nreflectedLight.directSpecular*=1.-g2G;');
       swap(sh,'#include <emissivemap_fragment>','totalEmissiveRadiance*=g2E;');});}
 
-  if(shopGlass)patch(shopGlass,'shop',{uWinK:win},sh=>{
+  if(shopGlass)patch(shopGlass,'shop',{uWinK:win,uNight:night},sh=>{
     world(sh,'varying vec2 vG2L;varying vec3 vG2O;\n',`\nvG2L=position.xy;vG2O=vec3(0.);\n#ifdef USE_INSTANCING\nvG2O=instanceMatrix[3].xyz;\n#endif`);
-    frag(sh,VTX_DECL+'varying vec2 vG2L;varying vec3 vG2O;uniform float uWinK;\n');swap(sh,'#include <map_fragment>',SHOP_MAP);
+    frag(sh,VTX_DECL+'varying vec2 vG2L;varying vec3 vG2O;uniform float uWinK;uniform vec3 uNight;\n');swap(sh,'#include <map_fragment>',SHOP_MAP);
     swap(sh,'#include <emissivemap_fragment>','totalEmissiveRadiance=g2E;');
     swap(sh,'#include <lights_fragment_end>','#include <lights_fragment_end>\nreflectedLight.directSpecular*=0.;');
     swap(sh,'#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\nmetalnessFactor=0.;');});
@@ -243,4 +243,4 @@ vG2P=(modelMatrix*g2w).xyz;}`);}
     L('red_bricks_04_diff','brick',true);L('concrete_wall_008_diff','wall',true);L('asphalt_rough','asR');
     L('concrete_pavement_diff','pav',true);L('concrete_pavement_nor','pavN');L('concrete_pavement_arm','pavA');}
   const rad=moon?moon.shadow.radius:1;
-  return {mats,bodies,ao,vehicle,get on(){return on;},setOn(v){if(v===on)return;on=v;if(v)load();for(const m of mats)m.needsUpdate=true;if(ao)ao.visible=v;if(moon)moon.shadow.radius=v?2.2:rad;}};}
+  return {mats,bodies,night,ao,vehicle,get on(){return on;},setOn(v){if(v===on)return;on=v;if(v)load();for(const m of mats)m.needsUpdate=true;if(ao)ao.visible=v;if(moon)moon.shadow.radius=v?2.2:rad;}};}

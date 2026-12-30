@@ -72,7 +72,7 @@ export function buildReflect3(ctx){
   function env(){for(const m of bodies())if(on&&ready){if(m.envMap!==crt.texture){own.set(m,m.envMapIntensity);m.envMap=crt.texture;m.envMapIntensity*=.9;m.needsUpdate=true;}}
     else if(m.envMap===crt.texture){m.envMap=null;m.envMapIntensity=own.get(m)??1;m.needsUpdate=true;}}
 
-  return {get ms(){return ms;},get on(){return on;},base:0,
+  return {get ms(){return ms;},/* следующий кадр — с зеркалом: тени фар и фонарей его пропускают */get next(){return on&&planar&&wet.value>.02&&(tick+1)%(slow?3:2)===0;},get on(){return on;},base:0,
     setOn(v){if(v===on)return;on=v;this.base=v?.45:0;U.uG3K.value=v?1:0;for(const m of mats)m.needsUpdate=true;env();},
     reset(){rt?.dispose();rt=null;face=0;ready=false;env();},
     /* вызывается перед основным кадром; full — сразу всё (для снимков) */

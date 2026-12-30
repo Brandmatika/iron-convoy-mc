@@ -94,14 +94,14 @@ export function buildCity1(ctx){
     SLOT.push({u0:i%8/8,u1:(i%8+1)/8,v1:1-cy/(CH*2),v0:1-(cy+hh+4)/(CH*2),h:(hh+4)/CH*3.6});});
   const atlasT=new THREE.CanvasTexture(atlas);atlasT.colorSpace=THREE.SRGBColorSpace;atlasT.anisotropy=4;
   const signMat=new THREE.MeshBasicMaterial({map:atlasT,color:new THREE.Color(.92,.92,.92)});
-  const signFaces=[];for(const b of BLD){if(b.dist==='port'||b.h<8)continue;for(const f of faces(b))if(f.street&&f.L>=8)signFaces.push(f);}
+  const signs=[],signFaces=[];for(const b of BLD){if(b.dist==='port'||b.h<8)continue;for(const f of faces(b))if(f.street&&f.L>=8)signFaces.push(f);}
   for(const f of signFaces){if(!chance(.3))continue;const sl=SLOT[Math.floor(R()*SLOT.length)],e=f.L/2-.9,s=chance(.5)?e:-e,y=3.9,h=Math.min(sl.h,f.b.h+.3-y-.4);if(h<1.6)continue;
     const w=.82,pl=(flip)=>{const g=new THREE.PlaneGeometry(w,h),U=g.attributes.uv;for(let i=0;i<U.count;i++){const u=U.getX(i),v=U.getY(i);U.setXY(i,flip?sl.u1-u*(sl.u1-sl.u0):sl.u0+u*(sl.u1-sl.u0),sl.v1-(1-v)*(sl.v1-sl.v0)*(h/sl.h));}return g;};
     // табличка перпендикулярно стене, две стороны
     const m=new THREE.Matrix4().makeRotationY(f.yaw),p=at(f,s,y+h/2,.42+w/2);
     for(const side of [1,-1]){const g=pl(false);g.rotateY(side*Math.PI/2).translate(side*.012,0,0);g.applyMatrix4(m);g.translate(p.x,p.y,p.z);add(signMat,g);}
     for(const yy of [y+.25,y+h-.25]){const g=boxG(.05,.05,.5,0,0,.25).applyMatrix4(m);const q=at(f,s,yy,0);g.translate(q.x,q.y,q.z);add(MAT.iron,g);}
-    stats.signs++;}
+    signs.push({x:p.x+f.nx*.9,y:y+h/2,z:p.z+f.nz*.9,col:COLS[SLOT.indexOf(sl)%COLS.length]});stats.signs++;}
 
   /* ---------- провода через улицу ---------- */
   const wire=(a,c,sag)=>{const n=14,pts=[];for(let i=0;i<=n;i++){const t=i/n;pts.push(V(a.x+(c.x-a.x)*t,a.y+(c.y-a.y)*t-sag*4*t*(1-t),a.z+(c.z-a.z)*t));}
@@ -153,5 +153,5 @@ export function buildCity1(ctx){
     im.castShadow=!!SHADOW[k];im.receiveShadow=true;im.computeBoundingSphere();group.add(im);}
   for(const [m,gs] of merged){const g=mergeGeometries(gs,false);if(!g){console.warn('ступень 1: не склеилось',m);continue;}const me=new THREE.Mesh(g,m);me.castShadow=m!==signMat&&m!==MAT.wire;me.receiveShadow=true;me.name='Stage1:merged';group.add(me);}
 
-  const api={group,stats,mats:MAT,on:true,setOn(v){group.visible=v;this.on=v;for(const [r,orig] of rects){if(v){r[0]=orig[0];r[1]=orig[1];r[2]=orig[2];r[3]=orig[3];}else{r[0]=r[1]=1e9;r[2]=r[3]=1e9;}}}};
+  const api={group,stats,mats:MAT,signMat,signs,on:true,setOn(v){group.visible=v;this.on=v;for(const [r,orig] of rects){if(v){r[0]=orig[0];r[1]=orig[1];r[2]=orig[2];r[3]=orig[3];}else{r[0]=r[1]=1e9;r[2]=r[3]=1e9;}}}};
   return api;}
