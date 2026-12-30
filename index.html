@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Iron Convoy MC — 0.38</title>
-<meta name="claude:search" content="Браузерная 3D-игра про мотоклуб: игрок ведёт колонну чопперов, бэггеров и мотоциклов с колясками по ночному городу, собирает байкеров-одиночек, держит строй и отстреливается от враждебного клуба Black Vultures. Есть трафик, сбиваемые фонари, бонусы, задания, погони и сохранение в гараже клубхауса. Похоже на аркадный байкерский экшен в духе GTA.">
+<title>Iron Convoy MC — 0.42</title>
+<meta name="claude:search" content="Браузерная 3D-игра про мотоклуб: игрок ведёт колонну чопперов, бэггеров и круизеров по ночному городу, собирает байкеров-одиночек, держит строй и отстреливается от враждебного клуба Black Vultures. Есть трафик, сбиваемые фонари, бонусы, задания, погони и сохранение в гараже клубхауса. Похоже на аркадный байкерский экшен в духе GTA.">
 <style>
 /* VOICE: ночной байкерский клуб, грубо и тепло
    IDEA: езда колонной — ядро игры
@@ -170,7 +170,7 @@ body.mob #mHand{right:168px;bottom:120px;width:56px;height:56px;border:2px solid
 </style>
 <div id="loader"><div>IRON CONVOY<small id="ldtxt">Загружаю 3D-модели…</small><div class="ldb"><button id="ldRe">Обновить страницу</button><button id="ldGo">Играть так</button></div></div></div>
 <div id="intro"><div class="card">
-  <h1>IRON CONVOY<span>версия 0.38 · колонна против Black Vultures</span></h1>
+  <h1>IRON CONVOY<span>версия 0.42 · колонна против Black Vultures</span></h1>
   <p>Собирай одиночек, держи строй и выполняй задания. Black Vultures патрулируют город и охраняют свой клубхаус. Авария рассыпает колонну: если быстро не собрать строй, кто-то потеряется в городе. Машину перед собой можно расстрелять. Прогресс сохраняется, только если колонна заехала в гараж клубхауса целой.</p>
   <p id="visualLoad" hidden></p><div class="btns"><button class="main" id="bCont" style="display:none">Продолжить</button><button id="bNew">Новая игра</button><button id="bRace">Гонка по трассе</button><button id="bMountain">Горный перевал</button></div>
   <small id="mload">Загружаю 3D-модели байков…</small>
@@ -218,6 +218,11 @@ import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
 import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {GFX,onStage,setStage,stageLine} from './gfx/stage.js';
+import {buildCity1} from './gfx/city1.js';
+import {buildMaterials2} from './gfx/materials2.js';
+import {buildReflect3} from './gfx/reflect3.js';
+import {wheelParts,straightenFront,bikeMaterial,bikeTune,softSpec} from './gfx/bikes.js';
 const THREE=Object.assign({},T,{GLTFLoader,SkeletonUtils,EffectComposer,RenderPass,ShaderPass,UnrealBloomPass});
 THREE.ColorManagement.enabled=false; // keep r128 colour behaviour for this step
 // height fog: denser near the ground, cleaner up high
@@ -304,7 +309,7 @@ function drawRestored(){
   if(!DRAW.lost)return;
   DRAW.lost=false;DRAW.restoreFrame=true;DRAW.last='context-restored';
   try{renderer.setRenderTarget?.(null);renderer.resetState?.();composer?.reset?.();}catch(e){DRAW.post=false;drawIssue('post-reset',e);}
-  if(CAB.rt){for(const t of CAB.rt)t.dispose();CAB.rt=null;CAB.next=0;}
+  if(CAB.rt){for(const t of CAB.rt)t.dispose();CAB.rt=null;CAB.next=0;}GFX3?.reset?.();
   resize();
 }
 if(renderer.debug)renderer.debug.onShaderError=(gl,p,vs,fs)=>{
@@ -330,6 +335,7 @@ function drawScene(cabin,dt,plain=false){
   renderer.info.reset();
   if(cabin&&DRAW.mirror&&!plain&&!restore)try{renderCabMirrors(cabin,ORBIT.interior,dt);}
   catch(e){DRAW.mirror=false;drawIssue('mirror-pass',e);}
+  if(GFX3&&!plain&&!restore)try{GFX3.frame(dt);}catch(e){GFX3.setOn(false);drawIssue('reflection-pass',e);}
   try{renderer.setRenderTarget?.(null);
     if(composer&&DRAW.post&&!plain&&!restore){
       const before=DRAW.shaderErrors||0;renderer.toneMapping=THREE.NoToneMapping;composer.render();
@@ -388,7 +394,7 @@ function facade(base,brick,litP,winW){
     else{const lg=g.createLinearGradient(x,y,x+w,y+h);lg.addColorStop(0,'#1d2433');lg.addColorStop(.5,'#0f131c');lg.addColorStop(1,'#151a26');g.fillStyle=lg;g.fillRect(x,y,w,h);
       g.fillStyle='rgba(150,170,200,.08)';g.beginPath();g.moveTo(x,y+h);g.lineTo(x+w*.5,y);g.lineTo(x+w*.7,y);g.lineTo(x+w*.2,y+h);g.fill();}
     g.fillStyle=brick?'rgba(30,28,26,.9)':'rgba(5,5,8,.9)';g.fillRect(x+w/2-.5,y,1,h);}
-  const t=ctex(c),te=ctex(e);for(const x of [t,te]){x.wrapS=x.wrapT=THREE.RepeatWrapping;x.anisotropy=8;}return {t,te};}
+  const t=ctex(c),te=ctex(e);for(const x of [t,te]){x.wrapS=x.wrapT=THREE.RepeatWrapping;x.anisotropy=8;}return {t,te,base,brick,lit:litP,win:{w:brick?winW*2:winW*2+4,h:brick?19:20}};}
 const FAC_TOWER=[facade('#22202a',false,.14,9),facade('#1c2230',false,.17,10),facade('#2a2622',false,.12,9),facade('#30343c',false,.15,10)];
 const FAC_BRICK=[facade('#7a3a28',true,.25,6),facade('#8a5a3a',true,.22,6),facade('#5a4440',true,.3,6),facade('#9a8a70',true,.2,5),facade('#4e5660',true,.25,6),facade('#6a2e22',true,.28,6)];
 
@@ -449,17 +455,21 @@ function mergeInto(group){
     const g=gClone(o.geometry),mx=new THREE.Matrix4().multiplyMatrices(inv,o.matrixWorld);g.applyMatrix4(mx);g.userData.flip=mx.determinant()<0;
     if(!buckets.has(o.material))buckets.set(o.material,[]);buckets.get(o.material).push(g);dead.push(o);});
   dead.forEach(o=>o.parent.remove(o));
-  buckets.forEach((gs,m)=>{let n=0;gs.forEach(g=>n+=g.index?g.index.count:g.attributes.position.count);const hasC=gs.some(g=>g.attributes.color);
+  buckets.forEach((gs,m)=>{let n=0;gs.forEach(g=>n+=g.index?g.index.count:g.attributes.position.count);const hasC=gs.some(g=>g.attributes.color),rm=gs.some(g=>g.attributes.aRM)?new Float32Array(n*2).fill(.5):null;
     const pos=new Float32Array(n*3),nor=new Float32Array(n*3),uv=new Float32Array(n*2),col=hasC?new Float32Array(n*3).fill(1):null;let v=0;
     gs.forEach(g=>{const P=g.attributes.position,N=g.attributes.normal,U=g.attributes.uv,Cc=g.attributes.color,I=g.index,c=I?I.count:P.count;
       const F=g.userData.flip;for(let k=0;k<c;k++,v++){const kk=F?k-k%3+[0,2,1][k%3]:k,i=I?I.getX(kk):kk;pos[v*3]=P.getX(i);pos[v*3+1]=P.getY(i);pos[v*3+2]=P.getZ(i);
-        if(N){nor[v*3]=N.getX(i);nor[v*3+1]=N.getY(i);nor[v*3+2]=N.getZ(i);}if(U){uv[v*2]=U.getX(i);uv[v*2+1]=U.getY(i);}if(Cc&&col){col[v*3]=Cc.getX(i);col[v*3+1]=Cc.getY(i);col[v*3+2]=Cc.getZ(i);}}g.dispose();});
-    const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setAttribute('normal',new THREE.BufferAttribute(nor,3));geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));if(col)geo.setAttribute('color',new THREE.BufferAttribute(col,3));
+        if(N){nor[v*3]=N.getX(i);nor[v*3+1]=N.getY(i);nor[v*3+2]=N.getZ(i);}if(U){uv[v*2]=U.getX(i);uv[v*2+1]=U.getY(i);}if(Cc&&col){col[v*3]=Cc.getX(i);col[v*3+1]=Cc.getY(i);col[v*3+2]=Cc.getZ(i);}const Rm=g.attributes.aRM;if(rm&&Rm){rm[v*2]=Rm.getX(i);rm[v*2+1]=Rm.getY(i);}}g.dispose();});
+    const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setAttribute('normal',new THREE.BufferAttribute(nor,3));geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));if(col)geo.setAttribute('color',new THREE.BufferAttribute(col,3));if(rm)geo.setAttribute('aRM',new THREE.BufferAttribute(rm,2));
     group.add(new THREE.Mesh(geo,m));});}
 /* bake textures+material colours into vertex colours, swap to a few shared class materials */
 // блики: фары (SpotLight) освещают дорогу, но на байкерах/байках их вклад ослаблен (define SPOTK)
 THREE.ShaderChunk.lights_fragment_begin=THREE.ShaderChunk.lights_fragment_begin.replace('getSpotLightInfo( spotLight, geometryPosition, directLight );','getSpotLightInfo( spotLight, geometryPosition, directLight );\n\t\t#ifdef SPOTK\n\t\tdirectLight.color *= SPOTK;\n\t\t#endif').replace('getPointLightInfo( pointLight, geometryPosition, directLight );','getPointLightInfo( pointLight, geometryPosition, directLight );\n\t\t#ifdef SPOTK\n\t\tdirectLight.color *= .45;\n\t\t#endif');
 function dimSpots(root,k='0.12'){root.traverse(o=>{if(!o.isMesh)return;for(const m of Array.isArray(o.material)?o.material:[o.material]){if(!m||m.defines&&m.defines.SPOTK)continue;m.defines=Object.assign({},m.defines||{},{SPOTK:k});m.needsUpdate=true;}});}
+// ступень 2 (gfx/materials2.js): грязь и царапины привязаны к кузову
+let GFX2=null,GFX3=null;
+function markBike2(b){if(!GFX2)return;const rz=b.lean.rotation.z,rx=b.lean.rotation.x;b.lean.rotation.z=b.lean.rotation.x=0;GFX2.vehicle(b.lean,[b.body],b.wheels,.6,.38);b.lean.rotation.z=rz;b.lean.rotation.x=rx;}
+function markCar2(c){if(!GFX2||!c.g)return;GFX2.vehicle(c.root,[c.g],c.wheels,.85);}
 const VCM={chrome:new THREE.MeshStandardMaterial({vertexColors:true,metalness:.8,roughness:.3}),matte:new THREE.MeshStandardMaterial({vertexColors:true,metalness:.1,roughness:.72}),
   glass:new THREE.MeshStandardMaterial({vertexColors:true,metalness:.3,roughness:.08,transparent:true,opacity:.45})};
 const IMGD=new Map();function imgData(tex){if(!tex||!tex.image)return null;if(IMGD.has(tex.image))return IMGD.get(tex.image);let d=null;try{const im=tex.image,w=Math.min(256,im.width||im.videoWidth||0),h=Math.min(256,im.height||0);
@@ -778,8 +788,8 @@ function splitCars(g){
 /* ---- real 3D bike models (GLB) ---- */
 // wf/wr: wheel [y,z,r]; cut: boxes [zMin,zMax,yMin,|x|min,yMax] removed (stock bars, antenna); bar: ape base [y,z]
 const MODEL_DEFS={
-  seventy2:{ape:[.45,.865,.505],flip:0,yoff:0,tint:/^body_color$/,seatY:.92,seatZ:-.5,footY:.33,footZ:.42,wf:[.4,1.05,.43],wr:[.4,-1.025,.43],ww:.2,cut:[[-.15,.55,1.22,.11,9]],bar:[1.28,.42],hl:[1.18,.72]},
-  fatboy:{cal:[[.4637,1.0173,.437],[.4574,-1.0028,.440]],ape:[.43,.77,.48],flip:0,yoff:0,seatY:.88,seatZ:-.5,footY:.3,footZ:.45,wf:[.425,1.025,.44],wr:[.425,-1.025,.44],ww:.22,cut:[[-.15,.45,1.32,.11,9]],bar:[1.36,.3],hl:[1.28,.66]},
+  seventy2:{steer:[1.22,.42],ape:[.45,.865,.505],flip:0,yoff:0,tint:/^body_color$/,seatY:.92,seatZ:-.5,footY:.33,footZ:.42,wf:[.4,1.05,.43],wr:[.4,-1.025,.43],ww:.2,cut:[[-.15,.55,1.22,.11,9]],bar:[1.28,.42],hl:[1.18,.72]},
+  fatboy:{weld:[[.115,.062,.55],[.135,.075,.3]],cal:[[.4637,1.0173,.462],[.4574,-1.0028,.457]],ape:[.43,.77,.48],flip:0,yoff:0,seatY:.88,seatZ:-.5,footY:.3,footZ:.45,wf:[.425,1.025,.44],wr:[.425,-1.025,.44],ww:.22,cut:[[-.15,.45,1.32,.11,9]],bar:[1.36,.3],hl:[1.28,.66]},
   iron883:{ape:[.41,.78,.48],flip:1,yoff:-.725,seatY:.88,seatZ:-.55,footY:.33,footZ:.12,wf:[.4,.875,.41],wr:[.4,-.975,.4],ww:.2,cut:[[.12,.62,1.18,.1,9]],bar:[1.18,.42],hl:[1.05,.5]},
   chopper:{cal:[[.4406,1.0938,.338],[.3258,-1.1233,.316]],ape:[.41,.825,.49],flip:1,yoff:0,black:true,seatY:.64,seatZ:-.8,footY:.34,footZ:.14,wf:[.45,1.1,.44],wr:[.33,-1.125,.35],ww:.18,cut:[[-.05,.38,1.18,.08,9]],bar:[1.18,.22],hl:[.9,.52]},
   electra:{ape:[.42,.74,.48],flip:1,yoff:0,repaint:/^(white__prim|hpolice)/,hide:/^(blue__env|med__env|hre__env)/,seatY:.96,seatZ:-.35,footY:.3,footZ:.15,wf:[.35,1.075,.37],wr:[.35,-.85,.37],ww:.22,
@@ -791,10 +801,7 @@ const MODELS={};let modelsReady=false;const BIKES=[];
 function modelFor(b){if(!modelsReady)return null;if(b.want&&MODELS[b.want])return b.want;if(b.modelKey&&MODELS[b.modelKey])return b.modelKey;const l=(STYLE_MODELS[b.style]||[]).filter(k=>MODELS[k]);if(l.length)return l[(b.seed||0)%l.length];const all=Object.keys(MODELS).filter(k=>!MODEL_DEFS[k].only);return all.length?all[(b.seed||0)%all.length]:null;}
 function gripOf(d){const [width,rise,reach]=d.ape;return [width,d.seatY+rise,Math.min(d.bar[1]-.28,d.seatZ+reach)];}
 function gripGeometry(grip,s){return [V(s*(grip[0]-.067),grip[1]+.006,grip[2]+.028),V(s*(grip[0]+.067),grip[1]-.006,grip[2]-.028)];}
-/* ===== Certified stock-bike wheel assemblies (0.34) =====
-   Provenance invariant: no imported GLB primitive ever enters a spin transform.
-   Original chassis/coatings/lamps/fork remain attached to the frame; the rotor
-   is rebuilt in the same local axle coordinates for ambiguous welded meshes. */
+/* Колёса берутся из исходной модели (gfx/bikes.js), здесь только грубые оси и ширина шин для их поиска. */
 function stockAxle(d,i){return d.cal?.[i]??(i?d.wr:d.wf);}
 function chooseRotor(d,i){
   if(d===MODEL_DEFS.fatboy)return ['disc',i?.318:.251,0xb3b5bc,0x26282d,10];
@@ -804,139 +811,10 @@ function chooseRotor(d,i){
   if(d===MODEL_DEFS.police)return ['cast',i?.206:.176,0x555a5f,0x2a2c32,12];
   return ['lace',i?.189:.151,0xadabb0,0x2e3033,16];
 }
-function makeStockRotor(d,i){
-  const [y,z,r]=stockAxle(d,i),[style,width,rgb,iron,k]=chooseRotor(d,i),half=width*.5,base=r*(style==='lace'?.73:.78);
-  const wheel=new THREE.Group();wheel.name=i?'rear-wheel':'front-wheel';wheel.position.set(0,y,z);wheel.rotation.order='YXZ';
-  Object.assign(wheel.userData,{wheel:1,axle:i,r,axleY:y,roadShim:r-y,certifiedRotor:true});
-  const material=(name,roughness,metalness)=>new THREE.MeshStandardMaterial({name:'rotor034:'+name,color:0xffffff,roughness,metalness,vertexColors:true});
-  const tyreMat=material('tyre',.86,.015),metalMat=material('metal',.38,.68);
-  const rubber={m:tyreMat,col:0x232428},rim=metalMat,brake={m:metalMat,col:iron},
-        tread={m:tyreMat,col:0x1c1d20},edge={m:tyreMat,col:0x343539};
-  const tint=(g,h)=>{
-    const c=new THREE.Color(h),n=g.attributes.position.count,col=new Float32Array(n*3);
-    for(let i=0;i<n;i++){col[3*i]=c.r;col[3*i+1]=c.g;col[3*i+2]=c.b;}
-    g.setAttribute('color',new THREE.BufferAttribute(col,3));return g;};
-  const profile=[[base*.991,-half*.81],[r*.88,-half*.97],[r*.947,-half],[r*.984,-half*.75],
-    [r,-half*.32],[r,half*.32],[r*.984,half*.75],[r*.947,half],[r*.88,half*.97],[base*.991,half*.81],[base*.991,-half*.81]];
-  const add=(g,kind,x=0,y=0,z=0)=>{const o=new THREE.Mesh(tint(g,kind.col??rgb),kind.m||kind);o.position.set(x,y,z);wheel.add(o);return o;};
-  const lathe=(p,n)=>new THREE.LatheGeometry(p.map(([r,x])=>new THREE.Vector2(r,x)),n).rotateZ(-Math.PI/2);
-  const cylinder=(r,len,n=24)=>new THREE.CylinderGeometry(r,r,len,n).rotateZ(-Math.PI/2);
-  add(lathe(profile,56),rubber);
-  add(lathe([[base*.93,-half*.76],[base,-half*.78],[base,half*.78],[base*.93,half*.76],[base*.93,-half*.76]],40),rim);
-  for(const f of [-1,1]){
-    const glyph=new THREE.TorusGeometry(r*.879,Math.min(.007,r*.014),5,40).rotateY(Math.PI/2);
-    add(glyph,edge,f*half*.975);
-  }
-  add(cylinder(r*.18,half*1.55),rim);
-  if(style==='disc'){
-    // CNC-like original drawing: thick solid radial plate, a ring of recessed holes and a hub.
-    const shape=new THREE.Shape();shape.absarc(0,0,base*.944,0,Math.PI*2,false);
-    for(let j=0;j<k;j++){
-      const a=j*Math.PI*2/k,p=new THREE.Path();
-      p.absarc(Math.cos(a)*base*.68,Math.sin(a)*base*.68,r*.045,0,Math.PI*2,true);shape.holes.push(p);}
-    const g=new THREE.ExtrudeGeometry(shape,{depth:width*.28,bevelEnabled:false,curveSegments:5,steps:1})
-      .translate(0,0,-width*.14).rotateY(Math.PI/2);
-    add(g,rim);
-  }else{
-    for(let j=0;j<k;j++){
-      const a=j*Math.PI*2/k,p=j%2?1:-1,ta=style==='lace'?a+.31:a;
-      const from=V(p*half*.41,Math.cos(a)*r*.13,Math.sin(a)*r*.13),to=V(-p*half*.20,Math.cos(ta)*base*.953,Math.sin(ta)*base*.953);
-      rod(wheel,from,to,style==='lace'?.007:r*.041,rim);
-      if(style==='lace'){
-        const aa=a-.29,bb=a+.11;
-        rod(wheel,V(-p*half*.42,Math.cos(aa)*r*.13,Math.sin(aa)*r*.13),
-          V(p*half*.22,Math.cos(bb)*base*.953,Math.sin(bb)*base*.953),.0064,rim);}
-    }}
-  // Only the rotor disc, hub bolts and rubber details turn. The caliper is on its own unsprung carrier.
-  const side=style==='disc'?half*.47:half*.62;
-  add(new THREE.RingGeometry(r*.31,r*.51,28).rotateY(Math.PI/2),brake,side);
-  add(new THREE.RingGeometry(r*.31,r*.51,28).rotateY(-Math.PI/2),brake,-side);
-  for(let j=0;j<6;j++){
-    const a=j*Math.PI/3;
-    add(cylinder(r*.022,half*.23,8),rim,side,Math.cos(a)*r*.27,Math.sin(a)*r*.27);}
-  for(let j=0;j<28;j++){
-    const a=Math.PI*2*j/28,sg=j%2?1:-1;
-    const o=add(new THREE.BoxGeometry(half*.53,.0036,r*.041),tread,sg*half*.41,Math.cos(a)*r*.989,Math.sin(a)*r*.989);
-    o.rotation.x=a;o.rotateY(sg*.44);
-  }
-  // Rods were authored as individual chrome spokes; give them the same color channel before batching.
-  for(const o of wheel.children)if(!o.geometry.attributes.color)tint(o.geometry,rgb);
-  mergeInto(wheel);
-  for(const o of wheel.children){o.userData.domain='certified-rotor';o.castShadow=true;}
-  return wheel;
-}
-function stockStaticAxle(d,i,w){
-  const [,width,,iron]=chooseRotor(d,i),a=new THREE.Group();
-  a.name=i?'rear-axle-hardware':'front-axle-hardware';a.userData.fixedAxle=i+1;
-  a.position.copy(w.position);a.rotation.order='YXZ';
-  if(!i)return a;
-  const r=w.userData.r,size=width*.5,cal=V(size*.72,r*.33,-r*.30);
-  const material=new THREE.MeshStandardMaterial({name:'stationary034:rear-caliper',color:iron,metalness:.55,roughness:.44});
-  box(a,.078,r*.22,r*.20,cal.x,cal.y,cal.z,material,-.29);
-  rod(a,V(-size-.027,.015,0),V(size+.033,.015,0),.028,material);
-  mergeInto(a);a.traverse(o=>{if(o.isMesh){o.castShadow=true;o.userData.domain='stationary-axle';}});
-  return a;
-}
-function packedPartRoles(p,rawName,tag,ref,d){
-  const n=p.count/3,res=new Uint8Array(n),parent=new Int32Array(n),verts=new Map(),cache=new Map();
-  for(let t=0;t<n;t++)parent[t]=t;
-  const find=i=>{while(parent[i]!==i){parent[i]=parent[parent[i]];i=parent[i];}return i;};
-  const bits=x=>{let m=0;while(x){x&=x-1;m++;}return m;};
-  const explicitTyre=/\b(?:tyre|tire|caucho|tirehd|hdunlop|rim|wheel)\b/i.test(tag);
-  const protectedRaw=/headlight|brakelight|brakelamp|lamp|vehiclelights|indicator|fork|caliper|frame|swingarm|steering|barrel|reflector|shock|guardabarros|mudguard|fender/i.test(rawName+' '+tag)&&!explicitTyre;
-  if(protectedRaw)return {res,protectedRaw};
-  for(let t=0;t<n;t++)for(let v=0;v<3;v++){
-    const i=t*3+v,s=Math.round(p.getX(i)*5000)+','+Math.round(p.getY(i)*5000)+','+Math.round(p.getZ(i)*5000),old=verts.get(s);
-    if(old===undefined)verts.set(s,t);else{const a=find(old),b=find(t);if(a!==b)parent[a]=b;}}
-  const stats=()=>({near:0,side:0,outer:0,lower:0,size:0}),mask=new Uint8Array(n),widths=[chooseRotor(d,0)[1]*.50+.088,chooseRotor(d,1)[1]*.50+.088];
-  for(let t=0;t<n;t++){
-    const j=find(t);let c=cache.get(j);if(!c){c=[stats(),stats()];cache.set(j,c);}
-    for(let k=0;k<2;k++){
-      const [ay,az,r]=ref[k],q=c[k];q.size++;
-      const limX=widths[k];let low=99,rad=0,x=0,y=0,z=0;
-      for(let v=0;v<3;v++){
-        const i=t*3+v,h=p.getY(i)-ay,l=p.getZ(i)-az,d0=Math.hypot(h,l);
-        low=Math.min(low,d0);rad=Math.max(rad,d0);x=Math.max(x,Math.abs(p.getX(i)));y+=h/3;z+=l/3;}
-      const theta=(Math.floor((Math.atan2(y,z)+Math.PI)/Math.PI*12)+24)%24,bit=1<<theta;
-      if(x<limX&&rad<r*1.091+.023){
-        if(rad>r*.32){mask[t]|=1<<k;q.near++;}
-        if(low>r*.54&&rad>r*.73){q.outer|=bit;if(y<-r*.045)q.lower|=bit;}
-      }
-      if(x<limX+.036&&rad<r*1.19+.019)q.side++;
-    }}
-  for(let t=0;t<n;t++){
-    const c=cache.get(find(t));
-    for(let k=0;k<2;k++){
-      const q=c[k],full=bits(q.outer)>=15&&bits(q.lower)>=5;
-      const wheel=explicitTyre?q.near>8:q.near/q.size>.19&&full;
-      // Only discard geometry that occupies the known wheel volume; all other raw triangles remain stationary.
-      if(wheel&&(mask[t]&(1<<k))){res[t]=k+1;break;}
-    }}
-  return {res,protectedRaw};
-}
-function wheelVolumeCut(d,p,k,refs,rawName,matName){
-  if(d!==MODEL_DEFS.seventy2&&d!==MODEL_DEFS.chopper)return 0;
-  // These two original packs use a single welded material object across tyres
-  // and chassis. Quarantine only a measured lower/mid annulus in the axle plane;
-  // outer fork legs, brake-caliper, fender and the top of the arch stay stock/static.
-  if(/fork|suspens|caliper|mudguard|fender|guardabarros|swingarm/i.test(rawName+' '+matName))return 0;
-  for(let ax=0;ax<2;ax++){
-    const [cy,cz,r]=refs[ax],width=chooseRotor(d,ax)[1],span=width*.87+.026;
-    let x=0,y=0,z=0,rx=0,maxR=0;
-    for(let j=0;j<3;j++){
-      const i=k*3+j,a=Math.abs(p.getX(i)),b=p.getY(i)-cy,c=p.getZ(i)-cz;
-      x+=a/3;y+=b/3;z+=c/3;rx=Math.max(rx,a);maxR=Math.max(maxR,Math.hypot(b,c));
-    }
-    const ro=Math.hypot(y,z);
-    if(x<span&&rx<span+.038&&ro>r*.61&&ro<r*1.19+.018&&maxR<r*1.26+.016&&
-      (y<r*.33||Math.abs(z)>r*.61&&y<r*.69))return ax+1;
-  }
-  return 0;
-}
 function sliceBodyMesh(g,list,flip){
   const out=new THREE.BufferGeometry(),ns=list.length*3;
   for(const [name,a] of Object.entries(g.attributes)){
-    if(name!=='position'&&name!=='normal'&&name!=='uv'&&name!=='color')continue;
+    if(name!=='position'&&name!=='normal'&&name!=='uv'&&name!=='color'&&name!=='aRM')continue;
     const s=a.itemSize,d=new Float32Array(ns*s);let j=0;
     for(const t of list)for(let c=0;c<3;c++){
       const v=t*3+(flip&&c!==0?3-c:c);
@@ -1126,17 +1004,7 @@ function updateNativeFork038(b){
   }
 }
 /* The carrier only provides the nonspinning reference, not a second set of visible forks. */
-function oldWheelInside036(d,P,t,refs,id,nm){
-  const tag=id+' '+nm;if(/fork|strut|caliper|fender|mudguard|spring|shock|swingarm|guardabarros/.test(tag.toLowerCase()))return 0;
-  for(let i=0;i<2;i++){
-    const [ay,az,r]=refs[i],width=chooseRotor(d,i)[1],limit=width*.62+.020;
-    let maxX=0,maxR=0,mean=0;
-    for(let j=0;j<3;j++){
-      const k=t*3+j,rad=Math.hypot(P.getY(k)-ay,P.getZ(k)-az);
-      maxX=Math.max(maxX,Math.abs(P.getX(k)));maxR=Math.max(maxR,rad);mean+=rad/3;}
-    if(maxX<limit&&maxR<r*.88&&mean>r*.16)return i+1;
-  }return 0;
-}
+const BARM={chrome:softSpec(new THREE.MeshStandardMaterial({color:new THREE.Color(.55,.56,.58),metalness:1,roughness:.17,envMapIntensity:1.2})),rubber:new THREE.MeshStandardMaterial({color:new THREE.Color(.012,.012,.013),roughness:.8,metalness:0})};
 function buildTpl(g,d){
   const inner=g.scene,raw=[];inner.traverse(o=>{if(o.isMesh)raw.push(o);});
   const tags=new Map();
@@ -1144,7 +1012,7 @@ function buildTpl(g,d){
     const nm=o.material.name||'',id=o.name||o.parent?.name||'mesh';tags.set(o,{nm,id});
     if(d.hide&&d.hide.test(nm)){o.removeFromParent();continue;}
     if(!o.geometry.attributes.normal)o.geometry.computeVertexNormals();
-    if(d.black)o.material=new THREE.MeshStandardMaterial({color:0x151518,metalness:.75,roughness:.3,name:'paint'});
+    if(d.black)o.material=new THREE.MeshStandardMaterial({color:new THREE.Color(.014,.014,.016),metalness:.7,roughness:.3,name:'black-frame'});
     else if(d.repaint?.test(nm))o.material=new THREE.MeshStandardMaterial({color:0xffffff,metalness:.45,roughness:.3,name:'paint'});
     else if(d.tint?.test(nm)){o.material=o.material.clone();o.material.name='paint';}
   }
@@ -1154,47 +1022,52 @@ function buildTpl(g,d){
   const tpl=new THREE.Group(),stand=new THREE.Group();stand.userData.stand=1;
   const fatPaint=d===MODEL_DEFS.fatboy?new THREE.MeshStandardMaterial({name:'paint',color:0xffffff,roughness:.37,metalness:.55}):null;
   w.updateMatrixWorld(true);
-  const refs=[stockAxle(d,0),stockAxle(d,1)], key=Object.keys(MODEL_DEFS).find(k=>MODEL_DEFS[k]===d),
-    fork=nativeForkGroup038(FORK038[key],refs[0]),
-    audit={kept:0,trimmed:0,nativeFork:0,nativeRecovered:0,suppressed:[0,0],rotatingImported:0,protected:[],source:0};
-  w.traverse(o=>{
-    if(!o.isMesh)return;
-    let geo=gClone(o.geometry);geo.applyMatrix4(o.matrixWorld);
-    if(geo.index){const old=geo;geo=old.toNonIndexed();old.dispose();}
-    const P=geo.attributes.position,{nm,id}=tags.get(o),parts=[[],[],[],[],[]],c=packedPartRoles(P,id,nm,refs,d),
-      original=exactNativeFork038(key,nm,P), fixed=/headlight|brakelight|brakelamp|lamp|vehiclelights|glass|indicator|gauge|speed|logo/i.test(id+' '+nm);
+  const key=Object.keys(MODEL_DEFS).find(k=>MODEL_DEFS[k]===d),items=[];
+  // треугольники всех деталей в координатах байка
+  w.traverse(o=>{if(!o.isMesh)return;let geo=gClone(o.geometry);geo.applyMatrix4(o.matrixWorld);if(geo.index){const old=geo;geo=old.toNonIndexed();old.dispose();}items.push({o,geo,P:geo.attributes.position,...tags.get(o)});});
+  if(d.steer)straightenFront(THREE,items,stockAxle(d,0),d.steer);
+  const {axles,list:islands}=wheelParts(items,[stockAxle(d,0),stockAxle(d,1)],[chooseRotor(d,0)[1],chooseRotor(d,1)[1]],d.weld),refs=axles.map(a=>[a.y,a.z,a.r]);
+  const fork=nativeForkGroup038(FORK038[key],refs[0]),wheels=axles.map((a,i)=>{const g=new THREE.Group();g.name=i?'rear-wheel':'front-wheel';g.position.set(0,a.y,a.z);g.rotation.order='YXZ';Object.assign(g.userData,{wheel:1,axle:i,r:a.r,axleY:a.y,roadShim:a.r-a.y,certifiedRotor:true});return g;}),
+    BM=bikeMaterial(THREE,[...new Set(items.map(i=>i.o.material))],key),audit={source:0,kept:0,trimmed:0,rotating:[0,0],nativeFork:0};
+  const dress=(geo,m,tune=bikeTune)=>{if(m.name==='paint'){const n=geo.attributes.position.count;geo.setAttribute('color',new THREE.BufferAttribute(new Float32Array(n*3).fill(1),3));geo.deleteAttribute('aRM');
+      if(!m.vertexColors){const p=m.clone();p.vertexColors=true;p.name='paint';m=p;}return new THREE.Mesh(geo,m);}
+    if((m.transparent||m.opacity<1)&&!/wingblack/.test(m.name)){const o=new THREE.Mesh(geo,m),h=new THREE.Group();h.add(o);bakeVC(h);return h.children[0];}
+    return new THREE.Mesh(BM.dress(geo,m,tune),BM.mat);};
+  // подножка: узкая деталь слева, достающая до земли (раньше вместе с ней прятался выхлоп)
+  const standOf=items.map(()=>new Set()),alloy=items.map(()=>new Set());for(const q of islands){if(q.k)continue;if(q.y0<.05&&q.y1<.45&&q.x0>.08&&q.z1-q.z0<.2&&q.z0>-.9&&q.z1<.7)for(const t of q.tris)standOf[q.mi].add(t);
+    if(d.black){const cy=(q.y0+q.y1)/2,cz=(q.z0+q.z1)/2;if(q.tris.length>24&&cy>.18&&cy<.78&&cz>-.55&&cz<.4&&q.y1-q.y0<.42&&(q.tris.length*7+Math.round(cz*40))%5<3)for(const t of q.tris)alloy[q.mi].add(t);}}
+  const BLK=d.black?{tyre:new THREE.MeshStandardMaterial({name:'caucho'}),rim:new THREE.MeshStandardMaterial({name:'chrome'}),alloy:new THREE.MeshStandardMaterial({name:'aluminio'})}:null;
+  for(const [mi,{o,geo,P,nm,id,spin,tyre,drop}] of items.entries()){
+    const parts=[[],[],[],[],[],[],[],[],[],[]],original=exactNativeFork038(key,nm,P),
+      fixed=/headlight|brakelight|brakelamp|lamp|vehiclelights|glass|indicator|gauge|speed|logo/i.test(id+' '+nm);
     audit.source+=P.count/3;
-    if(c.protectedRaw)audit.protected.push([id,nm,P.count/3]);
     for(let t=0;t<P.count/3;t++){
-      const native=original?.[t]===1,frame=original?.[t]===2,gate=c.res[t]||wheelVolumeCut(d,P,t,refs,id,nm)||oldWheelInside036(d,P,t,refs,id,nm);
-      if(gate&&!native){audit.suppressed[gate-1]++;continue;}
-      if(gate)audit.nativeRecovered++;
-      const x=(P.getX(3*t)+P.getX(3*t+1)+P.getX(3*t+2))/3,y=(P.getY(3*t)+P.getY(3*t+1)+P.getY(3*t+2))/3,
-            z=(P.getZ(3*t)+P.getZ(3*t+1)+P.getZ(3*t+2))/3;
-      if(!native&&!c.protectedRaw&&d.cut.some(q=>z>q[0]&&z<q[1]&&y>q[2]&&y<q[4]&&Math.abs(x)>=q[3])){audit.trimmed++;continue;}
-      const panel=fatPaint&&!c.protectedRaw&&(y>.86&&y<1.43&&z>-.25&&z<.48&&Math.abs(x)<.31||
-        y>.65&&y<.85&&z<-1.02&&Math.abs(x)<.19||y>.68&&y<.89&&z>.90&&Math.abs(x)<.14);
-      const front=!frame&&(!fixed||native);
+      if(spin[t]){parts[(tyre[t]&&(BLK||d.weld)?6:4)+spin[t]].push(t);audit.rotating[spin[t]-1]++;continue;}
+      if(drop?.[t]){audit.trimmed++;continue;}
+      const native=original?.[t]===1,frame=original?.[t]===2;
+      const x=(P.getX(3*t)+P.getX(3*t+1)+P.getX(3*t+2))/3,y=(P.getY(3*t)+P.getY(3*t+1)+P.getY(3*t+2))/3,z=(P.getZ(3*t)+P.getZ(3*t+1)+P.getZ(3*t+2))/3;
+      if(!native&&d.cut.some(q=>z>q[0]&&z<q[1]&&y>q[2]&&y<q[4]&&Math.abs(x)>=q[3])){audit.trimmed++;continue;}
+      const panel=fatPaint&&(y>.86&&y<1.43&&z>-.25&&z<.48&&Math.abs(x)<.31);
       let movement=false;
-      if(front)for(let j=0;j<3;j++){
-        const i=t*3+j;if(nativeForkWeight038(fork.userData.profile,refs[0],P.getX(i),P.getY(i),P.getZ(i))>0){movement=true;break;}}
+      if(!frame&&(!fixed||native))for(let j=0;j<3;j++){const i=t*3+j;if(nativeForkWeight038(fork.userData.profile,refs[0],P.getX(i),P.getY(i),P.getZ(i))>0){movement=true;break;}}
       if(movement)audit.nativeFork++;
-      parts[movement?(panel?4:3):panel?2:!c.protectedRaw&&x>.10&&y<.26&&z>-.8&&z<.6?1:0].push(t);audit.kept++;
+      parts[movement?(panel?4:3):panel?2:standOf[mi].has(t)?1:alloy[mi].has(t)?9:0].push(t);audit.kept++;
     }
     const flip=o.matrixWorld.determinant()<0;
-    for(let k=0;k<parts.length;k++)if(parts[k].length)(k>2?fork:k===1?stand:tpl).add(new THREE.Mesh(sliceBodyMesh(geo,parts[k],flip),k===2||k===4?fatPaint:o.material));
+    for(let k=0;k<parts.length;k++)if(parts[k].length){const g1=sliceBodyMesh(geo,parts[k],flip);const wi=k>4&&k<9?(k-5)%2:-1;if(wi>=0)g1.translate(0,-refs[wi][0],-refs[wi][1]);
+      if(wi>=0&&k>6&&d.weld)wheels[wi].add(dress(g1.clone().rotateX(Math.PI),o.material,(m,c)=>{c.setRGB(.5,.5,.5);return {r:12,m:0};}));
+      (wi>=0?wheels[wi]:k===9?tpl:k>2?fork:k===1?stand:tpl).add(dress(g1,k===2||k===4?fatPaint:BLK&&k===9?BLK.alloy:BLK&&k>6?BLK.tyre:BLK&&k>4?BLK.rim:o.material,d.weld&&wi>=0&&k>6?(m,c)=>{c.setRGB(.5,.5,.5);return {r:12,m:0};}:bikeTune));}
     geo.dispose();
-  });
-  bakeVC(tpl);mergeInto(tpl);bakeVC(fork);finishNativeFork038(fork,tpl);tpl.add(fork);
-  if(stand.children.length){bakeVC(stand);mergeInto(stand);tpl.add(stand);}
-  tpl.userData.partAudit=audit;
-  const wheels=[makeStockRotor(d,0),makeStockRotor(d,1)];
-  const kind=bikeFenderKind(d),shell=kind?bikeRearFender(refs[1],chooseRotor(d,1)[1],kind,new THREE.MeshStandardMaterial({
-    name:'paint',color:d===MODEL_DEFS.chopper?0x17191c:0xffffff,roughness:.36,metalness:.51,side:THREE.DoubleSide})):null;
-  if(shell)tpl.add(shell);
-  bikeTailMount(tpl,[refs[1][0]+refs[1][2]*.87,refs[1][1]-.28],shell);
-  const front=stockStaticAxle(d,0,wheels[0]),rear=stockStaticAxle(d,1,wheels[1]);
-  tpl.add(front,rear,wheels[0],wheels[1]);
+  }
+  mergeInto(tpl);finishNativeFork038(fork,tpl);tpl.add(fork);
+  if(stand.children.length){mergeInto(stand);tpl.add(stand);}
+  if(d.weld)wheels.forEach((g,i)=>{const r=refs[i][2],x=d.weld[i][1]*.9;for(const s of [-1,1]){const m=new THREE.Mesh(new THREE.RingGeometry(r*.68,r*.80,40).rotateY(s*Math.PI/2),BARM.rubber);m.position.x=s*x;g.add(m);}}); // щель между шиной и ободом
+  for(const g of wheels){mergeInto(g);for(const o of g.children){o.userData.domain='stock-rotor';o.castShadow=true;}}
+  tpl.userData.partAudit=audit;tpl.userData.axles=axles;
+  bikeTailMount(tpl,[refs[1][0]+refs[1][2]*.87,refs[1][1]-.28],null);
+  // невращающиеся оси: точки привязки вилки и подвески, своих деталей у них нет
+  const fixedAxle=i=>{const a=new THREE.Group();a.name=i?'rear-axle-hardware':'front-axle-hardware';a.userData.fixedAxle=i+1;a.position.copy(wheels[i].position);a.rotation.order='YXZ';return a;};
+  tpl.add(fixedAxle(0),fixedAxle(1),wheels[0],wheels[1]);
   // ape hangers
   const ap=new THREE.Group(),grip=gripOf(d),[gx,gy,gz]=grip,[by,bz]=d.bar;
   const rise=gy-by,u=gx-.119;
@@ -1202,9 +1075,9 @@ function buildTpl(g,d){
       pts=[V(s*.098,by-.021,bz),V(s*(u-.034),by+.041,bz+.014),V(s*u,by+Math.max(.088,rise*.25),bz+.018),
            V(s*(u+.013),gy-Math.max(.092,rise*.21),bz-.018),V(s*(u+.023),gy+.011,bz-.077),
            V(s*(gx-.077),gy+.017,gz+.067),g0];
-    const tube=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts,false,'centripetal'),18,.021,8,false),M.chrome);ap.add(tube);
-    rod(ap,g0,g1,.032,M.black);rod(ap,g0,g0.clone().lerp(g1,.13),.034,M.chrome);rod(ap,g1.clone().lerp(g0,.085),g1,.034,M.chrome);}
-  rod(ap,V(-u,by+.034,bz),V(u,by+.034,bz),.026,M.chrome);
+    const tube=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts,false,'centripetal'),18,.021,8,false),BARM.chrome);ap.add(tube);
+    rod(ap,g0,g1,.032,BARM.rubber);rod(ap,g0,g0.clone().lerp(g1,.13),.034,BARM.chrome);rod(ap,g1.clone().lerp(g0,.085),g1,.034,BARM.chrome);}
+  rod(ap,V(-u,by+.034,bz),V(u,by+.034,bz),.026,BARM.chrome);
   mergeInto(ap);for(const o of ap.children)o.position.add(V(0,-by,-bz));
   ap.position.set(0,by,bz);ap.userData.bar=true;tpl.add(ap);
   tpl.traverse(o=>{if(o.isMesh)o.castShadow=true;});return tpl;}
@@ -1246,7 +1119,7 @@ function makeBody(o,st,S){
   const shell=bikeRearFender([.56,-.86,.56],.30,st,paint);body.add(shell);bikeTailMount(body,[1.12,-1.16],shell);
   finishNativeFork038(fork,body);body.add(fork);
   return {body,wheels,hl:[hlY,hlZ]};}
-function modelBody(key,tank){const body=MODELS[key].tpl.clone(true),wheels=[];const pm=new THREE.MeshStandardMaterial({color:tank,metalness:.45,roughness:.28,vertexColors:true});
+function modelBody(key,tank){const body=MODELS[key].tpl.clone(true),wheels=[];const pm=softSpec(new THREE.MeshPhysicalMaterial({color:new THREE.Color(tank).convertSRGBToLinear(),metalness:.35,roughness:.34,clearcoat:1,clearcoatRoughness:.06,envMapIntensity:1.2,vertexColors:true}),.4);
   body.traverse(o=>{if(o.userData.wheel)wheels[o.userData.axle]=o;if(o.isMesh&&o.material.name==='paint'){if(MODEL_DEFS[key].black){}else o.material=pm;}});
   return {body,wheels,hl:MODEL_DEFS[key].hl};}
 function setBody(b,key){
@@ -1267,7 +1140,7 @@ function setBody(b,key){
   b.nativeFork038=bindNativeFork038(b.body.getObjectByName('FrontFork:original-surfaces'));updateNativeFork038(b);
   b.hg.position.set(0,r.hl[0],r.hl[1]+.1);
   b.tailMount=b.body.getObjectByName('BikeFrame:tail-socket');b.tailMount.add(b.tg);b.tg.position.fromArray(b.tailMount.userData.lens);
-  b.rv.position.set(0,-.060,.021);b.modelKey=key;}
+  b.rv.position.set(0,-.060,.021);b.modelKey=key;markBike2(b);}
 let bikeSeed=0;
 function makeBike(o){
   let st=o.style||'chopper';if(st==='sidecar')st='bagger';const R=Object.assign({},o.rider||riderOpts());R.helmet='none';
@@ -1349,6 +1222,7 @@ function dnClock(){const h=DN.u*24;return String(Math.floor(h)).padStart(2,'0')+
 // Дождь сам начинается и кончается (сухо 2–4 мин, дождь 1–2,5 мин), O — включить/выключить. Капли — один LineSegments с шейдером вокруг камеры,
 // асфальт намокает (ниже roughness, темнее, лужи по шуму), брызги из-под задних колёс — одни Points. В #bench всегда сухо.
 const WX={on:false,rain:0,wet:0,t:rnd(120,240),spray:0};
+const WETM=[];// мокрые дорожные материалы, их же дополняет ступень 2
 const WXU={value:0}; // общая «мокрота» для материалов асфальта
 function wetify(m){const prev=m.onBeforeCompile;m.onBeforeCompile=(sh,r)=>{if(prev)prev(sh,r);sh.uniforms.uWet=WXU;
   sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWP;').replace('#include <project_vertex>','#include <project_vertex>\nvWP=(modelMatrix*vec4(transformed,1.)).xyz;');
@@ -1356,7 +1230,7 @@ function wetify(m){const prev=m.onBeforeCompile;m.onBeforeCompile=(sh,r)=>{if(pr
     .replace('#include <map_fragment>','#include <map_fragment>\nfloat pud=uWet>.001?smoothstep(.6,.7,wn(vWP.xz*.08)*.72+wn(vWP.xz*.37)*.28)*smoothstep(.35,.9,uWet):0.;diffuseColor.rgb*=mix(1.,mix(.68,.5,pud),uWet);')
     .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,mix(.34,.05,pud),uWet);')
     .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\nnormal=normalize(mix(normal,normalize(vNormal),pud*uWet));');};
-  m.customProgramCacheKey=()=>'wet'+(prev?'+':'');m.needsUpdate=true;}
+  m.customProgramCacheKey=()=>'wet'+(prev?'+':'');m.needsUpdate=true;WETM.push(m);}
 const RAIN=(()=>{const N=3200,pos=new Float32Array(N*6),end=new Float32Array(N*2),id=new Float32Array(N*2);
   for(let i=0;i<N;i++){const x=Math.random()*44,y=Math.random()*26,z=Math.random()*44,r=Math.random();for(let k=0;k<2;k++){pos.set([x,y,z],i*6+k*3);end[i*2+k]=k;id[i*2+k]=r;}}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('aEnd',new THREE.BufferAttribute(end,1));g.setAttribute('aId',new THREE.BufferAttribute(id,1));
@@ -1384,7 +1258,7 @@ function setRain(on){WX.on=on;WX.t=on?rnd(60,150):rnd(120,240);}
 function updWeather(dt){
   if(!BENCH&&started){WX.t-=dt;if(WX.t<=0){setRain(!WX.on);toast(WX.on?'Начинается дождь':'Дождь стихает');}}
   const tgt=WX.on&&!BENCH?1:0;WX.rain+=(tgt-WX.rain)*Math.min(1,dt/6);
-  WX.wet=tgt?Math.min(1,WX.wet+dt/25*(.3+WX.rain)):Math.max(0,WX.wet-dt/70);WXU.value=WX.wet;
+  WX.wet=tgt?Math.min(1,WX.wet+dt/25*(.3+WX.rain)):Math.max(0,WX.wet-dt/70);WXU.value=Math.max(WX.wet,GFX3?.base||0);
   const r=WX.rain,day=DN.skyK?SKYD.material.uniforms.si.value/DN.skyK:.3;
   if(r>.002){hemi.intensity*=1-.3*r;moon.intensity*=1-.6*r;sun.intensity*=1-.5*r;scene.fog.density*=1+1.1*r;
     const l=(scene.fog.color.r+scene.fog.color.g+scene.fog.color.b)/3;dnF.setRGB(l*.92,l*.97,l*1.06);scene.fog.color.lerp(dnF,.6*r);
@@ -1629,7 +1503,7 @@ function carModel(c){if(!CARTPL)return;const t=CARTPL[c.seed%CARTPL.length];c.ro
   c.closeAxles=null;detailCarAxles(c,!c.parked);
   if(c.parked&&c.farAxles)for(const w of c.wheels)c.g.remove(w);
   c.art=null;if(!c.parked&&t.art){c.art=t.art.clone(true);c.g.add(c.art);}
-  for(const s of c.sprites){s.position.z=Math.sign(s.position.z)*(t.L+.12);s.position.y=.85;}if(c.police)policeLivery(c);}
+  for(const s of c.sprites){s.position.z=Math.sign(s.position.z)*(t.L+.12);s.position.y=.85;}if(c.police)policeLivery(c);markCar2(c);}
 let carSeed=0;
 const LOT_CARS=[],PARKED_BODIES=[];const PARKED=new THREE.Group();scene.add(PARKED);
 function makeCar(type,col,lights){const c=makeCar0(type,col,lights);c.seed=carSeed++;c.parked=!lights;if(c.parked){scene.remove(c.root);PARKED.add(c.root);PARKED_BODIES.push(c);}CARLIST.push(c);
@@ -1771,7 +1645,7 @@ const ground=RACE?groundStrip(-700,700):groundStrip(-700,RIV.z0);if(!RACE)ground
 const rects=new Map();
 function addRect(x0,x1,z0,z1,kind='wall'){const r=[x0,x1,z0,z1,kind];
   for(let x=Math.round(x0/P);x<=Math.round(x1/P);x++)for(let z=Math.round(z0/P);z<=Math.round(z1/P);z++){
-    const k=x+','+z;if(!rects.has(k))rects.set(k,[]);rects.get(k).push(r);}}
+    const k=x+','+z;if(!rects.has(k))rects.set(k,[]);rects.get(k).push(r);}return r;}
 function blocked(x,z,m=.6,nw){if(RACE)return raceBlocked(x,z,m);if(!onWorld(x,z))return true;if(!nw&&inRiver(x,z,m))return true;const ix=Math.round(x/P),iz=Math.round(z/P);
   // Радиус около края квартала может пересекать и соседнюю ячейку.
   for(let i=Math.min(ix,Math.round((x-m)/P));i<=Math.max(ix,Math.round((x+m)/P));i++)
@@ -1886,7 +1760,8 @@ function facadeWeather(m){
   };m.customProgramCacheKey=()=>'city26-weather';return m;}
 const FACM=new Map();function facMat(f){if(!FACM.has(f))FACM.set(f,facadeWeather(facNorm(new THREE.MeshStandardMaterial({map:f.t,emissiveMap:f.te,emissive:0xffffff,emissiveIntensity:1.25,color:0xd8d2d8,roughness:.85}),f)));return FACM.get(f);}
 
-function building(x,z,w,d,h,fac,roofProps){h=Math.max(4,Math.round(h/4)*4);
+const BLD=[];// дома для деталей ступени 1
+function building(x,z,w,d,h,fac,roofProps){h=Math.max(4,Math.round(h/4)*4);BLD.push({x,z,w,d,h,dist:LOTD,tower:FAC_TOWER.includes(fac),shop:null});
   const m=LOTD==='vult'?facMatD(fac):facMat(fac),geo=new THREE.BoxGeometry(w,h,d),uv=geo.attributes.uv,ou=rint(4)*.25,ov=rint(8)*.125;
   const done=new Set();for(const gr of geo.groups){if(gr.materialIndex===2||gr.materialIndex===3)continue;const fw=gr.materialIndex<2?d:w;for(let i=gr.start;i<gr.start+gr.count;i++){const vi=geo.index.getX(i);if(done.has(vi))continue;done.add(vi);uv.setXY(vi,uv.getX(vi)*fw/16+ou,uv.getY(vi)*h/32+ov);}}
   const b=new THREE.Mesh(geo,[m,m,topMat,topMat,m,m]);b.position.set(x,h/2+.3,z);b.castShadow=b.receiveShadow=true;STATIC.add(b);if(LOTD==='vult')graffiti(x,z,w,d);box(STATIC,w+.5,.45,d+.5,x,h+.3+.05,z,topMat);box(STATIC,w+.25,.9,d+.25,x,h+.3+.45,z,topMat);
@@ -1944,7 +1819,7 @@ function lot(cx,cz,ox,oz,size,centre){
     return;}
   if(size<20&&r<.36){ // shop / warehouse
     const w=size-rnd(1,3),d=size-rnd(1,3),h=8;building(x,z,w,d,h,pick(FAC_BRICK),false);
-    const f=faceOf(ox,oz);signOn(x,z,w,d,f,h-1.4,pick(SIGNS),pick(SCOLS),Math.min(w-1,8));
+    const f=faceOf(ox,oz);BLD[BLD.length-1].shop=f;signOn(x,z,w,d,f,h-1.4,pick(SIGNS),pick(SCOLS),Math.min(w-1,8));
     const door=new THREE.Mesh(new THREE.PlaneGeometry(4.5,3.4),mat(0x3a3a42,.5,.5));const o=.06;
     if(f==='px'){door.position.set(x+w/2+o,2,z);door.rotation.y=Math.PI/2;}else if(f==='nx'){door.position.set(x-w/2-o,2,z);door.rotation.y=-Math.PI/2;}else if(f==='pz'){door.position.set(x,2,z+d/2+o);}else{door.position.set(x,2,z-d/2-o);door.rotation.y=Math.PI;}
     STATIC.add(door);storefront(f,x,z,w,d);{const nx=f==='px'?1:f==='nx'?-1:0,nz=f==='pz'?1:f==='nz'?-1:0,fx=x+nx*(w/2+1.6),fz=z+nz*(d/2+1.6);for(const t of [-3.6,3.6])kAt('planter',fx+(nz?t:0),fz+(nx?t:0),0,.75,.5);
@@ -2241,6 +2116,8 @@ function flattenStatic(G=STATIC){G.updateMatrixWorld(true);const buckets=new Map
     const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setAttribute('normal',new THREE.BufferAttribute(nor,3));geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));if(col)geo.setAttribute('color',new THREE.BufferAttribute(col,3));geo.computeBoundingSphere();
     const me=new THREE.Mesh(geo,m);me.castShadow=b.cast;me.receiveShadow=true;G.add(me);});}
 flattenStatic();
+/* ===== ступень 1: детали города (gfx/city1.js), включается цифрой 1 ===== */
+const GFX1=(()=>{if(RACE)return null;try{const t0=performance.now(),g=buildCity1({THREE,BLD,P,blocked,addRect,inRiver,districtOf});scene.add(g.group);g.ms=performance.now()-t0;onStage(n=>g.setOn(n>=1));return g;}catch(e){console.warn('ступень 1 не собралась',e);return null;}})();
 // ---- real textures from the pack ----
 ltex('red_bricks_04_nor',t=>{if(!t)return;const tt=t.clone();tt.repeat.set(8,16);tt.needsUpdate=true;for(const [m,b] of FACNM)if(b){m.normalMap=tt;m.normalScale.set(.55,.55);m.needsUpdate=true;}});
 ltex('concrete_wall_008_nor',t=>{if(!t)return;const tt=t.clone();tt.repeat.set(5,10);tt.needsUpdate=true;for(const [m,b] of FACNM)if(!b){m.normalMap=tt;m.normalScale.set(.4,.4);m.needsUpdate=true;}});
@@ -4742,6 +4619,7 @@ addEventListener('keydown',e=>{if(!started){if(e.code==='Enter'||e.code==='Space
   if(e.code==='KeyX'&&WR.on&&WR.ph==='foot'&&!WR.inAir&&T>(WR.streetCd||0)){
     const q=streetActorNear(activeActor());if(q){WR.streetCd=T+.6;if(q.kind==='ped')streetReaction(q.obj,'impact');else signalStreet(q);}}
   if(e.code==='KeyF')cycleForm();if(e.code==='KeyC')cycleCamera();if(e.code==='KeyQ'){resetOrbit(true);clearGameMark();ORBIT.follow=0;WR.renderYaw=null;if(WR.on&&!DRIVE.car)WR.camYaw=WR.walkFacing??player.h;e.preventDefault();}
+  if(/^Digit[0-6]$/.test(e.code)&&!e.ctrlKey&&!e.metaKey&&!e.altKey){setStage(+e.code.slice(5),toast);}
   if(e.code==='F3'){e.preventDefault();const d=$('dbg');d.style.display=d.style.display==='none'?'block':'none';}
   if(e.code==='KeyO'&&!BENCH){setRain(!WX.on);toast(WX.on?'Дождь':'Без дождя');}
   if(e.code==='KeyN'){DN.u=(DN.u+1/12)%1;toast('Время: '+dnClock());}
@@ -4913,7 +4791,7 @@ if(RACE){$('heatRow').style.display='none';$('bRace').textContent='Старт г
   document.querySelector('#intro p').textContent='Проведи колонну по ночной трассе до финиша. По двум полосам в твою сторону едут попутные машины, по двум встречным летит встречка. Перестраивай колонну (F), чтобы никто не влетел в машину. Сзади будут догонять Black Vultures, отстреливайся (R). Награда идёт в уважение клуба.';
   if(MOUNTAIN){
     $('bRace').textContent='Ночной серпантин';$('bRace').classList.remove('main');$('bMountain').textContent='Старт на перевале';$('bMountain').classList.add('main');
-    document.querySelector('#intro h1 span').textContent='0.38 · горный перевал';
+    document.querySelector('#intro h1 span').textContent='0.42 · горный перевал';
     document.querySelector('#intro p').textContent='Отдельная лесная трасса: подъёмы, повороты, гребни и обочины, по которым можно проехать. Отдельный длинный маршрут. В городе есть свой западный перевал между Литейным и Даунтауном.';
     DN.u=.37;
   }}
@@ -5580,7 +5458,7 @@ function frameStep(){const wallDt=clock.getDelta(),dt=Math.min(wallDt,.05);T+=dt
     const next=DRAW.densityHold<=-2?Math.max(.75,PR-.25):DRAW.densityHold>=3?Math.min(PR+.25,limit):PR;
     if(Math.abs(next-PR)>.01){PR=next;DRAW.densityHold=0;renderer.setPixelRatio(PR);resize();}}
   drawScene(cabinView,dt);
-  dbgN++;dbgT+=wallDt;if(dbgT>.5){const d=$('dbg');if(d.style.display!=='none'){const I=renderer.info;d.textContent='FPS '+(dbgN/dbgT).toFixed(0)+'  pixelRatio '+PR.toFixed(2)+'\ndraw calls '+I.render.calls+'  треугольников '+(I.render.triangles/1000).toFixed(0)+' тыс.\nтекстур '+I.memory.textures+'  геометрий '+I.memory.geometries+'\nвремя суток '+dnClock()+'  дождь '+WX.rain.toFixed(2)+'  мокро '+WX.wet.toFixed(2)+'\nполиция: шум '+POL.heat.toFixed(0)+'  звёзд '+POL.lvl+'  байков '+POL.g.units.length+' · служебный '+(traffic.some(t=>t.kind==='policeBike'&&t.mode==='service')?'готов':'—');window.DBG={fps:dbgN/dbgT,calls:I.render.calls,tris:I.render.triangles,tex:I.memory.textures,geo:I.memory.geometries};}dbgN=0;dbgT=0;}
+  dbgN++;dbgT+=wallDt;if(dbgT>.5){const d=$('dbg');if(d.style.display!=='none'){const I=renderer.info;d.textContent='FPS '+(dbgN/dbgT).toFixed(0)+'  pixelRatio '+PR.toFixed(2)+'\ndraw calls '+I.render.calls+'  треугольников '+(I.render.triangles/1000).toFixed(0)+' тыс.\nтекстур '+I.memory.textures+'  геометрий '+I.memory.geometries+'\nвремя суток '+dnClock()+'  дождь '+WX.rain.toFixed(2)+'  мокро '+WX.wet.toFixed(2)+'\nполиция: шум '+POL.heat.toFixed(0)+'  звёзд '+POL.lvl+'  байков '+POL.g.units.length+' · служебный '+(traffic.some(t=>t.kind==='policeBike'&&t.mode==='service')?'готов':'—')+'\n'+stageLine()+(GFX3?.on?' · отражения '+GFX3.ms.toFixed(1)+' мс':'');window.DBG={fps:dbgN/dbgT,calls:I.render.calls,tris:I.render.triangles,tex:I.memory.textures,geo:I.memory.geometries};}dbgN=0;dbgT=0;}
   /* --- hud --- */
   if(toastT>0){toastT-=dt;if(toastT<=0)toastEl.classList.remove('on');}
   hurtA=Math.max(0,hurtA-dt*1.4);
@@ -5611,7 +5489,21 @@ function frameStep(){const wallDt=clock.getDelta(),dt=Math.min(wallDt,.05);T+=dt
       $('navTxt').textContent=(Math.abs(a)>2.4?'Развернись':Math.abs(a)<.3?'Прямо':a>0?'Налево':'Направо')+(nt!==mt?' · к мосту ':' · ')+Math.round(dd)+' м';}else nv.style.display='none';
     drawMap(T);}
 }
-window.__G={groveLow036,SKYLINE036,skylineOutside036,TREESPOTS,collectGameMarks,gameMarkAnchor,gameMarkValid,clubFollowing,convoyClear,CITY_PASS,cityPassGround,onCityPass,spawnRaceCar,raceTrafficPose,rTraffic,renderStatus:()=>({lost:DRAW.lost,post:DRAW.post,mirror:DRAW.mirror,last:DRAW.last,errors:DRAW.errorCount,frames:DRAW.frames}),shotState,nudgeParked,streetReaction,cameraRead:()=>({mode:camMode,yaw:ORBIT.yaw,pitch:ORBIT.pitch,drag:ORBIT.moving,target:ORBIT.target,aim:ORBIT.markOn,follow:ORBIT.follow}),DRIVE,activeActor,ownBike,ownBikeChoice,rosterLook,carFootprint,driveCar,groundY,footVertical,routeToClub,rescueOwnBike,PEDS,trafficTarget:loanTrafficTarget,updArms,updRide,updLegs,poseRider,WR,startWreck,startDismount,wrInteract,updWreck,syncBike,stepFallenBike,hullDepth,DN,WX,setRain,POL,addHeat,raidStart:()=>raidStart(),DIST,setMission:n=>{mission=makeMission(n);},get mission(){return mission},groups,enemies,dentCar,BIKES,club,scene,camera,renderer,composer,traffic,PARKED,STATIC,get player(){return player;},CARLIST,vehicleHP,takeBike,tryVehicleAction,fallEnemy,tickDefeatedEnemy,cabinDriver,buildCockpit,track:TR,mode:MOUNTAIN?'mountain':RACE?'race':BENCH?'bench':'city'};
+/* ===== ступень 2: фото-материалы, окна с глубиной, износ, грязь (gfx/materials2.js), цифра 2 ===== */
+try{const fc=[];for(const [f,m] of FACM)fc.push({m,vult:false,...f});for(const [f,m] of FACMD)fc.push({m,vult:true,...f});
+  const dash=scene.getObjectByName('City:lane-dashes');
+  GFX2=buildMaterials2({THREE,ltex,facades:fc.map(x=>({m:x.m,vult:x.vult,base:x.base,brick:x.brick,lit:x.lit,win:x.win})),roads:WETM.map(m=>({m,city:m===GROUNDM&&!RACE})),
+    side:sideMat,lot:mat(0x23222a,.9,0),dashes:dash?[dash.material]:[],shopGlass:GFX1?.mats?.glass,buildings:RACE?[]:BLD,scene,moon,winK:()=>DN.win});
+  for(const b of BIKES)markBike2(b);for(const c of CARLIST)markCar2(c);onStage(n=>GFX2.setOn(n>=2));
+}catch(e){console.warn('ступень 2 не собралась',e);GFX2=null;}
+/* ===== ступень 3: мокрая дорога и отражения (gfx/reflect3.js), цифра 3 ===== */
+try{const G1H=GFX1?GFX1.group.children.filter(o=>/:(ac|bracket|vent|antenna)$/.test(o.name)):[],LOW=[RAIN,SPRAY.P,...G1H];
+  GFX3=buildReflect3({THREE,renderer,scene,camera,roads:WETM,side:GFX2?sideMat:null,planar:!RACE,hide:()=>LOW,bodies:()=>GFX2?[...GFX2.bodies,BARM.chrome]:[BARM.chrome],
+    hero:()=>{const c=DRIVE.car;if(c&&(c.root||c.c?.root)){const r=c.root||c.c.root;return {x:r.position.x,y:r.position.y,z:r.position.z,root:r};}return player&&{x:player.x,y:player.y||0,z:player.z,root:player.root};},
+    time:()=>T,wet:WXU,rain:()=>WX.rain});
+  onStage(n=>GFX3.setOn(n>=3));
+}catch(e){console.warn('ступень 3 не собралась',e);GFX3=null;}
+window.__G={get GFX3(){return GFX3;},setBody,MODELS,GFX,GFX1,get GFX2(){return GFX2;},setStage,blockedAt:(x,z)=>blocked(x,z,.05),groveLow036,SKYLINE036,skylineOutside036,TREESPOTS,collectGameMarks,gameMarkAnchor,gameMarkValid,clubFollowing,convoyClear,CITY_PASS,cityPassGround,onCityPass,spawnRaceCar,raceTrafficPose,rTraffic,renderStatus:()=>({lost:DRAW.lost,post:DRAW.post,mirror:DRAW.mirror,last:DRAW.last,errors:DRAW.errorCount,frames:DRAW.frames}),shotState,nudgeParked,streetReaction,cameraRead:()=>({mode:camMode,yaw:ORBIT.yaw,pitch:ORBIT.pitch,drag:ORBIT.moving,target:ORBIT.target,aim:ORBIT.markOn,follow:ORBIT.follow}),DRIVE,activeActor,ownBike,ownBikeChoice,rosterLook,carFootprint,driveCar,groundY,footVertical,routeToClub,rescueOwnBike,PEDS,trafficTarget:loanTrafficTarget,updArms,updRide,updLegs,poseRider,WR,startWreck,startDismount,wrInteract,updWreck,syncBike,stepFallenBike,hullDepth,DN,WX,setRain,POL,addHeat,raidStart:()=>raidStart(),DIST,setMission:n=>{mission=makeMission(n);},get mission(){return mission},groups,enemies,dentCar,BIKES,club,scene,camera,renderer,composer,traffic,PARKED,STATIC,get player(){return player;},CARLIST,vehicleHP,takeBike,tryVehicleAction,fallEnemy,tickDefeatedEnemy,cabinDriver,buildCockpit,track:TR,mode:MOUNTAIN?'mountain':RACE?'race':BENCH?'bench':'city'};
 frame();
 }
 </script>
