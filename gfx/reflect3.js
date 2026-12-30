@@ -50,35 +50,42 @@ export function buildReflect3(ctx){
   const mc=new THREE.PerspectiveCamera(),plane=new THREE.Plane(),cp=new THREE.Vector4(),q=new THREE.Vector4(),bias=new THREE.Matrix4().set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1),S=new THREE.Matrix4().makeScale(1,-1,1);
   const hidden=[];const withHidden=(list,fn)=>{hidden.length=0;for(const o of list)if(o&&o.visible){o.visible=false;hidden.push(o);}const sh=renderer.shadowMap.autoUpdate,t=renderer.getRenderTarget(),tm=renderer.toneMapping;renderer.shadowMap.autoUpdate=false;renderer.toneMapping=THREE.NoToneMapping;try{fn();}finally{renderer.shadowMap.autoUpdate=sh;renderer.toneMapping=tm;renderer.setRenderTarget(t);for(const o of hidden)o.visible=true;}};
   const P=new THREE.Vector3(),D=new THREE.Vector3(),UPV=new THREE.Vector3();
-  function mirror(){const w=Math.max(64,renderer.domElement.width*(slow?.34:.5)|0),h=Math.max(64,renderer.domElement.height*(slow?.34:.5)|0);
+  /* мелочь, которую в луже не разглядеть (глаза, дальние детали), зеркало пропускает: список обновляется раз в полсекунды */
+  let tiny=[],tinyAt=-1;const C=new THREE.Vector3();
+  function small(full){if(!full&&tick-tinyAt<30&&tinyAt>=0)return tiny;tinyAt=tick;tiny=[];const c=camera.position;
+    scene.traverseVisible(o=>{if(o.children.length||!(o.isMesh||o.isSprite)||o.isInstancedMesh)return;
+      if(o.isSprite||/^(Eyes|Eyebrows)/.test(o.name)||/tail-socket|corner-shade|:hair-cap/.test(o.name)){tiny.push(o);return;}
+      const g=o.geometry;if(!g)return;if(!g.boundingSphere)g.computeBoundingSphere();const b=g.boundingSphere;C.copy(b.center).applyMatrix4(o.matrixWorld);
+      const d=C.distanceTo(c),R=b.radius*o.matrixWorld.getMaxScaleOnAxis();if(R<d*.035||d-R>115)tiny.push(o);});return tiny;}
+  function mirror(full){const w=Math.max(64,renderer.domElement.width*(slow?.3:.44)|0),h=Math.max(64,renderer.domElement.height*(slow?.3:.44)|0);
     if(!rt)rt=new THREE.WebGLRenderTarget(w,h,{type:THREE.HalfFloatType,samples:0});else if(rt.width!==w||rt.height!==h)rt.setSize(w,h);
     // отражённая камера: точка, взгляд и «верх» зеркалятся по y
     camera.getWorldPosition(P);camera.getWorldDirection(D);UPV.set(0,1,0).applyQuaternion(camera.quaternion);
     mc.position.set(P.x,-P.y,P.z);mc.up.set(-UPV.x,UPV.y,-UPV.z);mc.lookAt(P.x+D.x,-P.y-D.y,P.z+D.z);
-    mc.fov=camera.fov;mc.aspect=camera.aspect;mc.near=camera.near;mc.far=170;mc.updateProjectionMatrix();mc.updateMatrixWorld(true);
+    mc.fov=camera.fov;mc.aspect=camera.aspect;mc.near=camera.near;mc.far=115;mc.updateProjectionMatrix();mc.updateMatrixWorld(true);
     U.uG3M.value.copy(bias).multiply(mc.projectionMatrix).multiply(mc.matrixWorldInverse);
     // ближняя плоскость отсечения = дорога: то, что ниже неё, в отражение не попадает
     plane.set(UPV.set(0,1,0),.02).applyMatrix4(mc.matrixWorldInverse);cp.set(plane.normal.x,plane.normal.y,plane.normal.z,plane.constant);const e=mc.projectionMatrix.elements;
     q.set((Math.sign(cp.x)+e[8])/e[0],(Math.sign(cp.y)+e[9])/e[5],-1,(1+e[10])/e[14]);cp.multiplyScalar(2/cp.dot(q));e[2]=cp.x;e[6]=cp.y;e[10]=cp.z+1;e[14]=cp.w;mc.projectionMatrixInverse.copy(mc.projectionMatrix).invert();
-    U.uG3T.value=black;withHidden(hide(),()=>{renderer.setRenderTarget(rt);renderer.clear();renderer.render(scene,mc);});U.uG3T.value=rt.texture;}
+    U.uG3T.value=black;withHidden([...hide(),...small(full)],()=>{renderer.setRenderTarget(rt);renderer.clear();renderer.render(scene,mc);});U.uG3T.value=rt.texture;}
 
   /* --- кубическая карта вокруг игрока --- */
-  const crt=new THREE.WebGLCubeRenderTarget(128,{type:THREE.HalfFloatType,generateMipmaps:false}),cc=new THREE.CubeCamera(.4,150,crt);let face=0,ready=false;
+  const crt=new THREE.WebGLCubeRenderTarget(128,{type:THREE.HalfFloatType,generateMipmaps:false}),cc=new THREE.CubeCamera(.4,70,crt);let face=0,ready=false;
   function cube(){const H=hero();if(!H)return;if(face===0){cc.position.set(H.x,(H.y||0)+.85,H.z);cc.updateMatrixWorld(true);}
     if(cc.coordinateSystem!==renderer.coordinateSystem){cc.coordinateSystem=renderer.coordinateSystem;cc.updateCoordinateSystem();cc.updateMatrixWorld(true);}
-    withHidden([...hide(),H.root],()=>{renderer.setRenderTarget(crt,face);renderer.clear();renderer.render(scene,cc.children[face]);});
+    withHidden([...hide(),...tiny,H.root],()=>{renderer.setRenderTarget(crt,face);renderer.clear();renderer.render(scene,cc.children[face]);});
     if(++face>5){face=0;crt.texture.needsPMREMUpdate=true;ready=true;}}
   const own=new WeakMap();
   function env(){for(const m of bodies())if(on&&ready){if(m.envMap!==crt.texture){own.set(m,m.envMapIntensity);m.envMap=crt.texture;m.envMapIntensity*=.9;m.needsUpdate=true;}}
     else if(m.envMap===crt.texture){m.envMap=null;m.envMapIntensity=own.get(m)??1;m.needsUpdate=true;}}
 
-  return {get ms(){return ms;},/* следующий кадр — с зеркалом: тени фар и фонарей его пропускают */get next(){return on&&planar&&wet.value>.02&&(tick+1)%(slow?3:2)===0;},get on(){return on;},base:0,
+  return {get ms(){return ms;},get on(){return on;},base:0,
     setOn(v){if(v===on)return;on=v;this.base=v?.45:0;U.uG3K.value=v?1:0;for(const m of mats)m.needsUpdate=true;env();},
     reset(){rt?.dispose();rt=null;face=0;ready=false;env();},
     /* вызывается перед основным кадром; full — сразу всё (для снимков) */
     frame(dt,full){if(!on)return;const t0=performance.now();tick++;U.uG3Time.value=time();U.uG3Rain.value=rain();
-      // кадр длиннее 25 мс — зеркало меньше и через два кадра, короче 17 мс — обратно
-      if(dt>0&&dt<.5){this.avg=(this.avg??dt)*.96+dt*.04;if(this.avg>.025)slow=1;else if(this.avg<.017)slow=0;}
-      if(planar&&wet.value>.02&&(full||tick%(slow?3:2)===0))mirror();
-      if(full)do cube();while(face);else if(tick%8===0)cube();
+      // зеркало рисуется каждый кадр, иначе отражение отстаёт; если кадр длиннее 21 мс — зеркало меньше
+      if(dt>0&&dt<.5){this.avg=(this.avg??dt)*.96+dt*.04;if(this.avg>.021)slow=1;else if(this.avg<.0172)slow=0;}
+      if(planar&&wet.value>.02&&(full||tick>2))mirror(full); // первые кадры ждём карту теней
+      if(full)do cube();while(face);else if(tick%12===0)cube();
       if(full||tick%30===0)env();ms=ms*.95+(performance.now()-t0)*.05;}};}

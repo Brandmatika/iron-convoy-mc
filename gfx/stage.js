@@ -2,7 +2,7 @@
    0 — игра как есть (работает всегда), каждая следующая включается поверх.
    Переключение цифрами 0–6, выбор запоминается в браузере. */
 export const STAGE_NAMES=['базовая','детали города','PBR и материалы','мокрая дорога и отражения','ночь, свечение, блум','объёмный свет и ливень','цвет как в кино'];
-export const GFX={stage:4,max:4,hooks:[]};
+export const GFX={stage:5,max:5,hooks:[]};
 // у каждой новой ступени свой ключ: после обновления игра открывается на самой новой
 const KEY='ironconvoy.gfxStage.'+GFX.max;
 try{const s=parseInt(localStorage.getItem(KEY),10);if(!isNaN(s))GFX.stage=Math.max(0,Math.min(s,GFX.max));}catch(e){}
