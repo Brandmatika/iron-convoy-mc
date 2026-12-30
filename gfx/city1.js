@@ -13,7 +13,9 @@ export function buildCity1(ctx){
   const R=rng(seed),rnd=(a,b)=>a+R()*(b-a),chance=p=>R()<p,pick=a=>a[Math.floor(R()*a.length)];
   const group=new THREE.Group();group.name='Stage1:city';
   const V=(x,y,z)=>new THREE.Vector3(x,y,z),O=new THREE.Object3D(),Q=new THREE.Quaternion(),UP=V(0,1,0);
-  const std=(c,r,m,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:r,metalness:m},o));
+  // в игре цвета не переводятся в линейные сами (ColorManagement выключен)
+  const lin=c=>THREE.ColorManagement.enabled?new THREE.Color(c):new THREE.Color(c).convertSRGBToLinear();
+  const std=(c,r,m,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:lin(c),roughness:r,metalness:m},o));
   const MAT={iron:std(0x1e1e22,.62,.55),ac:std(0x6a6966,.6,.3),antenna:std(0x3c3d42,.5,.6),tank:std(0x4a4744,.85,.15),
     bracket:std(0x45404a,.9,0),frame:std(0x141316,.5,.4),
     glass:std(0x05070a,.06,.55,{emissive:new THREE.Color(0x3a2410),emissiveIntensity:.22,envMapIntensity:.45}),
@@ -50,8 +52,8 @@ export function buildCity1(ctx){
     ac:merge([boxG(.82,.56,.5,0,0,.25),new THREE.CylinderGeometry(.19,.19,.03,8).rotateX(Math.PI/2).translate(.14,0,.51),
       boxG(.06,.25,.3,-.3,-.38,.2),boxG(.06,.25,.3,.3,-.38,.2)]),
     bracket:merge([boxG(.16,.34,.36,0,0,.18),boxG(.16,.1,.2,0,-.21,.1)]),
-    glass:boxG(2.7,2.35,.06,0,1.5,.04),
-    frame:merge([boxG(2.95,.12,.16,0,2.73,.08),boxG(2.95,.18,.2,0,.3,.1),boxG(.1,2.5,.14,-1.42,1.5,.07),boxG(.1,2.5,.14,1.42,1.5,.07),boxG(.05,2.3,.08,0,1.5,.08)]),
+    glass:boxG(2.7,2.35,.06,0,1.5,.10),
+    frame:merge([boxG(2.95,.12,.22,0,2.73,.11),boxG(2.95,.18,.26,0,.3,.13),boxG(.1,2.5,.2,-1.42,1.5,.10),boxG(.1,2.5,.2,1.42,1.5,.10),boxG(.05,2.3,.08,0,1.5,.14)]),
     awning:boxG(2.95,.06,1.05,0,3.05,.52,.32,0,0),
     antenna:merge([boxG(.06,1,.06,0,.5,0),boxG(.9,.03,.03,0,.82,0),boxG(.6,.03,.03,0,.65,0),boxG(.4,.03,.03,0,.5,0,0,Math.PI/2,0)]),
     tank:merge([new THREE.CylinderGeometry(.75,.75,1.5,12).translate(0,1.05,0),boxG(1.4,.3,1.4,0,.15,0)]),
@@ -68,7 +70,7 @@ export function buildCity1(ctx){
       // кондиционеры под окнами
       for(let k=1;k<=floors;k++){const n=Math.floor(f.L/7*rnd(.2,1.1));for(let i=0;i<n;i++){const s=rnd(-f.L/2+.8,f.L/2-.8),y=.3+4*k+.55;if(y>top-1.2)break;put('ac',at(f,s,y,0),f.yaw);stats.ac++;}}
       // витрины на первом этаже (не у магазинов со своей витриной и не в районе Vultures)
-      if(!f.shop&&b.dist!=='vult'&&f.L>=8&&chance(.62)){const n=Math.floor((f.L-1.6)/3.1),s0=-(n-1)*3.1/2;const col=new THREE.Color(pick([0x7a1e1e,0x1f4d35,0x1f2f55,0x5a3a22,0x262626,0x8a4a14,0x4a1f3a]));
+      if(!f.shop&&b.dist!=='vult'&&f.L>=8&&chance(.62)){const n=Math.floor((f.L-1.6)/3.1),s0=-(n-1)*3.1/2;const col=lin(pick([0x7a1e1e,0x1f4d35,0x1f2f55,0x5a3a22,0x262626,0x8a4a14,0x4a1f3a]));
         for(let i=0;i<n;i++){const p=at(f,s0+i*3.1,.3,0);put('glass',p,f.yaw);put('frame',p,f.yaw);if(chance(.75))put('awning',p,f.yaw,1,1,1,col);stats.shop++;}}
     }
     // пожарная лестница на одной боковой уличной стене
@@ -97,7 +99,7 @@ export function buildCity1(ctx){
     const w=.82,pl=(flip)=>{const g=new THREE.PlaneGeometry(w,h),U=g.attributes.uv;for(let i=0;i<U.count;i++){const u=U.getX(i),v=U.getY(i);U.setXY(i,flip?sl.u1-u*(sl.u1-sl.u0):sl.u0+u*(sl.u1-sl.u0),sl.v1-(1-v)*(sl.v1-sl.v0)*(h/sl.h));}return g;};
     // табличка перпендикулярно стене, две стороны
     const m=new THREE.Matrix4().makeRotationY(f.yaw),p=at(f,s,y+h/2,.42+w/2);
-    for(const side of [1,-1]){const g=pl(side<0);g.rotateY(side*Math.PI/2).translate(side*.012,0,0);g.applyMatrix4(m);g.translate(p.x,p.y,p.z);add(signMat,g);}
+    for(const side of [1,-1]){const g=pl(false);g.rotateY(side*Math.PI/2).translate(side*.012,0,0);g.applyMatrix4(m);g.translate(p.x,p.y,p.z);add(signMat,g);}
     for(const yy of [y+.25,y+h-.25]){const g=boxG(.05,.05,.5,0,0,.25).applyMatrix4(m);const q=at(f,s,yy,0);g.translate(q.x,q.y,q.z);add(MAT.iron,g);}
     stats.signs++;}
 
@@ -151,5 +153,5 @@ export function buildCity1(ctx){
     im.castShadow=!!SHADOW[k];im.receiveShadow=true;im.computeBoundingSphere();group.add(im);}
   for(const [m,gs] of merged){const g=mergeGeometries(gs,false);if(!g){console.warn('ступень 1: не склеилось',m);continue;}const me=new THREE.Mesh(g,m);me.castShadow=m!==signMat&&m!==MAT.wire;me.receiveShadow=true;me.name='Stage1:merged';group.add(me);}
 
-  const api={group,stats,on:true,setOn(v){group.visible=v;this.on=v;for(const [r,orig] of rects){if(v){r[0]=orig[0];r[1]=orig[1];r[2]=orig[2];r[3]=orig[3];}else{r[0]=r[1]=1e9;r[2]=r[3]=1e9;}}}};
+  const api={group,stats,mats:MAT,on:true,setOn(v){group.visible=v;this.on=v;for(const [r,orig] of rects){if(v){r[0]=orig[0];r[1]=orig[1];r[2]=orig[2];r[3]=orig[3];}else{r[0]=r[1]=1e9;r[2]=r[3]=1e9;}}}};
   return api;}
