@@ -3,7 +3,7 @@ import fs from 'node:fs';
 const src=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const code=src.slice(src.indexOf('function damagePlayer('),src.indexOf('function knockedOut('));
 const result=new Function('assert',`let hp=71,hurtA=0,T=1,ko=0,fx=[],toasts=[];
-const DRIVE={car:null},sparkP=0,emit=(...v)=>fx.push(v),toast=t=>toasts.push(t),knockedOut=()=>ko++;
+const WR={},DRIVE={car:null},sparkP=0,emit=(...v)=>fx.push(v),toast=t=>toasts.push(t),knockedOut=()=>ko++;
 `+code+`
 const own={x:1,z:2,y:0},c={hp:3,speed:10,x:12,z:19,y:.2,h:0};
 DRIVE.car=c;hitControlledActor(c,12);assert.equal(hp,71);assert.equal(vehicleHP(c),88);
