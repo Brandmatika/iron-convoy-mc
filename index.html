@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Iron Convoy MC — 0.51</title>
+<title>Iron Convoy MC — 0.52</title>
 <meta name="claude:search" content="Браузерная 3D-игра про мотоклуб: игрок ведёт колонну чопперов, бэггеров и круизеров по ночному городу, собирает байкеров-одиночек, держит строй и отстреливается от враждебного клуба Black Vultures. Есть трафик, сбиваемые фонари, бонусы, задания, погони и сохранение в гараже клубхауса. Похоже на аркадный байкерский экшен в духе GTA.">
 <style>
 /* VOICE: ночной байкерский клуб, грубо и тепло
@@ -173,7 +173,7 @@ body.mob #mHand{right:168px;bottom:120px;width:56px;height:56px;border:2px solid
 </style>
 <div id="loader"><div>IRON CONVOY<small id="ldtxt">Загружаю 3D-модели…</small><div class="ldb"><button id="ldRe">Обновить страницу</button><button id="ldGo">Играть так</button></div></div></div>
 <div id="intro"><div class="card">
-  <h1>IRON CONVOY<span>версия 0.51 · колонна против Black Vultures</span></h1>
+  <h1>IRON CONVOY<span>версия 0.52 · колонна против Black Vultures</span></h1>
   <p>Собирай одиночек, держи строй и выполняй задания. Black Vultures патрулируют город и охраняют свой клубхаус. Авария рассыпает колонну: если быстро не собрать строй, кто-то потеряется в городе. Машину перед собой можно расстрелять. Прогресс сохраняется, только если колонна заехала в гараж клубхауса целой.</p>
   <p id="visualLoad" hidden></p><div class="btns"><button class="main" id="bCont" style="display:none">Продолжить</button><button id="bNew">Новая игра</button><button id="bRace">Гонка по трассе</button><button id="bMountain">Горный перевал</button></div>
   <small id="mload">Загружаю 3D-модели байков…</small>
@@ -235,6 +235,7 @@ import {buildRide7} from './gfx/ride7.js';
 import {makeCity,idm,raceDecide,raceGapAhead,raceLaneAt,makePass} from './gfx/traffic8.js';
 import {buildFx8} from './gfx/fx8.js';
 import {makeFoot8} from './gfx/foot8.js';
+import {buildPeople8,look8,hearPanic,pedMind} from './gfx/people8.js';
 import {masterOut,buildTyres8} from './gfx/sound8.js';
 import {buildTrees8} from './gfx/trees8.js';
 import {buildCars8,PAINTS} from './gfx/cars8.js';
@@ -531,7 +532,7 @@ const OUTFITS=[
 function riderOpts(){const helmet='none',hairCol=pick([0x1a1410,0x2a1d14,0x4a3020,0x6a6a6a,0x8a5a2a,0x9a9590]);
   return {helmet,beard:Math.random()<.6,beardCol:hairCol,hairCol,hair:pick(['buzzed','parted','long','long']),bulk:rnd(.9,1.28),skin:pick(SKINS),arms:Math.random()<.45?'skin':'leather',
     jacket:pick(JACKETS),jeans:pick(JEANS),helmetCol:pick(HELMETS),bandana:Math.random()<.45?1:0,tee:pick(SHIRTS),
-    light:Math.random()<.5,gloves:Math.random()<.5,shades:Math.random()<.5,...pick(OUTFITS)};}
+    seed8:rint(997),light:Math.random()<.5,gloves:Math.random()<.5,shades:Math.random()<.5,...pick(OUTFITS)};}
 function pickStyle(){const r=Math.random();return r<.42?'chopper':r<.72?'bobber':'bagger';}
 const STY={
   chopper:{fz:1.3,hy:1.34,hz:.62,bar:[.3,1.88,.48],grip:[.44,1.84,.38],fw:.8,foot:.6,tilt:-.16},
@@ -555,7 +556,7 @@ function buildRider(R,Pz,patchMat){
   if(R.beard)box(g,.2,.17,.12,0,hy-.14,hz+.08,mat(R.beardCol,.9,0));
   mergeInto(g);g.traverse(o=>{if(o.isMesh)o.castShadow=true;});return {g,patch};}
 /* ===== rider characters ===== */
-const CHR={ready:false};
+const CHR={ready:false};let PEOPLE8=null;
 const V3=()=>new THREE.Vector3();
 function initChars(bodyG,animG,hairs,skinLight){
   const sc=bodyG.scene;sc.updateMatrixWorld(true);
@@ -577,7 +578,7 @@ function initChars(bodyG,animG,hairs,skinLight){
   const drive=animG.animations.find(a=>a.name==='Driving_Loop');
   const probe=THREE.SkeletonUtils.clone(sc);const mx=new THREE.AnimationMixer(probe);mx.clipAction(drive).play();mx.update(.5);probe.updateMatrixWorld(true);
   let pel;probe.traverse(o=>{if(o.isBone&&o.name==='pelvis')pel=o;});
-  Object.assign(CHR,{sc,region,bodyGeo:geo,anims:animG.animations,hp:head.getWorldPosition(V3()),backZ,chestY,hairT,drive,pelvis:pel.getWorldPosition(V3()),skinLight,ready:true});MREADY.then(()=>wrClips());
+  Object.assign(CHR,{sc,region,bodyGeo:geo,anims:animG.animations,hp:head.getWorldPosition(V3()),backZ,chestY,hairT,drive,pelvis:pel.getWorldPosition(V3()),skinLight,ready:true});try{PEOPLE8=buildPeople8({THREE});}catch(e){console.warn('персонажи',e);}MREADY.then(()=>wrClips());
 }
 const TEXL=new THREE.TextureLoader(),TX={};
 const VISUAL_BASE='https://raw.githubusercontent.com/Brandmatika/iron-convoy-mc/1965f3abd00a39e00097a672c10b0bd3f439bcd4/';
@@ -728,6 +729,13 @@ function heroVestTrim(body){
   g.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(j,4));g.setAttribute('skinWeight',new THREE.Float32BufferAttribute(w,4));g.setIndex(idx);g.computeVertexNormals();
   const mesh=new THREE.SkinnedMesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.87,side:THREE.DoubleSide}));
   mesh.bind(body.skeleton,body.bindMatrix);mesh.frustumCulled=false;body.parent.add(mesh);}
+/* очки: две каплевидные линзы, перемычка и дужки одной сеткой */
+let SHADES8=null;function shades8(){if(SHADES8)return SHADES8;const p=[],ix=[];
+  for(const s of [-1,1]){const o=p.length/3,n=18;p.push(s*.033,-.002,.004);for(let i=0;i<n;i++){const a=i/n*Math.PI*2,c=Math.cos(a),d=Math.sin(a),x=.030*c+(d<0?-.003:0),y=.0215*d-(d<0?.003:0);p.push(s*.033+s*x,y-.001,-(Math.abs(.033+x)**2)*3.2+.001);}
+    for(let i=0;i<n;i++){const a=o+1+i,b=o+1+(i+1)%n;ix.push(o,a,b,o,b,a);}
+    const q=(A,B,C,D)=>{const k=p.length/3;p.push(...A,...B,...C,...D);ix.push(k,k+1,k+2,k+1,k+3,k+2,k,k+2,k+1,k+1,k+2,k+3);};
+    q([s*.060,.012,-.011],[s*.060,.007,-.011],[s*.080,.010,-.105],[s*.080,.005,-.105]);if(s>0)q([-.006,.010,.002],[-.006,.006,.002],[.006,.010,.002],[.006,.006,.002]);}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(new Float32Array(p.length/3*2),2));g.setIndex(ix);g.computeVertexNormals();return SHADES8=g;}
 function makeCharacter(R,patchMat){
   const c=THREE.SkeletonUtils.clone(CHR.sc);let body,brows;const B={};
   c.traverse(o=>{if(o.isSkinnedMesh){if(o.material.name==='MI_Superhero_Male')body=o;else if(o.material.name==='MI_Hair_1')brows=o;o.castShadow=true;o.frustumCulled=false;}if(o.isBone)B[o.name]=o;});
@@ -753,14 +761,20 @@ function makeCharacter(R,patchMat){
   const hc=R.hairCol??0x2a1d14;const hairMesh=k=>{const t=CHR.hairT[k];const mt=t.mat.clone();mt.color.setHex(hc);return new THREE.Mesh(t.g,mt);};
   if(brows){const x=brows.material.clone();x.color.setHex(hc);brows.material=x;}
   const attachHead=o=>{c.add(o);c.updateMatrixWorld(true);B.Head.attach(o);};
-  if(R.beard)attachHead(hairMesh('beard'));
+  const P8=PEOPLE8,L8=P8&&!R.hero&&!R.legacyHeroArt?look8(R.seed8??((R.jacket^R.hairCol^R.jeans)>>>3)%997,R):null,sw8=[];let ref8=null;
+  if(L8){P8.skin(body.material,L8,R.hairCol??0x2a1d14);if(shellMat)P8.skin(shellMat,L8,0);}
+  const form8=L8?L8.beard:R.beard?'full':'';
+  if(P8&&form8){const o=hairMesh('beard');o.geometry=P8.beard(CHR.hairT.beard.g,form8);sw8.push(P8.sway(o.material));attachHead(ref8=o);}
+  else if(R.beard)attachHead(hairMesh('beard'));
   const hair=hairMesh(R.hair||'buzzed');
+  if(P8&&(R.hair==='long')){hair.geometry=P8.longHair(CHR.hairT.long.g,1.64);sw8.push(P8.sway(hair.material));ref8??=hair;}
+  if(L8&&L8.kerchief){P8.longCap(hair,1.697);const k=P8.kerchief(CHR.bodyGeo,CHR.region,L8.kerchief);sw8.push(k.u);k.mesh.castShadow=true;attachHead(k.mesh);ref8??=k.mesh;}
   if(R.hero||R.legacyHeroArt){hair.castShadow=true;if(!R.referenceLook){hair.material.alphaTest=.28;attachHead(heroCrown(hc));heroVestTrim(body);}}
   attachHead(hair);
   const hp=CHR.hp;
-  if(R.bandana){const h=new THREE.Mesh(new THREE.SphereGeometry(.132,20,10,0,Math.PI*2,0,Math.PI*.5),new THREE.MeshStandardMaterial({color:0x050507,roughness:.12,metalness:.35}));h.position.set(0,hp.y+.1,hp.z-.005);h.scale.set(1,.95,1.13);h.castShadow=true;attachHead(h);
-    const rim=new THREE.Mesh(new THREE.TorusGeometry(.132,.008,6,24).rotateX(Math.PI/2),M.black);rim.position.set(0,hp.y+.1,hp.z-.005);rim.scale.set(1,1,1.13);attachHead(rim);}
-  if(R.shades){const g=new THREE.Mesh(new THREE.BoxGeometry(.13,.035,.02),M.black);g.position.set(0,hp.y+.1,hp.z+.105);attachHead(g);}
+  if(R.bandana&&!L8?.kerchief){const h=new THREE.Mesh(new THREE.SphereGeometry(.121,24,10,0,Math.PI*2,0,Math.PI*.5),new THREE.MeshStandardMaterial({color:0x050507,roughness:.12,metalness:.35}));P8&&P8.longCap(hair,hp.y+.075);h.position.set(0,hp.y+.088,hp.z+.004);h.scale.set(.97,.98,1.1);h.castShadow=true;attachHead(h);
+    const rim=new THREE.Mesh(new THREE.TorusGeometry(.121,.0055,6,28).rotateX(Math.PI/2),M.black);rim.position.set(0,hp.y+.088,hp.z+.004);rim.scale.set(.97,1,1.1);attachHead(rim);}
+  if(R.shades){const g=new THREE.Mesh(shades8(),M.black);g.position.set(0,hp.y+.1,hp.z+.105);attachHead(g);}
   let patch=null;if(patchMat){try{patch=new THREE.SkinnedMesh(patchGeo(),patchMat);patch.bind(body.skeleton,body.bindMatrix);patch.frustumCulled=false;patch.renderOrder=2;body.parent.add(patch);}catch(e){console.warn('нашивка',e);patch=null;}
     if(!patch){patch=new THREE.Mesh(new THREE.PlaneGeometry(.3,.34),patchMat);patch.position.set(0,CHR.chestY-.02,CHR.backZ-.03);patch.rotation.y=Math.PI;c.add(patch);c.updateMatrixWorld(true);B.spine_03.attach(patch);}}
   const boots=R.ped?null:bootGeometry(body.skeleton);if(boots){const shoes=new THREE.SkinnedMesh(boots,bootMaterial());
@@ -770,7 +784,7 @@ function makeCharacter(R,patchMat){
       if(CHR.region[a]!==3||CHR.region[b]!==3||CHR.region[c]!==3)J.push(a,b,c);}g.setIndex(J);}
   const mixer=new THREE.AnimationMixer(c);mixer.clipAction(CHR.drive).play();mixer.update(.5);
   const base=[];c.traverse(o=>{if(o.isBone)base.push([o,o.quaternion.clone(),o.position.clone()]);});
-  return {root:c,patch,B,shellMat,base};
+  return {root:c,patch,B,shellMat,base,sway8:sw8.length?P8.chain(sw8,ref8,(R.seed8||0)*1.7):null};
 }
 /* ---- two-bone IK ---- */
 const _qa=new THREE.Quaternion(),_qb=new THREE.Quaternion(),_qc=new THREE.Quaternion();
@@ -3118,7 +3132,7 @@ function rosterLook(i){
   const [hair,hairCol,beard,beardCol,shirtKind,arms,tee,jacket,jeans,bandana,shades,gloves]=CLUB_PROFILES[i];
   return {hair,hairCol,beard,beardCol,shirtKind,arms,tee,jacket,jeans,bandana,shades:!!shades,gloves:!!gloves,
     helmet:'none',helmetCol:0x121216,vestKind:i%3===1?'denim':'leather',skin:i%3===2?0x9f7259:0xb8896e,bulk:.97+(i%5)*.061,
-    light:i%4===0,plaid:tee};
+    light:i%4===0,plaid:tee,seed8:i*7+3};
 }
 function makeUnit(i,style,rider,model){
   const b=makeBike({tank:TANKS[i],patch:null,style,rider:rosterLook(i),model:MODEL_DEFS[model]&&!MODEL_DEFS[model].only?model:undefined});
@@ -4708,6 +4722,8 @@ function rideLag(m,key,target,rate,dt){
   const a=1-Math.exp(-rate*dt),src=key+'In';
   m[src]=(m[src]||0)+(target-(m[src]||0))*a;
   return m[key]=(m[key]||0)+(m[src]-(m[key]||0))*a;}
+/* борода, волосы и концы банданы: цепочка точек, только рядом с камерой */
+function updSway8(dt){if(!PEOPLE8)return;const cp=camera.position;for(const b of BIKES){const S=b.ch?.sway8;if(!S)continue;if((b.x-cp.x)**2+(b.z-cp.z)**2>26*26&&!b.offBike){S.p=null;continue;}if(b.ch.root.visible)PEOPLE8.stepSway(S,b.ch.B.Head,dt,0,0,T);}}
 function updRide(dt){const cp=camera.position;for(const b of BIKES){if(!b.ch||!b.rest||b.fallen||b.offBike)continue;const B=b.ch.B;if(!B.spine_01)continue;if(!b.rest.spine_01)b.rest.spine_01=B.spine_01.quaternion.clone();
   const acc=clamp((b.speed-(b.rPrev??b.speed))/Math.max(dt,.001),-32,22);b.rPrev=b.speed;
   if((b.x-cp.x)**2+(b.z-cp.z)**2>60*60)continue;
@@ -5015,7 +5031,7 @@ if(RACE){$('heatRow').style.display='none';$('bRace').textContent='Старт г
   document.querySelector('#intro p').textContent='Проведи колонну по ночной трассе до финиша. По двум полосам в твою сторону едут попутные машины, по двум встречным летит встречка. Перестраивай колонну (F), чтобы никто не влетел в машину. Сзади будут догонять Black Vultures, отстреливайся (R). Награда идёт в уважение клуба.';
   if(MOUNTAIN){
     $('bRace').textContent='Ночной серпантин';$('bRace').classList.remove('main');$('bMountain').textContent='Старт на перевале';$('bMountain').classList.add('main');
-    document.querySelector('#intro h1 span').textContent='0.51 · горный перевал';
+    document.querySelector('#intro h1 span').textContent='0.52 · горный перевал';
     document.querySelector('#intro p').textContent='Отдельная лесная трасса: подъёмы, повороты, гребни и обочины, по которым можно проехать. Отдельный длинный маршрут. В городе есть свой западный перевал между Литейным и Даунтауном.';
     DN.u=.37;
   }}
@@ -5150,7 +5166,7 @@ function dentCar(c,wx,wy,wz,dx,dz,str,Rr=.85){if(!c||!c.g)return;c.root.updateMa
     P.needsUpdate=Nn.needsUpdate=true;if(Cc)Cc.needsUpdate=true;});}
 function damageCar(t){t.hp--;addHeat(t.c&&t.c.police?8:3);emit(sparkP,t.x,1.2,t.z,.3,1.2,1.5);if(t.c){const a=Math.random()*6.28,hx=Math.sin(t.h),hz=Math.cos(t.h),sx=Math.cos(a)>0?1:-1,al=rnd(-t.c.L*.8,t.c.L*.8);const px=t.x+hx*al-hz*sx*1.0,pz=t.z+hz*al+hx*sx*1.0;dentCar(t.c,px,rnd(.6,1.1),pz,t.x-px,t.z-pz,.06,.35);}if(t.hp>0||t.dead)return;t.dead=true;t.deadT=4;t.c.root.rotation.z=.12;respect+=2;addHeat(10);
   for(let k=0;k<6;k++)emit(flashP,t.x+rnd(-1.5,1.5),1+rnd(0,1.5),t.z+rnd(-1.5,1.5),.4,2.5,4);sfx(.35);}
-function shotFX(x1,z1,x2,z2,col,vol,y1=1.6,y2=1.35){addTracer(x1,y1,z1,x2,y2,z2,col);emit(flashP,x1,y1,z1,.07,.7,.4);sfx(vol);}
+function shotFX(x1,z1,x2,z2,col,vol,y1=1.6,y2=1.35){hearPanic(PEDS,x1,z1,38,T);addTracer(x1,y1,z1,x2,y2,z2,col);emit(flashP,x1,y1,z1,.07,.7,.4);sfx(vol);}
 function clubTargets(g){const allies=club.members.map(u=>({b:u.b,u}));
   return !DRIVE.car?.dead&&carRecognized(DRIVE.car,g)?[{b:activeActor(),isP:true},...allies]:allies;}
 
@@ -5451,26 +5467,27 @@ function pedBatches(dt){
       if(dude.downT>4.5){dude.r=null;r.visible=false;free??=dude;}
       continue;}
     dude.reactT=Math.max(0,(dude.reactT||0)-dt);
+    const act8=dude.reactT>0?'walk':pedMind(dude,PEDS,T,dt);
     if(dude.reactT===0&&dude.reaction){dude.reaction='';switchCivilian(dude,'Jog_Fwd_Loop');dude.runT=1.5;}
-    const v=dude.reactT>0?0:dude.v*(dude.runT>0?2.1:1);dude.runT=(dude.runT||0)-dt;
-    if(dude.runT<=0&&!dude.reaction)switchCivilian(dude,'Walk_Loop');
+    if(act8==='run')dude.runT=.3;const still=act8==='talk'||act8==='phone'||act8==='look',v=dude.reactT>0||still?0:dude.v*(dude.runT>0?act8==='run'?2.9:2.1:1);dude.runT=(dude.runT||0)-dt;
+    if(!dude.reaction&&dude.reactT===0)switchCivilian(dude,act8==='talk'?'Idle_Talking_Loop':act8==='phone'?'Idle_TalkingPhone_Loop':act8==='look'?'Idle_Loop':act8==='run'||dude.runT>0?'Jog_Fwd_Loop':'Walk_Loop');
     dude.x+=v*dt;if(dude.x<dude.r.a||dude.x>dude.r.b){dude.x=clamp(dude.x,dude.r.a,dude.r.b);dude.v*=-1;}
-    const root=dude.model.root,d=Math.hypot(dude.x-p.x,dude.r.h-p.z);civilianDetail(dude.model,d,dude.model.trim?.visible);root.rotation.y=wrapA(root.rotation.y+wrapA(Math.sign(dude.v)*Math.PI*.5-root.rotation.y)*Math.min(1,dt*8));
+    const root=dude.model.root,d=Math.hypot(dude.x-p.x,dude.r.h-p.z);civilianDetail(dude.model,d,dude.model.trim?.visible);root.rotation.y=wrapA(root.rotation.y+wrapA((act8==='talk'&&dude.talkTo?Math.atan2(dude.talkTo.x-dude.x,dude.talkTo.r.h-dude.r.h):act8==='look'?Math.atan2(dude.fearX-dude.x,dude.fearZ-dude.r.h):Math.sign(dude.v)*Math.PI*.5)-root.rotation.y)*Math.min(1,dt*8));
     const base=groundY(dude.x,dude.r.h);root.position.set(dude.x,base,dude.r.h);
     const moving=dude.clip==='Walk_Loop'||dude.clip==='Jog_Fwd_Loop';
-    dude.mix.update(dt*(moving?clamp(Math.abs(dude.v)*dude.model.v.pace,.72,1.12):1));
+    dude.mix.update(dt*(moving?clamp(Math.abs(dude.v)*dude.model.v.pace,.72,1.12)*(act8==='run'?1.25:1):1));
     if(moving&&d<32){civilFootSupport(dude,dt,base);
       const head=dude.model.head;if(head&&d<19){
         const wave=Math.sin(T*.91+dude.r.h*.06)*.11;
         head.rotateY(wave);if(dude.model.wear==='hoodie')head.rotateX(.033);}}
 
     const a=activeActor();if(!DRIVE.car&&Math.abs(a.speed)>5&&Math.hypot(a.x-dude.x,a.z-dude.r.h)<1.18)streetReaction(dude,'impact');}
-  if((free||PEDS.length<3)&&Math.random()<dt*2){
-    const near=PEDROUTES.filter(r=>{const d=Math.hypot((r.a+r.b)*.5-p.x,r.h-p.z);return d>22&&d<55&&!PEDS.some(a=>a.r===r);});if(!near.length)return;
+  if((free||PEDS.length<4)&&Math.random()<dt*2){
+    const near=PEDROUTES.filter(r=>{const d=Math.hypot((r.a+r.b)*.5-p.x,r.h-p.z);return d>22&&d<55&&PEDS.filter(a=>a.r===r).length<2;});if(!near.length)return;
     if(!free){if(PEDS.length%2===1&&!femaleDone)return;
       free=streetPedSlot({slot:PEDS.length,looks:[null,null]});PEDS.push(free);}
     else if(femaleDone)streetPedSlot(free,true);
-    free.markGeneration=(free.markGeneration||0)+1;free.reaction='';free.soleY=0;free.hp=28;free.down=false;free.downT=free.hitReady=0;free.model.root.rotation.z=0;free.reactT=free.runT=0;switchCivilian(free,'Walk_Loop');free.mix.update(rnd(.1,.8));
+    free.markGeneration=(free.markGeneration||0)+1;free.reaction='';free.act8='walk';free.fear=0;free.flee=false;free.talkTo=null;free.soleY=0;free.hp=28;free.down=false;free.downT=free.hitReady=0;free.model.root.rotation.z=0;free.reactT=free.runT=0;switchCivilian(free,'Walk_Loop');free.mix.update(rnd(.1,.8));
     const r=free.r=pick(near),x=free.x=rnd(r.a+2,r.b-2);free.v=pick([-1,1])*rnd(.86,1.14);
     free.model.root.position.set(x,groundY(x,r.h),r.h);free.model.root.visible=true;}}
 
@@ -5648,7 +5665,7 @@ function frameStep(){const wallDt=clock.getDelta(),dt=Math.min(wallDt,.05);T+=dt
   for(let i=0;i<TRN;i++){if(trLife[i]<=0)continue;trLife[i]-=dt;if(trLife[i]<=0)for(let k=0;k<6;k++)trCol[i*6+k]=0;}
   trGeo.attributes.position.needsUpdate=trGeo.attributes.color.needsUpdate=true;
   updPool(flashP,dt);updPool(sparkP,dt);updPool(smokeP,dt);
-  pedBatches(dt);WIND.value=T;NAT6&&NAT6.tick();RIDE7&&RIDE7.tick();updTerritory(dt);if(WATER)WATERN.offset.set(T*.003,T*.01);for(let i=0;i<FIRES.length;i++){const f=FIRES[i];f.material.opacity=.42+.16*Math.sin(T*11+i*2.1)+.08*Math.sin(T*23+i);f.scale.setScalar(1.5+.25*Math.sin(T*7+i));}updTrees(dt);updRide(dt);updArms(dt);updLegs(dt);updHeadlights(dt);updLamps(dt);updTail(dt);
+  pedBatches(dt);WIND.value=T;NAT6&&NAT6.tick();RIDE7&&RIDE7.tick();updTerritory(dt);if(WATER)WATERN.offset.set(T*.003,T*.01);for(let i=0;i<FIRES.length;i++){const f=FIRES[i];f.material.opacity=.42+.16*Math.sin(T*11+i*2.1)+.08*Math.sin(T*23+i);f.scale.setScalar(1.5+.25*Math.sin(T*7+i));}updTrees(dt);updRide(dt);updSway8(dt);updArms(dt);updLegs(dt);updHeadlights(dt);updLamps(dt);updTail(dt);
   /* --- camera --- */
   const n=Math.min(club.members.length,8),back=K.back&&started;
   const foot=!DRIVE.car&&WR.on&&player.offBike?player.ch.root.position:null,head=foot?WR.camYaw??focus.h:focus.h;
@@ -5763,7 +5780,7 @@ try{GFX5=buildStorm5({THREE,scene,camera,renderer,lamps:()=>LAMPS,heads:HEADL,la
     flat:!RACE,oldRain:RAIN,final:()=>composer?.passes?.[2],groundY});
   onStage(n=>GFX5.setOn(n>=5));if(GFX.stage>=5&&!BENCH)WX.t=Math.min(WX.t,25);
 }catch(e){console.warn('ступень 5 не собралась',e);GFX5=null;}
-window.__G={foot8,foot8Pose,wrFootMove,wrFoot,footReload,footPunch,streetActorNear,get WRf(){return WR.f8;},trafficView,lanePosts,CITY8,PASS8,touch8,initAudio,updAudio,sfx,get audio(){return audio;},get FX8(){return FX8;},K,get CARS8K(){return CARS8K;},cabinDriver,openRoad,splashTick:dt=>updWeather(dt),GRIP,puddleAt,ride7,drive,steerTo,get RIDE7(){return RIDE7;},get NAT6(){return NAT6;},setRain,WX,get GFX5(){return GFX5;},get GFX4(){return GFX4;},stepPlayerDrive,leaderFrame,trailPush,resetTrail,DYN,get GFX3(){return GFX3;},setBody,MODELS,GFX,GFX1,get GFX2(){return GFX2;},setStage,blockedAt:(x,z)=>blocked(x,z,.05),groveLow036,SKYLINE036,skylineOutside036,TREESPOTS,collectGameMarks,gameMarkAnchor,gameMarkValid,clubFollowing,convoyClear,CITY_PASS,cityPassGround,onCityPass,spawnRaceCar,raceTrafficPose,rTraffic,renderStatus:()=>({lost:DRAW.lost,post:DRAW.post,mirror:DRAW.mirror,last:DRAW.last,errors:DRAW.errorCount,frames:DRAW.frames}),shotState,nudgeParked,streetReaction,cameraRead:()=>({mode:camMode,yaw:ORBIT.yaw,pitch:ORBIT.pitch,drag:ORBIT.moving,target:ORBIT.target,aim:ORBIT.markOn,follow:ORBIT.follow}),DRIVE,activeActor,ownBike,ownBikeChoice,rosterLook,carFootprint,driveCar,groundY,footVertical,routeToClub,rescueOwnBike,PEDS,trafficTarget:loanTrafficTarget,updArms,updRide,updLegs,poseRider,WR,startWreck,startDismount,wrInteract,updWreck,syncBike,stepFallenBike,hullDepth,DN,WX,setRain,POL,addHeat,raidStart:()=>raidStart(),DIST,setMission:n=>{mission=makeMission(n);},get mission(){return mission},groups,enemies,dentCar,BIKES,club,scene,camera,renderer,composer,traffic,PARKED,STATIC,get player(){return player;},CARLIST,vehicleHP,takeBike,tryVehicleAction,fallEnemy,tickDefeatedEnemy,cabinDriver,buildCockpit,track:TR,mode:MOUNTAIN?'mountain':RACE?'race':BENCH?'bench':'city'};
+window.__G={hearPanic,makeUnit,makeCharacter,rosterLook,riderOpts,get PEOPLE8(){return PEOPLE8;},get T(){return T;},foot8,foot8Pose,wrFootMove,wrFoot,footReload,footPunch,streetActorNear,get WRf(){return WR.f8;},trafficView,lanePosts,CITY8,PASS8,touch8,initAudio,updAudio,sfx,get audio(){return audio;},get FX8(){return FX8;},K,get CARS8K(){return CARS8K;},cabinDriver,openRoad,splashTick:dt=>updWeather(dt),GRIP,puddleAt,ride7,drive,steerTo,get RIDE7(){return RIDE7;},get NAT6(){return NAT6;},setRain,WX,get GFX5(){return GFX5;},get GFX4(){return GFX4;},stepPlayerDrive,leaderFrame,trailPush,resetTrail,DYN,get GFX3(){return GFX3;},setBody,MODELS,GFX,GFX1,get GFX2(){return GFX2;},setStage,blockedAt:(x,z)=>blocked(x,z,.05),groveLow036,SKYLINE036,skylineOutside036,TREESPOTS,collectGameMarks,gameMarkAnchor,gameMarkValid,clubFollowing,convoyClear,CITY_PASS,cityPassGround,onCityPass,spawnRaceCar,raceTrafficPose,rTraffic,renderStatus:()=>({lost:DRAW.lost,post:DRAW.post,mirror:DRAW.mirror,last:DRAW.last,errors:DRAW.errorCount,frames:DRAW.frames}),shotState,nudgeParked,streetReaction,cameraRead:()=>({mode:camMode,yaw:ORBIT.yaw,pitch:ORBIT.pitch,drag:ORBIT.moving,target:ORBIT.target,aim:ORBIT.markOn,follow:ORBIT.follow}),DRIVE,activeActor,ownBike,ownBikeChoice,rosterLook,carFootprint,driveCar,groundY,footVertical,routeToClub,rescueOwnBike,PEDS,trafficTarget:loanTrafficTarget,updArms,updRide,updLegs,poseRider,WR,startWreck,startDismount,wrInteract,updWreck,syncBike,stepFallenBike,hullDepth,DN,WX,setRain,POL,addHeat,raidStart:()=>raidStart(),DIST,setMission:n=>{mission=makeMission(n);},get mission(){return mission},groups,enemies,dentCar,BIKES,club,scene,camera,renderer,composer,traffic,PARKED,STATIC,get player(){return player;},CARLIST,vehicleHP,takeBike,tryVehicleAction,fallEnemy,tickDefeatedEnemy,cabinDriver,buildCockpit,track:TR,mode:MOUNTAIN?'mountain':RACE?'race':BENCH?'bench':'city'};
 frame();
 }
 </script>

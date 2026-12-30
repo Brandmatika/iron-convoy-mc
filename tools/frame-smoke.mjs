@@ -8,7 +8,7 @@ const src=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const moduleText=src.split('<script type="module">')[1].split('</script>')[0]
   .split('\n').filter(l=>!l.startsWith('import ')).join('\n');
 const official=await import('data:text/javascript;base64,'+fs.readFileSync(resolve(process.argv[2])).toString('base64'));
-const BIKEMOD=await import('../gfx/bikes.js');const STAGE={...await import('../gfx/stage.js'),...await import('../gfx/traffic8.js')};// ступени графики 0–6; детали города (gfx/city1.js) заменены пустой группой
+const BIKEMOD=await import('../gfx/bikes.js');const STAGE={...await import('../gfx/stage.js'),...await import('../gfx/traffic8.js'),...await import('../gfx/people8.js')};// ступени графики 0–6; детали города (gfx/city1.js) заменены пустой группой
 const nop=()=>{},faults=process.argv.includes('--render-faults'),convoyTest=process.argv.includes('--convoy'),raceTrafficTest=process.argv.includes('--race-traffic'),cityPassTest=process.argv.includes('--city-pass'),rosterTest=process.argv.includes('--roster');
 function run(hash,scenario='') {
  const elements=new Map(), raf=[], K=new Map();
