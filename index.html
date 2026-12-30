@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Iron Convoy MC — 0.38</title>
-<meta name="claude:search" content="Браузерная 3D-игра про мотоклуб: игрок ведёт колонну чопперов, бэггеров и мотоциклов с колясками по ночному городу, собирает байкеров-одиночек, держит строй и отстреливается от враждебного клуба Black Vultures. Есть трафик, сбиваемые фонари, бонусы, задания, погони и сохранение в гараже клубхауса. Похоже на аркадный байкерский экшен в духе GTA.">
+<title>Iron Convoy MC — 0.41</title>
+<meta name="claude:search" content="Браузерная 3D-игра про мотоклуб: игрок ведёт колонну чопперов, бэггеров и круизеров по ночному городу, собирает байкеров-одиночек, держит строй и отстреливается от враждебного клуба Black Vultures. Есть трафик, сбиваемые фонари, бонусы, задания, погони и сохранение в гараже клубхауса. Похоже на аркадный байкерский экшен в духе GTA.">
 <style>
 /* VOICE: ночной байкерский клуб, грубо и тепло
    IDEA: езда колонной — ядро игры
@@ -170,7 +170,7 @@ body.mob #mHand{right:168px;bottom:120px;width:56px;height:56px;border:2px solid
 </style>
 <div id="loader"><div>IRON CONVOY<small id="ldtxt">Загружаю 3D-модели…</small><div class="ldb"><button id="ldRe">Обновить страницу</button><button id="ldGo">Играть так</button></div></div></div>
 <div id="intro"><div class="card">
-  <h1>IRON CONVOY<span>версия 0.38 · колонна против Black Vultures</span></h1>
+  <h1>IRON CONVOY<span>версия 0.41 · колонна против Black Vultures</span></h1>
   <p>Собирай одиночек, держи строй и выполняй задания. Black Vultures патрулируют город и охраняют свой клубхаус. Авария рассыпает колонну: если быстро не собрать строй, кто-то потеряется в городе. Машину перед собой можно расстрелять. Прогресс сохраняется, только если колонна заехала в гараж клубхауса целой.</p>
   <p id="visualLoad" hidden></p><div class="btns"><button class="main" id="bCont" style="display:none">Продолжить</button><button id="bNew">Новая игра</button><button id="bRace">Гонка по трассе</button><button id="bMountain">Горный перевал</button></div>
   <small id="mload">Загружаю 3D-модели байков…</small>
@@ -218,6 +218,9 @@ import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
 import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {GFX,onStage,setStage,stageLine} from './gfx/stage.js';
+import {buildCity1} from './gfx/city1.js';
+import {buildMaterials2} from './gfx/materials2.js';
 const THREE=Object.assign({},T,{GLTFLoader,SkeletonUtils,EffectComposer,RenderPass,ShaderPass,UnrealBloomPass});
 THREE.ColorManagement.enabled=false; // keep r128 colour behaviour for this step
 // height fog: denser near the ground, cleaner up high
@@ -388,7 +391,7 @@ function facade(base,brick,litP,winW){
     else{const lg=g.createLinearGradient(x,y,x+w,y+h);lg.addColorStop(0,'#1d2433');lg.addColorStop(.5,'#0f131c');lg.addColorStop(1,'#151a26');g.fillStyle=lg;g.fillRect(x,y,w,h);
       g.fillStyle='rgba(150,170,200,.08)';g.beginPath();g.moveTo(x,y+h);g.lineTo(x+w*.5,y);g.lineTo(x+w*.7,y);g.lineTo(x+w*.2,y+h);g.fill();}
     g.fillStyle=brick?'rgba(30,28,26,.9)':'rgba(5,5,8,.9)';g.fillRect(x+w/2-.5,y,1,h);}
-  const t=ctex(c),te=ctex(e);for(const x of [t,te]){x.wrapS=x.wrapT=THREE.RepeatWrapping;x.anisotropy=8;}return {t,te};}
+  const t=ctex(c),te=ctex(e);for(const x of [t,te]){x.wrapS=x.wrapT=THREE.RepeatWrapping;x.anisotropy=8;}return {t,te,base,brick,lit:litP,win:{w:brick?winW*2:winW*2+4,h:brick?19:20}};}
 const FAC_TOWER=[facade('#22202a',false,.14,9),facade('#1c2230',false,.17,10),facade('#2a2622',false,.12,9),facade('#30343c',false,.15,10)];
 const FAC_BRICK=[facade('#7a3a28',true,.25,6),facade('#8a5a3a',true,.22,6),facade('#5a4440',true,.3,6),facade('#9a8a70',true,.2,5),facade('#4e5660',true,.25,6),facade('#6a2e22',true,.28,6)];
 
@@ -460,6 +463,10 @@ function mergeInto(group){
 // блики: фары (SpotLight) освещают дорогу, но на байкерах/байках их вклад ослаблен (define SPOTK)
 THREE.ShaderChunk.lights_fragment_begin=THREE.ShaderChunk.lights_fragment_begin.replace('getSpotLightInfo( spotLight, geometryPosition, directLight );','getSpotLightInfo( spotLight, geometryPosition, directLight );\n\t\t#ifdef SPOTK\n\t\tdirectLight.color *= SPOTK;\n\t\t#endif').replace('getPointLightInfo( pointLight, geometryPosition, directLight );','getPointLightInfo( pointLight, geometryPosition, directLight );\n\t\t#ifdef SPOTK\n\t\tdirectLight.color *= .45;\n\t\t#endif');
 function dimSpots(root,k='0.12'){root.traverse(o=>{if(!o.isMesh)return;for(const m of Array.isArray(o.material)?o.material:[o.material]){if(!m||m.defines&&m.defines.SPOTK)continue;m.defines=Object.assign({},m.defines||{},{SPOTK:k});m.needsUpdate=true;}});}
+// ступень 2 (gfx/materials2.js): грязь и царапины привязаны к кузову
+let GFX2=null;
+function markBike2(b){if(!GFX2)return;const rz=b.lean.rotation.z,rx=b.lean.rotation.x;b.lean.rotation.z=b.lean.rotation.x=0;GFX2.vehicle(b.lean,[b.body],b.wheels,.78);b.lean.rotation.z=rz;b.lean.rotation.x=rx;}
+function markCar2(c){if(!GFX2||!c.g)return;GFX2.vehicle(c.root,[c.g],c.wheels,.85);}
 const VCM={chrome:new THREE.MeshStandardMaterial({vertexColors:true,metalness:.8,roughness:.3}),matte:new THREE.MeshStandardMaterial({vertexColors:true,metalness:.1,roughness:.72}),
   glass:new THREE.MeshStandardMaterial({vertexColors:true,metalness:.3,roughness:.08,transparent:true,opacity:.45})};
 const IMGD=new Map();function imgData(tex){if(!tex||!tex.image)return null;if(IMGD.has(tex.image))return IMGD.get(tex.image);let d=null;try{const im=tex.image,w=Math.min(256,im.width||im.videoWidth||0),h=Math.min(256,im.height||0);
@@ -1267,7 +1274,7 @@ function setBody(b,key){
   b.nativeFork038=bindNativeFork038(b.body.getObjectByName('FrontFork:original-surfaces'));updateNativeFork038(b);
   b.hg.position.set(0,r.hl[0],r.hl[1]+.1);
   b.tailMount=b.body.getObjectByName('BikeFrame:tail-socket');b.tailMount.add(b.tg);b.tg.position.fromArray(b.tailMount.userData.lens);
-  b.rv.position.set(0,-.060,.021);b.modelKey=key;}
+  b.rv.position.set(0,-.060,.021);b.modelKey=key;markBike2(b);}
 let bikeSeed=0;
 function makeBike(o){
   let st=o.style||'chopper';if(st==='sidecar')st='bagger';const R=Object.assign({},o.rider||riderOpts());R.helmet='none';
@@ -1349,6 +1356,7 @@ function dnClock(){const h=DN.u*24;return String(Math.floor(h)).padStart(2,'0')+
 // Дождь сам начинается и кончается (сухо 2–4 мин, дождь 1–2,5 мин), O — включить/выключить. Капли — один LineSegments с шейдером вокруг камеры,
 // асфальт намокает (ниже roughness, темнее, лужи по шуму), брызги из-под задних колёс — одни Points. В #bench всегда сухо.
 const WX={on:false,rain:0,wet:0,t:rnd(120,240),spray:0};
+const WETM=[];// мокрые дорожные материалы, их же дополняет ступень 2
 const WXU={value:0}; // общая «мокрота» для материалов асфальта
 function wetify(m){const prev=m.onBeforeCompile;m.onBeforeCompile=(sh,r)=>{if(prev)prev(sh,r);sh.uniforms.uWet=WXU;
   sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWP;').replace('#include <project_vertex>','#include <project_vertex>\nvWP=(modelMatrix*vec4(transformed,1.)).xyz;');
@@ -1356,7 +1364,7 @@ function wetify(m){const prev=m.onBeforeCompile;m.onBeforeCompile=(sh,r)=>{if(pr
     .replace('#include <map_fragment>','#include <map_fragment>\nfloat pud=uWet>.001?smoothstep(.6,.7,wn(vWP.xz*.08)*.72+wn(vWP.xz*.37)*.28)*smoothstep(.35,.9,uWet):0.;diffuseColor.rgb*=mix(1.,mix(.68,.5,pud),uWet);')
     .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,mix(.34,.05,pud),uWet);')
     .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\nnormal=normalize(mix(normal,normalize(vNormal),pud*uWet));');};
-  m.customProgramCacheKey=()=>'wet'+(prev?'+':'');m.needsUpdate=true;}
+  m.customProgramCacheKey=()=>'wet'+(prev?'+':'');m.needsUpdate=true;WETM.push(m);}
 const RAIN=(()=>{const N=3200,pos=new Float32Array(N*6),end=new Float32Array(N*2),id=new Float32Array(N*2);
   for(let i=0;i<N;i++){const x=Math.random()*44,y=Math.random()*26,z=Math.random()*44,r=Math.random();for(let k=0;k<2;k++){pos.set([x,y,z],i*6+k*3);end[i*2+k]=k;id[i*2+k]=r;}}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('aEnd',new THREE.BufferAttribute(end,1));g.setAttribute('aId',new THREE.BufferAttribute(id,1));
@@ -1629,7 +1637,7 @@ function carModel(c){if(!CARTPL)return;const t=CARTPL[c.seed%CARTPL.length];c.ro
   c.closeAxles=null;detailCarAxles(c,!c.parked);
   if(c.parked&&c.farAxles)for(const w of c.wheels)c.g.remove(w);
   c.art=null;if(!c.parked&&t.art){c.art=t.art.clone(true);c.g.add(c.art);}
-  for(const s of c.sprites){s.position.z=Math.sign(s.position.z)*(t.L+.12);s.position.y=.85;}if(c.police)policeLivery(c);}
+  for(const s of c.sprites){s.position.z=Math.sign(s.position.z)*(t.L+.12);s.position.y=.85;}if(c.police)policeLivery(c);markCar2(c);}
 let carSeed=0;
 const LOT_CARS=[],PARKED_BODIES=[];const PARKED=new THREE.Group();scene.add(PARKED);
 function makeCar(type,col,lights){const c=makeCar0(type,col,lights);c.seed=carSeed++;c.parked=!lights;if(c.parked){scene.remove(c.root);PARKED.add(c.root);PARKED_BODIES.push(c);}CARLIST.push(c);
@@ -1771,7 +1779,7 @@ const ground=RACE?groundStrip(-700,700):groundStrip(-700,RIV.z0);if(!RACE)ground
 const rects=new Map();
 function addRect(x0,x1,z0,z1,kind='wall'){const r=[x0,x1,z0,z1,kind];
   for(let x=Math.round(x0/P);x<=Math.round(x1/P);x++)for(let z=Math.round(z0/P);z<=Math.round(z1/P);z++){
-    const k=x+','+z;if(!rects.has(k))rects.set(k,[]);rects.get(k).push(r);}}
+    const k=x+','+z;if(!rects.has(k))rects.set(k,[]);rects.get(k).push(r);}return r;}
 function blocked(x,z,m=.6,nw){if(RACE)return raceBlocked(x,z,m);if(!onWorld(x,z))return true;if(!nw&&inRiver(x,z,m))return true;const ix=Math.round(x/P),iz=Math.round(z/P);
   // Радиус около края квартала может пересекать и соседнюю ячейку.
   for(let i=Math.min(ix,Math.round((x-m)/P));i<=Math.max(ix,Math.round((x+m)/P));i++)
@@ -1886,7 +1894,8 @@ function facadeWeather(m){
   };m.customProgramCacheKey=()=>'city26-weather';return m;}
 const FACM=new Map();function facMat(f){if(!FACM.has(f))FACM.set(f,facadeWeather(facNorm(new THREE.MeshStandardMaterial({map:f.t,emissiveMap:f.te,emissive:0xffffff,emissiveIntensity:1.25,color:0xd8d2d8,roughness:.85}),f)));return FACM.get(f);}
 
-function building(x,z,w,d,h,fac,roofProps){h=Math.max(4,Math.round(h/4)*4);
+const BLD=[];// дома для деталей ступени 1
+function building(x,z,w,d,h,fac,roofProps){h=Math.max(4,Math.round(h/4)*4);BLD.push({x,z,w,d,h,dist:LOTD,tower:FAC_TOWER.includes(fac),shop:null});
   const m=LOTD==='vult'?facMatD(fac):facMat(fac),geo=new THREE.BoxGeometry(w,h,d),uv=geo.attributes.uv,ou=rint(4)*.25,ov=rint(8)*.125;
   const done=new Set();for(const gr of geo.groups){if(gr.materialIndex===2||gr.materialIndex===3)continue;const fw=gr.materialIndex<2?d:w;for(let i=gr.start;i<gr.start+gr.count;i++){const vi=geo.index.getX(i);if(done.has(vi))continue;done.add(vi);uv.setXY(vi,uv.getX(vi)*fw/16+ou,uv.getY(vi)*h/32+ov);}}
   const b=new THREE.Mesh(geo,[m,m,topMat,topMat,m,m]);b.position.set(x,h/2+.3,z);b.castShadow=b.receiveShadow=true;STATIC.add(b);if(LOTD==='vult')graffiti(x,z,w,d);box(STATIC,w+.5,.45,d+.5,x,h+.3+.05,z,topMat);box(STATIC,w+.25,.9,d+.25,x,h+.3+.45,z,topMat);
@@ -1944,7 +1953,7 @@ function lot(cx,cz,ox,oz,size,centre){
     return;}
   if(size<20&&r<.36){ // shop / warehouse
     const w=size-rnd(1,3),d=size-rnd(1,3),h=8;building(x,z,w,d,h,pick(FAC_BRICK),false);
-    const f=faceOf(ox,oz);signOn(x,z,w,d,f,h-1.4,pick(SIGNS),pick(SCOLS),Math.min(w-1,8));
+    const f=faceOf(ox,oz);BLD[BLD.length-1].shop=f;signOn(x,z,w,d,f,h-1.4,pick(SIGNS),pick(SCOLS),Math.min(w-1,8));
     const door=new THREE.Mesh(new THREE.PlaneGeometry(4.5,3.4),mat(0x3a3a42,.5,.5));const o=.06;
     if(f==='px'){door.position.set(x+w/2+o,2,z);door.rotation.y=Math.PI/2;}else if(f==='nx'){door.position.set(x-w/2-o,2,z);door.rotation.y=-Math.PI/2;}else if(f==='pz'){door.position.set(x,2,z+d/2+o);}else{door.position.set(x,2,z-d/2-o);door.rotation.y=Math.PI;}
     STATIC.add(door);storefront(f,x,z,w,d);{const nx=f==='px'?1:f==='nx'?-1:0,nz=f==='pz'?1:f==='nz'?-1:0,fx=x+nx*(w/2+1.6),fz=z+nz*(d/2+1.6);for(const t of [-3.6,3.6])kAt('planter',fx+(nz?t:0),fz+(nx?t:0),0,.75,.5);
@@ -2241,6 +2250,8 @@ function flattenStatic(G=STATIC){G.updateMatrixWorld(true);const buckets=new Map
     const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setAttribute('normal',new THREE.BufferAttribute(nor,3));geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));if(col)geo.setAttribute('color',new THREE.BufferAttribute(col,3));geo.computeBoundingSphere();
     const me=new THREE.Mesh(geo,m);me.castShadow=b.cast;me.receiveShadow=true;G.add(me);});}
 flattenStatic();
+/* ===== ступень 1: детали города (gfx/city1.js), включается цифрой 1 ===== */
+const GFX1=(()=>{if(RACE)return null;try{const t0=performance.now(),g=buildCity1({THREE,BLD,P,blocked,addRect,inRiver,districtOf});scene.add(g.group);g.ms=performance.now()-t0;onStage(n=>g.setOn(n>=1));return g;}catch(e){console.warn('ступень 1 не собралась',e);return null;}})();
 // ---- real textures from the pack ----
 ltex('red_bricks_04_nor',t=>{if(!t)return;const tt=t.clone();tt.repeat.set(8,16);tt.needsUpdate=true;for(const [m,b] of FACNM)if(b){m.normalMap=tt;m.normalScale.set(.55,.55);m.needsUpdate=true;}});
 ltex('concrete_wall_008_nor',t=>{if(!t)return;const tt=t.clone();tt.repeat.set(5,10);tt.needsUpdate=true;for(const [m,b] of FACNM)if(!b){m.normalMap=tt;m.normalScale.set(.4,.4);m.needsUpdate=true;}});
@@ -4742,6 +4753,7 @@ addEventListener('keydown',e=>{if(!started){if(e.code==='Enter'||e.code==='Space
   if(e.code==='KeyX'&&WR.on&&WR.ph==='foot'&&!WR.inAir&&T>(WR.streetCd||0)){
     const q=streetActorNear(activeActor());if(q){WR.streetCd=T+.6;if(q.kind==='ped')streetReaction(q.obj,'impact');else signalStreet(q);}}
   if(e.code==='KeyF')cycleForm();if(e.code==='KeyC')cycleCamera();if(e.code==='KeyQ'){resetOrbit(true);clearGameMark();ORBIT.follow=0;WR.renderYaw=null;if(WR.on&&!DRIVE.car)WR.camYaw=WR.walkFacing??player.h;e.preventDefault();}
+  if(/^Digit[0-6]$/.test(e.code)&&!e.ctrlKey&&!e.metaKey&&!e.altKey){setStage(+e.code.slice(5),toast);}
   if(e.code==='F3'){e.preventDefault();const d=$('dbg');d.style.display=d.style.display==='none'?'block':'none';}
   if(e.code==='KeyO'&&!BENCH){setRain(!WX.on);toast(WX.on?'Дождь':'Без дождя');}
   if(e.code==='KeyN'){DN.u=(DN.u+1/12)%1;toast('Время: '+dnClock());}
@@ -4913,7 +4925,7 @@ if(RACE){$('heatRow').style.display='none';$('bRace').textContent='Старт г
   document.querySelector('#intro p').textContent='Проведи колонну по ночной трассе до финиша. По двум полосам в твою сторону едут попутные машины, по двум встречным летит встречка. Перестраивай колонну (F), чтобы никто не влетел в машину. Сзади будут догонять Black Vultures, отстреливайся (R). Награда идёт в уважение клуба.';
   if(MOUNTAIN){
     $('bRace').textContent='Ночной серпантин';$('bRace').classList.remove('main');$('bMountain').textContent='Старт на перевале';$('bMountain').classList.add('main');
-    document.querySelector('#intro h1 span').textContent='0.38 · горный перевал';
+    document.querySelector('#intro h1 span').textContent='0.41 · горный перевал';
     document.querySelector('#intro p').textContent='Отдельная лесная трасса: подъёмы, повороты, гребни и обочины, по которым можно проехать. Отдельный длинный маршрут. В городе есть свой западный перевал между Литейным и Даунтауном.';
     DN.u=.37;
   }}
@@ -5580,7 +5592,7 @@ function frameStep(){const wallDt=clock.getDelta(),dt=Math.min(wallDt,.05);T+=dt
     const next=DRAW.densityHold<=-2?Math.max(.75,PR-.25):DRAW.densityHold>=3?Math.min(PR+.25,limit):PR;
     if(Math.abs(next-PR)>.01){PR=next;DRAW.densityHold=0;renderer.setPixelRatio(PR);resize();}}
   drawScene(cabinView,dt);
-  dbgN++;dbgT+=wallDt;if(dbgT>.5){const d=$('dbg');if(d.style.display!=='none'){const I=renderer.info;d.textContent='FPS '+(dbgN/dbgT).toFixed(0)+'  pixelRatio '+PR.toFixed(2)+'\ndraw calls '+I.render.calls+'  треугольников '+(I.render.triangles/1000).toFixed(0)+' тыс.\nтекстур '+I.memory.textures+'  геометрий '+I.memory.geometries+'\nвремя суток '+dnClock()+'  дождь '+WX.rain.toFixed(2)+'  мокро '+WX.wet.toFixed(2)+'\nполиция: шум '+POL.heat.toFixed(0)+'  звёзд '+POL.lvl+'  байков '+POL.g.units.length+' · служебный '+(traffic.some(t=>t.kind==='policeBike'&&t.mode==='service')?'готов':'—');window.DBG={fps:dbgN/dbgT,calls:I.render.calls,tris:I.render.triangles,tex:I.memory.textures,geo:I.memory.geometries};}dbgN=0;dbgT=0;}
+  dbgN++;dbgT+=wallDt;if(dbgT>.5){const d=$('dbg');if(d.style.display!=='none'){const I=renderer.info;d.textContent='FPS '+(dbgN/dbgT).toFixed(0)+'  pixelRatio '+PR.toFixed(2)+'\ndraw calls '+I.render.calls+'  треугольников '+(I.render.triangles/1000).toFixed(0)+' тыс.\nтекстур '+I.memory.textures+'  геометрий '+I.memory.geometries+'\nвремя суток '+dnClock()+'  дождь '+WX.rain.toFixed(2)+'  мокро '+WX.wet.toFixed(2)+'\nполиция: шум '+POL.heat.toFixed(0)+'  звёзд '+POL.lvl+'  байков '+POL.g.units.length+' · служебный '+(traffic.some(t=>t.kind==='policeBike'&&t.mode==='service')?'готов':'—')+'\n'+stageLine();window.DBG={fps:dbgN/dbgT,calls:I.render.calls,tris:I.render.triangles,tex:I.memory.textures,geo:I.memory.geometries};}dbgN=0;dbgT=0;}
   /* --- hud --- */
   if(toastT>0){toastT-=dt;if(toastT<=0)toastEl.classList.remove('on');}
   hurtA=Math.max(0,hurtA-dt*1.4);
@@ -5611,7 +5623,14 @@ function frameStep(){const wallDt=clock.getDelta(),dt=Math.min(wallDt,.05);T+=dt
       $('navTxt').textContent=(Math.abs(a)>2.4?'Развернись':Math.abs(a)<.3?'Прямо':a>0?'Налево':'Направо')+(nt!==mt?' · к мосту ':' · ')+Math.round(dd)+' м';}else nv.style.display='none';
     drawMap(T);}
 }
-window.__G={groveLow036,SKYLINE036,skylineOutside036,TREESPOTS,collectGameMarks,gameMarkAnchor,gameMarkValid,clubFollowing,convoyClear,CITY_PASS,cityPassGround,onCityPass,spawnRaceCar,raceTrafficPose,rTraffic,renderStatus:()=>({lost:DRAW.lost,post:DRAW.post,mirror:DRAW.mirror,last:DRAW.last,errors:DRAW.errorCount,frames:DRAW.frames}),shotState,nudgeParked,streetReaction,cameraRead:()=>({mode:camMode,yaw:ORBIT.yaw,pitch:ORBIT.pitch,drag:ORBIT.moving,target:ORBIT.target,aim:ORBIT.markOn,follow:ORBIT.follow}),DRIVE,activeActor,ownBike,ownBikeChoice,rosterLook,carFootprint,driveCar,groundY,footVertical,routeToClub,rescueOwnBike,PEDS,trafficTarget:loanTrafficTarget,updArms,updRide,updLegs,poseRider,WR,startWreck,startDismount,wrInteract,updWreck,syncBike,stepFallenBike,hullDepth,DN,WX,setRain,POL,addHeat,raidStart:()=>raidStart(),DIST,setMission:n=>{mission=makeMission(n);},get mission(){return mission},groups,enemies,dentCar,BIKES,club,scene,camera,renderer,composer,traffic,PARKED,STATIC,get player(){return player;},CARLIST,vehicleHP,takeBike,tryVehicleAction,fallEnemy,tickDefeatedEnemy,cabinDriver,buildCockpit,track:TR,mode:MOUNTAIN?'mountain':RACE?'race':BENCH?'bench':'city'};
+/* ===== ступень 2: фото-материалы, окна с глубиной, износ, грязь (gfx/materials2.js), цифра 2 ===== */
+try{const fc=[];for(const [f,m] of FACM)fc.push({m,vult:false,...f});for(const [f,m] of FACMD)fc.push({m,vult:true,...f});
+  const dash=scene.getObjectByName('City:lane-dashes');
+  GFX2=buildMaterials2({THREE,ltex,facades:fc.map(x=>({m:x.m,vult:x.vult,base:x.base,brick:x.brick,lit:x.lit,win:x.win})),roads:WETM.map(m=>({m,city:m===GROUNDM&&!RACE})),
+    side:sideMat,lot:mat(0x23222a,.9,0),dashes:dash?[dash.material]:[],shopGlass:GFX1?.mats?.glass,buildings:RACE?[]:BLD,scene,moon,winK:()=>DN.win});
+  for(const b of BIKES)markBike2(b);for(const c of CARLIST)markCar2(c);onStage(n=>GFX2.setOn(n>=2));
+}catch(e){console.warn('ступень 2 не собралась',e);GFX2=null;}
+window.__G={GFX,GFX1,get GFX2(){return GFX2;},setStage,blockedAt:(x,z)=>blocked(x,z,.05),groveLow036,SKYLINE036,skylineOutside036,TREESPOTS,collectGameMarks,gameMarkAnchor,gameMarkValid,clubFollowing,convoyClear,CITY_PASS,cityPassGround,onCityPass,spawnRaceCar,raceTrafficPose,rTraffic,renderStatus:()=>({lost:DRAW.lost,post:DRAW.post,mirror:DRAW.mirror,last:DRAW.last,errors:DRAW.errorCount,frames:DRAW.frames}),shotState,nudgeParked,streetReaction,cameraRead:()=>({mode:camMode,yaw:ORBIT.yaw,pitch:ORBIT.pitch,drag:ORBIT.moving,target:ORBIT.target,aim:ORBIT.markOn,follow:ORBIT.follow}),DRIVE,activeActor,ownBike,ownBikeChoice,rosterLook,carFootprint,driveCar,groundY,footVertical,routeToClub,rescueOwnBike,PEDS,trafficTarget:loanTrafficTarget,updArms,updRide,updLegs,poseRider,WR,startWreck,startDismount,wrInteract,updWreck,syncBike,stepFallenBike,hullDepth,DN,WX,setRain,POL,addHeat,raidStart:()=>raidStart(),DIST,setMission:n=>{mission=makeMission(n);},get mission(){return mission},groups,enemies,dentCar,BIKES,club,scene,camera,renderer,composer,traffic,PARKED,STATIC,get player(){return player;},CARLIST,vehicleHP,takeBike,tryVehicleAction,fallEnemy,tickDefeatedEnemy,cabinDriver,buildCockpit,track:TR,mode:MOUNTAIN?'mountain':RACE?'race':BENCH?'bench':'city'};
 frame();
 }
 </script>
