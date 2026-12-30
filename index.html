@@ -218,6 +218,8 @@ import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
 import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {GFX,onStage,setStage,stageLine} from './gfx/stage.js';
+import {buildCity1} from './gfx/city1.js';
 const THREE=Object.assign({},T,{GLTFLoader,SkeletonUtils,EffectComposer,RenderPass,ShaderPass,UnrealBloomPass});
 THREE.ColorManagement.enabled=false; // keep r128 colour behaviour for this step
 // height fog: denser near the ground, cleaner up high
@@ -1771,7 +1773,7 @@ const ground=RACE?groundStrip(-700,700):groundStrip(-700,RIV.z0);if(!RACE)ground
 const rects=new Map();
 function addRect(x0,x1,z0,z1,kind='wall'){const r=[x0,x1,z0,z1,kind];
   for(let x=Math.round(x0/P);x<=Math.round(x1/P);x++)for(let z=Math.round(z0/P);z<=Math.round(z1/P);z++){
-    const k=x+','+z;if(!rects.has(k))rects.set(k,[]);rects.get(k).push(r);}}
+    const k=x+','+z;if(!rects.has(k))rects.set(k,[]);rects.get(k).push(r);}return r;}
 function blocked(x,z,m=.6,nw){if(RACE)return raceBlocked(x,z,m);if(!onWorld(x,z))return true;if(!nw&&inRiver(x,z,m))return true;const ix=Math.round(x/P),iz=Math.round(z/P);
   // Радиус около края квартала может пересекать и соседнюю ячейку.
   for(let i=Math.min(ix,Math.round((x-m)/P));i<=Math.max(ix,Math.round((x+m)/P));i++)
@@ -1886,7 +1888,8 @@ function facadeWeather(m){
   };m.customProgramCacheKey=()=>'city26-weather';return m;}
 const FACM=new Map();function facMat(f){if(!FACM.has(f))FACM.set(f,facadeWeather(facNorm(new THREE.MeshStandardMaterial({map:f.t,emissiveMap:f.te,emissive:0xffffff,emissiveIntensity:1.25,color:0xd8d2d8,roughness:.85}),f)));return FACM.get(f);}
 
-function building(x,z,w,d,h,fac,roofProps){h=Math.max(4,Math.round(h/4)*4);
+const BLD=[];// дома для деталей ступени 1
+function building(x,z,w,d,h,fac,roofProps){h=Math.max(4,Math.round(h/4)*4);BLD.push({x,z,w,d,h,dist:LOTD,tower:FAC_TOWER.includes(fac),shop:null});
   const m=LOTD==='vult'?facMatD(fac):facMat(fac),geo=new THREE.BoxGeometry(w,h,d),uv=geo.attributes.uv,ou=rint(4)*.25,ov=rint(8)*.125;
   const done=new Set();for(const gr of geo.groups){if(gr.materialIndex===2||gr.materialIndex===3)continue;const fw=gr.materialIndex<2?d:w;for(let i=gr.start;i<gr.start+gr.count;i++){const vi=geo.index.getX(i);if(done.has(vi))continue;done.add(vi);uv.setXY(vi,uv.getX(vi)*fw/16+ou,uv.getY(vi)*h/32+ov);}}
   const b=new THREE.Mesh(geo,[m,m,topMat,topMat,m,m]);b.position.set(x,h/2+.3,z);b.castShadow=b.receiveShadow=true;STATIC.add(b);if(LOTD==='vult')graffiti(x,z,w,d);box(STATIC,w+.5,.45,d+.5,x,h+.3+.05,z,topMat);box(STATIC,w+.25,.9,d+.25,x,h+.3+.45,z,topMat);
@@ -1944,7 +1947,7 @@ function lot(cx,cz,ox,oz,size,centre){
     return;}
   if(size<20&&r<.36){ // shop / warehouse
     const w=size-rnd(1,3),d=size-rnd(1,3),h=8;building(x,z,w,d,h,pick(FAC_BRICK),false);
-    const f=faceOf(ox,oz);signOn(x,z,w,d,f,h-1.4,pick(SIGNS),pick(SCOLS),Math.min(w-1,8));
+    const f=faceOf(ox,oz);BLD[BLD.length-1].shop=f;signOn(x,z,w,d,f,h-1.4,pick(SIGNS),pick(SCOLS),Math.min(w-1,8));
     const door=new THREE.Mesh(new THREE.PlaneGeometry(4.5,3.4),mat(0x3a3a42,.5,.5));const o=.06;
     if(f==='px'){door.position.set(x+w/2+o,2,z);door.rotation.y=Math.PI/2;}else if(f==='nx'){door.position.set(x-w/2-o,2,z);door.rotation.y=-Math.PI/2;}else if(f==='pz'){door.position.set(x,2,z+d/2+o);}else{door.position.set(x,2,z-d/2-o);door.rotation.y=Math.PI;}
     STATIC.add(door);storefront(f,x,z,w,d);{const nx=f==='px'?1:f==='nx'?-1:0,nz=f==='pz'?1:f==='nz'?-1:0,fx=x+nx*(w/2+1.6),fz=z+nz*(d/2+1.6);for(const t of [-3.6,3.6])kAt('planter',fx+(nz?t:0),fz+(nx?t:0),0,.75,.5);
@@ -2241,6 +2244,8 @@ function flattenStatic(G=STATIC){G.updateMatrixWorld(true);const buckets=new Map
     const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setAttribute('normal',new THREE.BufferAttribute(nor,3));geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));if(col)geo.setAttribute('color',new THREE.BufferAttribute(col,3));geo.computeBoundingSphere();
     const me=new THREE.Mesh(geo,m);me.castShadow=b.cast;me.receiveShadow=true;G.add(me);});}
 flattenStatic();
+/* ===== ступень 1: детали города (gfx/city1.js), включается цифрой 1 ===== */
+const GFX1=(()=>{if(RACE)return null;try{const t0=performance.now(),g=buildCity1({THREE,BLD,P,blocked,addRect,inRiver,districtOf});scene.add(g.group);g.ms=performance.now()-t0;onStage(n=>g.setOn(n>=1));return g;}catch(e){console.warn('ступень 1 не собралась',e);return null;}})();
 // ---- real textures from the pack ----
 ltex('red_bricks_04_nor',t=>{if(!t)return;const tt=t.clone();tt.repeat.set(8,16);tt.needsUpdate=true;for(const [m,b] of FACNM)if(b){m.normalMap=tt;m.normalScale.set(.55,.55);m.needsUpdate=true;}});
 ltex('concrete_wall_008_nor',t=>{if(!t)return;const tt=t.clone();tt.repeat.set(5,10);tt.needsUpdate=true;for(const [m,b] of FACNM)if(!b){m.normalMap=tt;m.normalScale.set(.4,.4);m.needsUpdate=true;}});
@@ -4742,6 +4747,7 @@ addEventListener('keydown',e=>{if(!started){if(e.code==='Enter'||e.code==='Space
   if(e.code==='KeyX'&&WR.on&&WR.ph==='foot'&&!WR.inAir&&T>(WR.streetCd||0)){
     const q=streetActorNear(activeActor());if(q){WR.streetCd=T+.6;if(q.kind==='ped')streetReaction(q.obj,'impact');else signalStreet(q);}}
   if(e.code==='KeyF')cycleForm();if(e.code==='KeyC')cycleCamera();if(e.code==='KeyQ'){resetOrbit(true);clearGameMark();ORBIT.follow=0;WR.renderYaw=null;if(WR.on&&!DRIVE.car)WR.camYaw=WR.walkFacing??player.h;e.preventDefault();}
+  if(/^Digit[0-6]$/.test(e.code)&&!e.ctrlKey&&!e.metaKey&&!e.altKey){setStage(+e.code.slice(5),toast);}
   if(e.code==='F3'){e.preventDefault();const d=$('dbg');d.style.display=d.style.display==='none'?'block':'none';}
   if(e.code==='KeyO'&&!BENCH){setRain(!WX.on);toast(WX.on?'Дождь':'Без дождя');}
   if(e.code==='KeyN'){DN.u=(DN.u+1/12)%1;toast('Время: '+dnClock());}
@@ -5580,7 +5586,7 @@ function frameStep(){const wallDt=clock.getDelta(),dt=Math.min(wallDt,.05);T+=dt
     const next=DRAW.densityHold<=-2?Math.max(.75,PR-.25):DRAW.densityHold>=3?Math.min(PR+.25,limit):PR;
     if(Math.abs(next-PR)>.01){PR=next;DRAW.densityHold=0;renderer.setPixelRatio(PR);resize();}}
   drawScene(cabinView,dt);
-  dbgN++;dbgT+=wallDt;if(dbgT>.5){const d=$('dbg');if(d.style.display!=='none'){const I=renderer.info;d.textContent='FPS '+(dbgN/dbgT).toFixed(0)+'  pixelRatio '+PR.toFixed(2)+'\ndraw calls '+I.render.calls+'  треугольников '+(I.render.triangles/1000).toFixed(0)+' тыс.\nтекстур '+I.memory.textures+'  геометрий '+I.memory.geometries+'\nвремя суток '+dnClock()+'  дождь '+WX.rain.toFixed(2)+'  мокро '+WX.wet.toFixed(2)+'\nполиция: шум '+POL.heat.toFixed(0)+'  звёзд '+POL.lvl+'  байков '+POL.g.units.length+' · служебный '+(traffic.some(t=>t.kind==='policeBike'&&t.mode==='service')?'готов':'—');window.DBG={fps:dbgN/dbgT,calls:I.render.calls,tris:I.render.triangles,tex:I.memory.textures,geo:I.memory.geometries};}dbgN=0;dbgT=0;}
+  dbgN++;dbgT+=wallDt;if(dbgT>.5){const d=$('dbg');if(d.style.display!=='none'){const I=renderer.info;d.textContent='FPS '+(dbgN/dbgT).toFixed(0)+'  pixelRatio '+PR.toFixed(2)+'\ndraw calls '+I.render.calls+'  треугольников '+(I.render.triangles/1000).toFixed(0)+' тыс.\nтекстур '+I.memory.textures+'  геометрий '+I.memory.geometries+'\nвремя суток '+dnClock()+'  дождь '+WX.rain.toFixed(2)+'  мокро '+WX.wet.toFixed(2)+'\nполиция: шум '+POL.heat.toFixed(0)+'  звёзд '+POL.lvl+'  байков '+POL.g.units.length+' · служебный '+(traffic.some(t=>t.kind==='policeBike'&&t.mode==='service')?'готов':'—')+'\n'+stageLine();window.DBG={fps:dbgN/dbgT,calls:I.render.calls,tris:I.render.triangles,tex:I.memory.textures,geo:I.memory.geometries};}dbgN=0;dbgT=0;}
   /* --- hud --- */
   if(toastT>0){toastT-=dt;if(toastT<=0)toastEl.classList.remove('on');}
   hurtA=Math.max(0,hurtA-dt*1.4);
@@ -5611,7 +5617,7 @@ function frameStep(){const wallDt=clock.getDelta(),dt=Math.min(wallDt,.05);T+=dt
       $('navTxt').textContent=(Math.abs(a)>2.4?'Развернись':Math.abs(a)<.3?'Прямо':a>0?'Налево':'Направо')+(nt!==mt?' · к мосту ':' · ')+Math.round(dd)+' м';}else nv.style.display='none';
     drawMap(T);}
 }
-window.__G={groveLow036,SKYLINE036,skylineOutside036,TREESPOTS,collectGameMarks,gameMarkAnchor,gameMarkValid,clubFollowing,convoyClear,CITY_PASS,cityPassGround,onCityPass,spawnRaceCar,raceTrafficPose,rTraffic,renderStatus:()=>({lost:DRAW.lost,post:DRAW.post,mirror:DRAW.mirror,last:DRAW.last,errors:DRAW.errorCount,frames:DRAW.frames}),shotState,nudgeParked,streetReaction,cameraRead:()=>({mode:camMode,yaw:ORBIT.yaw,pitch:ORBIT.pitch,drag:ORBIT.moving,target:ORBIT.target,aim:ORBIT.markOn,follow:ORBIT.follow}),DRIVE,activeActor,ownBike,ownBikeChoice,rosterLook,carFootprint,driveCar,groundY,footVertical,routeToClub,rescueOwnBike,PEDS,trafficTarget:loanTrafficTarget,updArms,updRide,updLegs,poseRider,WR,startWreck,startDismount,wrInteract,updWreck,syncBike,stepFallenBike,hullDepth,DN,WX,setRain,POL,addHeat,raidStart:()=>raidStart(),DIST,setMission:n=>{mission=makeMission(n);},get mission(){return mission},groups,enemies,dentCar,BIKES,club,scene,camera,renderer,composer,traffic,PARKED,STATIC,get player(){return player;},CARLIST,vehicleHP,takeBike,tryVehicleAction,fallEnemy,tickDefeatedEnemy,cabinDriver,buildCockpit,track:TR,mode:MOUNTAIN?'mountain':RACE?'race':BENCH?'bench':'city'};
+window.__G={GFX,GFX1,setStage,blockedAt:(x,z)=>blocked(x,z,.05),groveLow036,SKYLINE036,skylineOutside036,TREESPOTS,collectGameMarks,gameMarkAnchor,gameMarkValid,clubFollowing,convoyClear,CITY_PASS,cityPassGround,onCityPass,spawnRaceCar,raceTrafficPose,rTraffic,renderStatus:()=>({lost:DRAW.lost,post:DRAW.post,mirror:DRAW.mirror,last:DRAW.last,errors:DRAW.errorCount,frames:DRAW.frames}),shotState,nudgeParked,streetReaction,cameraRead:()=>({mode:camMode,yaw:ORBIT.yaw,pitch:ORBIT.pitch,drag:ORBIT.moving,target:ORBIT.target,aim:ORBIT.markOn,follow:ORBIT.follow}),DRIVE,activeActor,ownBike,ownBikeChoice,rosterLook,carFootprint,driveCar,groundY,footVertical,routeToClub,rescueOwnBike,PEDS,trafficTarget:loanTrafficTarget,updArms,updRide,updLegs,poseRider,WR,startWreck,startDismount,wrInteract,updWreck,syncBike,stepFallenBike,hullDepth,DN,WX,setRain,POL,addHeat,raidStart:()=>raidStart(),DIST,setMission:n=>{mission=makeMission(n);},get mission(){return mission},groups,enemies,dentCar,BIKES,club,scene,camera,renderer,composer,traffic,PARKED,STATIC,get player(){return player;},CARLIST,vehicleHP,takeBike,tryVehicleAction,fallEnemy,tickDefeatedEnemy,cabinDriver,buildCockpit,track:TR,mode:MOUNTAIN?'mountain':RACE?'race':BENCH?'bench':'city'};
 frame();
 }
 </script>
