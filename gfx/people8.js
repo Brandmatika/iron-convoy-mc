@@ -38,29 +38,37 @@ export function buildPeople8({THREE,wind}){
     S.ref.getWorldQuaternion(_q).invert();for(let i=0;i<3;i++){_a.fromArray(S.n[i].x).applyQuaternion(_q);for(const u of S.u)u.value[i].copy(_a);}}
   /* --- татуировки: один атлас на всех, рисунок по длине руки и вокруг неё --- */
   const cv=document.createElement('canvas');cv.width=512;cv.height=1024;const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,512,1024);g.strokeStyle=g.fillStyle='#0c1418';g.lineCap='round';g.lineJoin='round';
-  for(let r=0;r<4;r++){g.save();g.translate(0,r*256);g.beginPath();g.rect(0,0,512,256);g.clip();
-    const flame=(x,y,s)=>{g.beginPath();for(let k=0;k<5;k++){const X=x+k*s;g.moveTo(X,y);g.bezierCurveTo(X-s*.5,y-s,X+s*.7,y-s*1.4,X+s*.1,y-s*(2.2+k%2*.8));g.bezierCurveTo(X+s*1.1,y-s*1.2,X+s*.9,y-s*.5,X+s,y);}g.fill();};
-    const rose=(x,y,s)=>{g.lineWidth=5;for(let k=0;k<7;k++){g.beginPath();g.arc(x+Math.cos(k*2.4)*s*k*.09,y+Math.sin(k*2.4)*s*k*.09,s*(.18+k*.11),k,k+3.6);g.stroke();}};
-    const wheel=(x,y,s)=>{g.lineWidth=9;g.beginPath();g.arc(x,y,s,0,7);g.stroke();g.lineWidth=4;for(let k=0;k<12;k++){g.beginPath();g.moveTo(x,y);g.lineTo(x+Math.cos(k*.524)*s,y+Math.sin(k*.524)*s);g.stroke();}};
-    const wing=(x,y,s,d)=>{for(let k=0;k<6;k++){g.lineWidth=11-k;g.beginPath();g.moveTo(x,y+k*s*.1);g.quadraticCurveTo(x+d*s*.6,y-s*.5+k*s*.16,x+d*s*(1.25-k*.13),y-s*.25+k*s*.2);g.stroke();}};
-    g.lineWidth=14;if(r===0){flame(30,215,34);flame(250,60,-0+26);wheel(390,160,62);g.fillRect(0,232,512,10);}
-    if(r===1){rose(110,120,95);rose(330,150,75);g.lineWidth=7;for(let k=0;k<9;k++){g.beginPath();g.moveTo(190+k*36,40);g.quadraticCurveTo(210+k*36,120,180+k*36,236);g.stroke();}}
-    if(r===2){wing(256,150,170,1);wing(256,150,170,-1);wheel(256,140,46);g.font='900 44px Impact,Arial Black,sans-serif';g.textAlign='center';g.fillText('CONVOY',256,240);}
-    if(r===3){for(let k=0;k<5;k++){g.fillRect(0,16+k*52,512,k%2?8:20);g.beginPath();for(let x=0;x<=512;x+=32)g.lineTo(x,44+k*52+(x/32%2?14:0));g.lineWidth=5;g.stroke();}}
-    g.restore();}
+  /* четыре рукава: тень точками, крупный рисунок, мелкий узор между ними, у запястья глухая лента */
+  {let sd=5;const R=()=>(sd=sd*16807%2147483647)/2147483647;const shade=(x,y,r,k)=>{const q=g.createRadialGradient(x,y,r*.15,x,y,r);q.addColorStop(0,'rgba(12,20,24,'+k+')');q.addColorStop(1,'rgba(12,20,24,0)');g.fillStyle=q;g.beginPath();g.arc(x,y,r,0,7);g.fill();};
+  const rose=(x,y,s)=>{shade(x,y,s*1.5,.65);g.fillStyle='#fff';g.strokeStyle='#0c1418';for(let l=4;l>=1;l--){const n=4+l,r=s*l*.25;for(let k=0;k<n;k++){const a=k/n*6.283+l*.7;g.lineWidth=3.2;g.beginPath();g.ellipse(x+Math.cos(a)*r*.62,y+Math.sin(a)*r*.62,r*.55,r*.42,a,0,7);g.fill();g.stroke();g.save();g.clip();shade(x+Math.cos(a)*r*.2,y+Math.sin(a)*r*.2,r*.75,.8);g.restore();}}shade(x,y,s*.25,1);for(const a of [.5,2.3,4.4]){const X=x+Math.cos(a)*s*1.25,Y=y+Math.sin(a)*s*1.25;g.beginPath();g.moveTo(X,Y);g.quadraticCurveTo(X+Math.cos(a+.8)*s*.5,Y+Math.sin(a+.8)*s*.5,X+Math.cos(a)*s*.8,Y+Math.sin(a)*s*.8);g.quadraticCurveTo(X+Math.cos(a-.8)*s*.5,Y+Math.sin(a-.8)*s*.5,X,Y);g.fillStyle='#26343a';g.fill();g.stroke();}};
+  const wheel=(x,y,s)=>{shade(x,y,s*1.5,.6);g.fillStyle='#fff';g.beginPath();g.arc(x,y,s,0,7);g.fill();g.strokeStyle='#0c1418';g.lineWidth=s*.24;g.beginPath();g.arc(x,y,s*.86,0,7);g.stroke();g.lineWidth=3;for(let k=0;k<18;k++){g.beginPath();g.moveTo(x+Math.cos(k*.349)*s*.2,y+Math.sin(k*.349)*s*.2);g.lineTo(x+Math.cos(k*.349+.2)*s*.75,y+Math.sin(k*.349+.2)*s*.75);g.stroke();}shade(x,y,s*.35,1);};
+  const flame=(x,y,s,up)=>{g.fillStyle='#0c1418';for(let k=0;k<4;k++){const X=x+k*s*.8,h=s*(1.5+R()*1.3)*up;g.beginPath();g.moveTo(X-s*.6,y);g.bezierCurveTo(X-s*.8,y-h*.5,X+s*.3,y-h*.6,X-s*.05,y-h);g.bezierCurveTo(X+s*.7,y-h*.7,X+s*.1,y-h*.35,X+s*.7,y);g.fill();}};
+  const wing=(x,y,s,d)=>{for(let l=0;l<3;l++)for(let k=0;k<7;k++){const a=-.9+k*.2+l*.12,L=s*(1-l*.27);g.fillStyle=l%2?'#fff':'#3a4a50';g.strokeStyle='#0c1418';g.lineWidth=3;g.beginPath();g.ellipse(x+d*Math.cos(a)*L*.55,y+Math.sin(a)*L*.55,L*.5,s*.075,d>0?a:-a+3.1416,0,7);g.fill();g.stroke();}};
+  const skullT=(x,y,s)=>{shade(x,y,s*1.7,.75);g.fillStyle='#fff';g.strokeStyle='#0c1418';g.lineWidth=4;g.beginPath();g.arc(x,y,s,2.6,6.8);g.lineTo(x+s*.45,y+s*1.1);g.lineTo(x-s*.45,y+s*1.1);g.closePath();g.fill();g.stroke();g.fillStyle='#0c1418';for(const d of [-1,1]){g.beginPath();g.ellipse(x+d*s*.38,y+s*.1,s*.27,s*.30,d*.3,0,7);g.fill();}g.beginPath();g.moveTo(x,y+s*.35);g.lineTo(x-s*.12,y+s*.62);g.lineTo(x+s*.12,y+s*.62);g.fill();for(let k=-2;k<3;k++)g.fillRect(x+k*s*.16-1.5,y+s*.78,3,s*.32);};
+  for(let r=0;r<4;r++){g.save();g.translate(0,r*256);g.beginPath();g.rect(0,0,512,256);g.clip();for(let k=0;k<26;k++)shade(R()*512,R()*256,28+R()*50,.42);
+    g.strokeStyle='#22323a';g.lineWidth=3;for(let k=0;k<34;k++){const x=R()*512,y=R()*256,s=8+R()*16;g.beginPath();for(let a=0;a<9;a+=.4)g.lineTo(x+Math.cos(a)*s*a*.11,y+Math.sin(a)*s*a*.11);g.stroke();}
+    if(r===0){skullT(120,100,48);wheel(370,110,58);flame(210,256,30,1);rose(250,70,40);}else if(r===1){rose(110,90,62);rose(370,140,66);rose(240,190,44);wing(250,60,90,1);}else if(r===2){wing(256,110,150,1);wing(256,110,150,-1);wheel(256,115,44);rose(60,190,42);rose(450,190,42);}else{wheel(120,120,70);skullT(360,95,50);flame(20,256,26,1);flame(300,256,28,1);}
+    g.fillStyle='#0c1418';g.fillRect(0,0,512,14);for(let x=0;x<512;x+=26){g.beginPath();g.moveTo(x,14);g.lineTo(x+13,30);g.lineTo(x+26,14);g.fill();}g.restore();}}
   const INK=new THREE.CanvasTexture(cv);INK.wrapS=THREE.RepeatWrapping;INK.anisotropy=4;
   /* --- тело и одежда: комплекция, лицо, кожа, складки --- */
-  function skin(mat,L,hair){const U={uH8:{value:new THREE.Color(hair).multiplyScalar(.55)},uB8:{value:L.build},uF8:{value:new THREE.Vector4(L.age,L.stubble,L.ink,L.inkSeed)},uI8:{value:INK}},old=mat.onBeforeCompile,ck=mat.customProgramCacheKey();
+  function skin(mat,L,hair){const U={uH8:{value:L.under===undefined?new THREE.Color(hair).multiplyScalar(.55):new THREE.Color(hair).convertSRGBToLinear().multiplyScalar(.75)},uB8:{value:L.build},uF8:{value:new THREE.Vector4(L.age,L.stubble,L.ink,L.inkSeed)},uI8:{value:INK},uX8:{value:new THREE.Vector4(L.paint??1,L.under??0,L.red??.5,L.mark??0)},uT8:{value:new THREE.Color(L.tone??0xffffff)}},old=mat.onBeforeCompile,ck=mat.customProgramCacheKey();
     mat.onBeforeCompile=sh=>{old(sh);Object.assign(sh.uniforms,U);
       sh.vertexShader='uniform float uB8;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
 {float y=position.y,fr=smoothstep(-.06,.09,position.z),b=exp(-pow((y-1.12)/.14,2.)),c=exp(-pow((y-1.36)/.13,2.)),lim=smoothstep(.2,.3,abs(position.x));
  float d=max(uB8,0.)*(b*.074*fr+c*.016*fr+.010*smoothstep(1.02,.6,y)*(1.-smoothstep(.5,.25,y)))+min(uB8,0.)*(b*.030+c*.014)*fr;
  d*=mix(1.,.35,lim);d+=lim*uB8*.007*step(1.3,y);transformed+=vec3(normal.x,normal.y*.25,normal.z)*d;}`);
-      sh.fragmentShader='uniform vec4 uF8;uniform vec3 uH8;uniform sampler2D uI8;\n'+sh.fragmentShader.replace('#include <roughnessmap_fragment>',`
+      sh.fragmentShader='uniform vec4 uF8,uX8;uniform vec3 uH8,uT8;uniform sampler2D uI8;\n'+sh.fragmentShader.replace('#include <roughnessmap_fragment>',`
 #if defined( USE_COLOR_ALPHA )
 if(vColor.a<.5){vec3 q=vOP;float ax=abs(q.x);
+ // кожа: спокойнее цвет, пятна, поры, обветренные нос и скулы
+ float lm=dot(diffuseColor.rgb,vec3(.3,.59,.11));diffuseColor.rgb=mix(vec3(lm),diffuseColor.rgb,.80)*uT8;float mt=vn3(q*vec3(38.))*.6+vn3(q*120.)*.4;diffuseColor.rgb*=.90+.18*mt;diffuseColor.rgb*=1.-.10*step(.72,vn3(q*760.))*step(1.5,q.y);
+ float rd=(exp(-pow(ax/.017,2.)-pow((q.y-1.660)/.016,2.))+.7*exp(-pow((ax-.047)/.02,2.)-pow((q.y-1.662)/.016,2.)))*smoothstep(.05,.08,q.z)*uX8.z;diffuseColor.rgb*=mix(vec3(1.),vec3(1.12,.80,.76),clamp(rd,0.,1.));
+ float sk=exp(-pow((ax-.032)/.020,2.)-pow((q.y-1.683)/.009,2.))*smoothstep(.05,.08,q.z);diffuseColor.rgb*=1.-sk*(.12+.25*uF8.x);
+ if(uX8.w>.5&&q.z>.05){float sc=smoothstep(.0016,.0004,abs((q.x-.046)-(q.y-1.69)*.32))*smoothstep(.034,.028,abs(q.y-1.69));diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.25,1.02,1.0)+.03,sc);}
  // корни волос: под прядями не лысина
- float hl=1.672+.082*smoothstep(-.07,.08,q.z)-.016*smoothstep(.025,.071,ax)+.004*sin(q.x*240.);diffuseColor.rgb=mix(diffuseColor.rgb,uH8*(.8+.5*vn3(q*vec3(420.,60.,120.))),smoothstep(hl,hl+.012,q.y)*step(1.5,q.y)*.9);
+ float hl=1.672+.082*smoothstep(-.07,.08,q.z)-.016*smoothstep(.025,.071,ax)+.004*sin(q.x*240.);diffuseColor.rgb=mix(diffuseColor.rgb,uH8*(.8+.5*vn3(q*vec3(420.,60.,120.))),smoothstep(hl,hl+.012,q.y)*step(1.5,q.y)*.9*uX8.x);
+ // подшёрсток бороды: под прядями тёмная кожа
+ {float tp=1.634+.050*smoothstep(.035,.078,ax);float bm=smoothstep(tp+.006,tp-.006,q.y)*smoothstep(1.545,1.565,q.y)*smoothstep(-.035,-.015,q.z)*(1.-step(ax,.026)*smoothstep(1.610,1.614,q.y)*(1.-smoothstep(1.636,1.640,q.y)));bm=max(bm,step(ax,.034)*smoothstep(1.638,1.641,q.y)*smoothstep(1.655,1.651,q.y)*step(.05,q.z));diffuseColor.rgb=mix(diffuseColor.rgb,uH8*(.55+.6*vn3(q*vec3(500.,90.,200.))),bm*uX8.y);}
  // щетина: низ лица и шея, морщины: лоб, углы глаз, складки у рта
  float face=smoothstep(.02,.055,q.z)*step(1.5,q.y)*step(ax,.12);
  float low=smoothstep(1.672,1.645,q.y)*smoothstep(1.54,1.575,q.y)*(1.-smoothstep(.0,.012,.020-ax)*smoothstep(1.612,1.618,q.y)*(1.-smoothstep(1.634,1.640,q.y)));
@@ -72,7 +80,9 @@ if(vColor.a<.5){vec3 q=vOP;float ax=abs(q.x);
  diffuseColor.r*=1.+face*.06*smoothstep(.03,.0,abs(q.y-1.665))*step(ax,.06);
  // рисунок на руке
  float arm=smoothstep(.30,.33,ax)*(1.-smoothstep(.60,.63,ax));if(uF8.z>.01&&arm>0.){float a=atan(q.y-1.444,q.z)/6.2832+.5;vec2 uv=vec2(a*2.+step(0.,q.x)*.37,(3.-mod(uF8.w+step(0.,q.x),4.)+clamp((ax-.30)/.33,.02,.98))*.25);
-  float ink=1.-texture2D(uI8,uv).r;diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.16,.24,.27),ink*arm*uF8.z);}}
+  float ink=1.-texture2D(uI8,uv).r;diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.16,.24,.27),ink*arm*uF8.z);}
+ // татуировка на шее
+ if(uF8.z>.94&&q.y>1.50&&q.y<1.575&&q.z<.02){float a=atan(q.x,q.z)*1.3;float k=1.-texture2D(uI8,vec2(a,(q.y-1.50)/.075*.25)).r;diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.18,.24,.27),k*.7);}}
 #endif
 #include <roughnessmap_fragment>`).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
 #if defined( USE_COLOR_ALPHA )
@@ -80,7 +90,7 @@ if(vColor.a>.5){// складки: локоть, колено, низ живот
  vec3 q=vOP;float ax=abs(q.x),far=clamp(length(fwidth(q))*60.,0.,1.);float el=exp(-pow((ax-.42)/.07,2.))*step(1.3,q.y),kn=exp(-pow((q.y-.50)/.09,2.))+.7*exp(-pow((q.y-.92)/.05,2.)),wa=exp(-pow((q.y-1.13)/.06,2.))*step(ax,.24);
  float w=clamp(el+kn+wa+.18,0.,1.);float n=vn3(vec3(q.x*(16.+30.*el),q.y*(kn>.1?46.:22.),q.z*18.)+3.)*2.-1.;float hgt=n*w*.0065*(1.-far);
  vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);float dt=dot(sx,r1);vec3 gr=sign(dt)*(dFdx(hgt)*r1+dFdy(hgt)*r2);normal=normalize(abs(dt)*normal-gr);}
-#endif`);};mat.customProgramCacheKey=()=>ck+'|p8';mat.needsUpdate=true;}
+#endif`);};mat.customProgramCacheKey=()=>ck+'|p8v';mat.needsUpdate=true;}
   /* --- бандана: ткань по форме головы, узел и два хвоста сзади --- */
   const kM=new Map();let kG=null;
   function kerchief(body,region,hex){if(!kG){const P=body.attributes.position,N=body.attributes.normal,I=body.index,ids=new Map(),pos=[],ix=[],sw=[],rim=(z)=>1.700+.043*Math.max(0,Math.min(1,(z+.09)/.19));
@@ -88,7 +98,7 @@ if(vColor.a>.5){// складки: локоть, колено, низ живот
       const zb=Math.min(...pos.filter((_,i)=>i%3===2)),b=pos.length/3,kn=new THREE.SphereGeometry(.017,8,6);kn.scale(1.3,.9,.9);kn.translate(0,1.700,zb-.008);const kp=kn.attributes.position;for(let i=0;i<kp.count;i++){pos.push(kp.getX(i),kp.getY(i),kp.getZ(i));sw.push(0);}for(let i=0;i<kn.index.count;i++)ix.push(b+kn.index.getX(i));
       for(const s of [-1,1]){const o=pos.length/3;for(let r=0;r<=6;r++){const u=r/6,w=.011+.012*Math.sin(u*2.4);for(const e of [-1,1]){pos.push(s*(.006+u*.034)+e*w,1.698-u*.135,zb-.012-u*.012+Math.sin(u*7+s)*.005);sw.push(u);}}for(let r=0;r<6;r++){const a=o+r*2;ix.push(a,a+1,a+2,a+1,a+3,a+2);}}
       kG=new THREE.BufferGeometry();kG.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));kG.setAttribute('aSw',new THREE.Float32BufferAttribute(sw,1));kG.setIndex(ix);kG.computeVertexNormals();}
-    const m=new THREE.MeshStandardMaterial({color:hex,roughness:.92,metalness:0,side:THREE.DoubleSide,envMapIntensity:.3});m.onBeforeCompile=sh=>{sh.vertexShader='varying vec3 vK8;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvK8=position;');
+    const m=new THREE.MeshStandardMaterial({color:new THREE.Color(hex).convertSRGBToLinear(),roughness:.92,metalness:0,side:THREE.DoubleSide,envMapIntensity:.3});m.onBeforeCompile=sh=>{sh.vertexShader='varying vec3 vK8;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvK8=position;');
       sh.fragmentShader='varying vec3 vK8;\n'+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
 {vec2 c=vec2(atan(vK8.x,vK8.z)*4.5,vK8.y*46.),f=fract(c)-.5;float r=length(f),fd=1.-clamp(length(fwidth(c))*1.6,0.,1.);float p=smoothstep(.05,.02,abs(r-.30+.05*sin(atan(f.y,f.x)*6.)))+smoothstep(.10,.07,r);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.62),clamp(p,0.,1.)*.75*fd);}`);};
     const u=sway(m);m.customProgramCacheKey=()=>'kerchief8';return {mesh:new THREE.Mesh(kG,m),u};}

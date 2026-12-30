@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Iron Convoy MC 0.53</title>
+<title>Iron Convoy MC 0.54</title>
 <meta name="claude:search" content="Браузерная 3D-игра про мотоклуб: игрок ведёт колонну чопперов, бэггеров и круизеров по ночному городу, собирает байкеров-одиночек, держит строй и отстреливается от враждебного клуба Black Vultures. Есть трафик, сбиваемые фонари, бонусы, задания, погони и сохранение в гараже клубхауса. Похоже на аркадный байкерский экшен в духе GTA.">
 <link rel="stylesheet" href="gfx/ui9.css">
 </head>
@@ -71,6 +71,8 @@ import {buildFx8} from './gfx/fx8.js';
 import {makeUi9,GUNS} from './gfx/ui9.js';
 import {buildArms9,pellets} from './gfx/arms9.js';
 import {makeFoot8} from './gfx/foot8.js';
+import {buildWear8} from './gfx/wear8.js';
+import {buildFace8,face8,FACES} from './gfx/face8.js';
 import {buildPeople8,look8,hearPanic,pedMind} from './gfx/people8.js';
 import {masterOut,buildTyres8} from './gfx/sound8.js';
 import {buildTrees8} from './gfx/trees8.js';
@@ -272,22 +274,23 @@ function signTex(text,color){const key=text+color;if(signCache[key])return signC
   g.lineWidth=6;g.strokeStyle=color;g.shadowColor=color;g.shadowBlur=18;rrect(g,10,10,492,120,16);g.stroke();
   g.font='700 '+(text.length>12?50:text.length>8?62:80)+'px Oswald, Arial Narrow, Arial, sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#fff';g.shadowBlur=24;g.fillText(text,256,74);g.fillStyle=color;g.shadowBlur=8;g.fillText(text,256,74);
   return signCache[key]=ctex(c);}
+const PATCHF='"Sofia XC","Arial Narrow",Impact,sans-serif';
 function rocker(g,text,cx,cy,r,top,col){
-  const a0=top?Math.PI*1.17:Math.PI*.17,a1=top?Math.PI*1.83:Math.PI*.83;
-  g.lineWidth=50;g.strokeStyle='#f3e6c8';g.beginPath();g.arc(cx,cy,r,a0,a1);g.stroke();
-  g.lineWidth=42;g.strokeStyle='#121014';g.beginPath();g.arc(cx,cy,r,a0+.02,a1-.02);g.stroke();
-  g.fillStyle=col;g.font='700 '+(text.length>11?22:28)+'px Oswald, Arial Narrow, Arial, sans-serif';g.textAlign='center';g.textBaseline='middle';
-  const span=Math.PI*.6,n=text.length;
-  for(let k=0;k<n;k++){const a=top?(1.5*Math.PI-span/2+span*(k+.5)/n):(.5*Math.PI+span/2-span*(k+.5)/n);
-    g.save();g.translate(cx+r*Math.cos(a),cy+r*Math.sin(a));g.rotate(top?a+Math.PI/2:a-Math.PI/2);g.fillText(text[k],0,1);g.restore();}}
-function emblem(g,cx,cy,col){g.save();g.translate(cx,cy);g.fillStyle=col;
-  for(const s of [-1,1])for(let k=0;k<4;k++){g.beginPath();g.moveTo(s*22,-8+k*7);g.quadraticCurveTo(s*(46+k*4),-22+k*9,s*(70-k*8),-4+k*10);g.lineTo(s*22,k*7);g.closePath();g.globalAlpha=1-k*.18;g.fill();}
-  g.globalAlpha=1;g.fillStyle='#121014';g.beginPath();g.arc(0,0,26,0,7);g.fill();
-  g.lineWidth=4;g.strokeStyle='#f3e6c8';g.beginPath();g.arc(0,0,24,0,7);g.stroke();
-  g.strokeStyle=col;g.lineWidth=2;for(let k=0;k<8;k++){g.beginPath();g.moveTo(0,0);g.lineTo(24*Math.cos(k*.785),24*Math.sin(k*.785));g.stroke();}
-  g.fillStyle=col;g.beginPath();g.arc(0,0,7,0,7);g.fill();
-  g.fillStyle='#f3e6c8';g.font='700 16px Oswald, Arial, sans-serif';g.textAlign='center';g.fillText('MC',44,40);g.restore();}
-function patchTex(top,bottom,col){const [c,g]=cv(256,300);if(top){rocker(g,top,128,150,104,true,col);emblem(g,128,150,col);}rocker(g,bottom,128,150,104,false,col);return ctex(c);}
+  const a0=top?Math.PI*1.235:Math.PI*.235,a1=top?Math.PI*1.765:Math.PI*.765;g.lineCap='butt';
+  for(const [w,c,d] of [[50,'#e9e2d2',0],[43,'#17151a',.02],[41,col,.027],[36,'#121014',.042]]){g.lineWidth=w;g.strokeStyle=c;g.beginPath();g.arc(cx,cy,r,a0+d,a1-d);g.stroke();}
+  g.fillStyle='#e9e2d2';g.textAlign='center';g.textBaseline='middle';const L=[...text],f=text.length>11?33:37;g.font='900 '+f+'px '+PATCHF;const sx=text.length>11?.94:1.12,w=L.map(q=>g.measureText(q).width*sx+(q===' '?0:3)),full=w.reduce((x,y)=>x+y,0),span=Math.min(Math.PI*.475,full/r),k=span*r/full;let u=-span/2;
+  L.forEach((q,i)=>{const da=w[i]*k/r,m=u+da/2;u+=da;const a=top?1.5*Math.PI+m:.5*Math.PI-m;g.save();g.translate(cx+r*Math.cos(a),cy+r*Math.sin(a));g.rotate(top?a+Math.PI/2:a-Math.PI/2);g.scale(sx*k,1);g.fillText(q,0,2);g.restore();});}
+function emblem(g,cx,cy,col){g.save();g.translate(cx,cy);g.scale(1.14,1.14);
+  // крылатое колесо: свой знак клуба
+  for(const s of [-1,1]){g.beginPath();g.moveTo(s*14,-26);g.quadraticCurveTo(s*52,-40,s*84,-20);g.quadraticCurveTo(s*76,-10,s*80,2);g.quadraticCurveTo(s*66,6,s*64,18);g.quadraticCurveTo(s*48,18,s*44,30);g.quadraticCurveTo(s*26,28,s*14,24);g.closePath();g.fillStyle='#e9e2d2';g.fill();g.save();g.clip();g.fillStyle=col;for(let k=0;k<5;k++){g.beginPath();g.moveTo(s*10,-20+k*10);g.quadraticCurveTo(s*(50-k*3),-31+k*11,s*(80-k*9),-14+k*9);g.lineTo(s*(76-k*9),-8+k*9);g.quadraticCurveTo(s*(48-k*3),-23+k*11,s*10,-13+k*10);g.fill();}g.restore();}
+  for(const [r,c] of [[37,'#e9e2d2'],[34,'#121014'],[28,'#e9e2d2'],[25,'#17151a']]){g.fillStyle=c;g.beginPath();g.arc(0,0,r,0,7);g.fill();}
+  g.strokeStyle=col;g.lineWidth=3;for(let k=0;k<10;k++){const a=k*.6283;g.beginPath();g.moveTo(Math.cos(a)*8,Math.sin(a)*8);g.lineTo(Math.cos(a+.22)*25,Math.sin(a+.22)*25);g.stroke();}
+  g.fillStyle=col;g.beginPath();g.arc(0,0,9,0,7);g.fill();g.fillStyle='#e9e2d2';g.beginPath();g.arc(0,0,4,0,7);g.fill();
+  g.fillStyle='#e9e2d2';g.fillRect(66,20,32,23);g.fillStyle='#121014';g.fillRect(69,23,26,17);g.fillStyle='#e9e2d2';g.textAlign='center';g.textBaseline='middle';g.font='900 15px '+PATCHF;g.fillText('MC',82,32.5);g.restore();}
+function patchTex(top,bottom,col){const [c,g]=cv(768,900),t=ctex(c);t.anisotropy=8;
+  const draw=()=>{g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,768,900);g.setTransform(3,0,0,3,0,0);if(top){rocker(g,top,128,183,152,true,col);emblem(g,128,150,col);}rocker(g,bottom,128,117,152,false,col);
+    g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='source-atop';g.lineWidth=1.4;for(let k=-900;k<768;k+=4){g.strokeStyle=k%8?'rgba(0,0,0,.13)':'rgba(255,255,255,.07)';g.beginPath();g.moveTo(k,900);g.lineTo(k+900,0);g.stroke();}g.globalCompositeOperation='source-over';t.needsUpdate=true;};
+  draw();try{document.fonts?.load?.('900 40px "Sofia XC"').then(draw);}catch(e){}return t;}
 const PATCH_FULL=patchTex('IRON CONVOY','NOMADS','#ff7a1a'),PATCH_PROS=patchTex(null,'PROSPECT','#ff7a1a'),PATCH_ENEMY=patchTex('BLACK VULTURES','SOUTH SIDE','#e0263a');
 function labelSprite(title,sub,color,scale){
   const [c,g]=cv(512,170);g.fillStyle='rgba(12,8,16,.72)';rrect(g,10,10,492,150,22);g.fill();
@@ -392,7 +395,7 @@ function buildRider(R,Pz,patchMat){
   if(R.beard)box(g,.2,.17,.12,0,hy-.14,hz+.08,mat(R.beardCol,.9,0));
   mergeInto(g);g.traverse(o=>{if(o.isMesh)o.castShadow=true;});return {g,patch};}
 /* ===== rider characters ===== */
-const CHR={ready:false};let PEOPLE8=null;
+const CHR={ready:false};let PEOPLE8=null,WEAR8=null,FACE8=null;
 const V3=()=>new THREE.Vector3();
 function initChars(bodyG,animG,hairs,skinLight){
   const sc=bodyG.scene;sc.updateMatrixWorld(true);
@@ -414,7 +417,7 @@ function initChars(bodyG,animG,hairs,skinLight){
   const drive=animG.animations.find(a=>a.name==='Driving_Loop');
   const probe=THREE.SkeletonUtils.clone(sc);const mx=new THREE.AnimationMixer(probe);mx.clipAction(drive).play();mx.update(.5);probe.updateMatrixWorld(true);
   let pel;probe.traverse(o=>{if(o.isBone&&o.name==='pelvis')pel=o;});
-  Object.assign(CHR,{sc,region,bodyGeo:geo,anims:animG.animations,hp:head.getWorldPosition(V3()),backZ,chestY,hairT,drive,pelvis:pel.getWorldPosition(V3()),skinLight,ready:true});try{PEOPLE8=buildPeople8({THREE});}catch(e){console.warn('персонажи',e);}MREADY.then(()=>wrClips());
+  Object.assign(CHR,{sc,region,bodyGeo:geo,anims:animG.animations,hp:head.getWorldPosition(V3()),backZ,chestY,hairT,drive,pelvis:pel.getWorldPosition(V3()),skinLight,ready:true});try{PEOPLE8=buildPeople8({THREE});FACE8=buildFace8({THREE,CHR,sway:PEOPLE8.sway});WEAR8=buildWear8({THREE,CHR,FAB,WIND});}catch(e){console.warn('персонажи',e);}MREADY.then(()=>wrClips());
 }
 const TEXL=new THREE.TextureLoader(),TX={};
 const VISUAL_BASE='https://raw.githubusercontent.com/Brandmatika/iron-convoy-mc/1965f3abd00a39e00097a672c10b0bd3f439bcd4/';
@@ -503,11 +506,11 @@ function bootGeometry(sk){
   // Поперечные замкнутые сечения: [высота, полуширина, пятка, носок, вес голени, светлота].
   const rings=[[-.018,.060,-.157,.134,0,.065],[-.010,.070,-.168,.150,0,.065],[.011,.071,-.169,.151,0,.085],
     [.020,.068,-.166,.148,0,.16],[.046,.063,-.164,.139,0,.145],[.066,.061,-.162,.099,0,.135],
-    [.091,.059,-.159,.032,0,.13],[.123,.061,-.158,.014,.15,.118],[.170,.065,-.156,.010,.72,.115],
-    [.198,.061,-.15,.002,1,.115],[.204,.050,-.138,-.010,1,.075]];
+    [.091,.059,-.159,.032,0,.13],[.115,.052,-.148,-.006,.15,.118],[.160,.046,-.138,-.016,.72,.115],
+    [.190,.044,-.134,-.02,1,.115],[.196,.036,-.125,-.028,1,.075]];
   for(const s of [-1,1]){const st=pos.length/3,p=s>0?0:2;
     for(const [y,x,z0,z1,m,u] of rings)for(let i=0;i<N;i++){const a=i/N*Math.PI*2,dx=Math.cos(a),dz=Math.sin(a),flat=v=>Math.sign(v)*Math.pow(Math.abs(v),.72);
-      pos.push(s*.133+x*flat(dx),y,(z0+z1)*.5+(z1-z0)*.5*flat(dz));const v=u*(.96+.08*Math.abs(dx));col.push(v,v*.93,v*.85);
+      pos.push(s*.133+x*flat(dx),y,(z0+z1)*.5+(z1-z0)*.5*flat(dz));const v=u*u*.9*(.96+.08*Math.abs(dx));col.push(v,v*.93,v*.85);
       j.push(ids[p],ids[p+1],0,0);w.push(1-m,m,0,0);}
     for(let r=0;r<rings.length-1;r++)for(let i=0;i<N;i++){const a=st+r*N+i,b=st+r*N+(i+1)%N,c=a+N,d=b+N;idx.push(a,c,b,b,c,d);}
     const to=st+(rings.length-1)*N;for(let i=1;i<N-1;i++)idx.push(st,st+i,st+i+1,to,to+i+1,to+i);}
@@ -572,7 +575,36 @@ let SHADES8=null;function shades8(){if(SHADES8)return SHADES8;const p=[],ix=[];
     const q=(A,B,C,D)=>{const k=p.length/3;p.push(...A,...B,...C,...D);ix.push(k,k+1,k+2,k+1,k+3,k+2,k,k+2,k+1,k+1,k+2,k+3);};
     q([s*.060,.012,-.011],[s*.060,.007,-.011],[s*.080,.010,-.105],[s*.080,.005,-.105]);if(s>0)q([-.006,.010,.002],[-.006,.006,.002],[.006,.010,.002],[.006,.006,.002]);}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(new Float32Array(p.length/3*2),2));g.setIndex(ix);g.computeVertexNormals();return SHADES8=g;}
+/* ===== 0.54 · персонаж из отдельных вещей (gfx/wear8.js, gfx/face8.js) ===== */
+function look8v(R){const n=(R.seed8??((R.jacket^R.hairCol^R.jeans)>>>3)%997)|0,f=face8(n,R),L=look8(n,R),o={...f,...(R.wear||{})};
+  if(R.hero)Object.assign(o,{face:0,beard:'full',hair:'slick',hat:'',glass:'square',build:0,ink:.92,inkSeed:1,age:.25,tan:.45},R.wear||{});
+  return {n,L,o};}
+function makeCharacter8(R,patchMat){
+  const c=THREE.SkeletonUtils.clone(CHR.sc);let body,brows;const B={},P8=PEOPLE8,F8=FACE8,{n:seed,L,o}=look8v(R),F=FACES[o.face];
+  c.traverse(q=>{if(q.isSkinnedMesh){if(q.material.name==='MI_Superhero_Male')body=q;else if(q.material.name==='MI_Hair_1')brows=q;q.castShadow=/Superhero/.test(q.material.name);q.frustumCulled=false;}if(q.isBone)B[q.name]=q;});
+  const arms=R.wear?.arms??(R.arms==='skin'?(seed%5===2&&!R.hero?'none':'short'):'long'),cut={arms,shorts:!!o.shorts,vest:true,open:o.open??(R.hero?false:seed%3!==1),collar:true,fold:R.vestKind==='denim',tuck:o.tuck??(R.hero?false:arms==='long'),chain:o.chain??(R.hero||seed%2===0),band:arms!=='long'&&(R.hero||seed%3===0)};
+  R={...R,tee:o.tee??R.tee,plaid:o.plaid??R.plaid,jacket:o.jacket??R.jacket,jeans:o.jeans??R.jeans};const N=CHR.region.length,col=new Float32Array(N*4),dk=new THREE.Color(0x111111).convertSRGBToLinear();if(R.gloves)for(let i=0;i<N;i++)if(CHR.region[i]===6){col[i*4]=dk.r;col[i*4+1]=dk.g;col[i*4+2]=dk.b;col[i*4+3]=.99;}
+  const g=body.geometry.clone();g.setAttribute('color',new THREE.BufferAttribute(col,4));F8.shape(g,F);{const RGN=CHR.region,J=[],ix=WEAR8.bodyIndex(cut);for(let i=0;i<ix.length;i+=3)if(!(RGN[ix[i]]===3&&RGN[ix[i+1]]===3&&RGN[ix[i+2]]===3))J.push(ix[i],ix[i+1],ix[i+2]);g.setIndex(J);}body.geometry=g;
+  const m=body.material.clone();m.vertexColors=true;m.roughness=.68;m.metalness=0;m.envMapIntensity=.45;if(R.light&&CHR.skinLight)m.map=CHR.skinLight;
+  m.onBeforeCompile=sh=>{sh.uniforms.uPlaid={value:dk};sh.uniforms.uFD=FAB.d;sh.uniforms.uFL=FAB.l;sh.uniforms.uFC=FAB.c;sh.vertexShader='varying vec3 vOP;varying vec3 vON;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvOP=position;vON=normal;');sh.fragmentShader=CLOTH_NOISE+sh.fragmentShader.replace('#include <color_fragment>',CLOTH_FRAG).replace('#include <roughnessmap_fragment>',CLOTH_ROUGH);};m.customProgramCacheKey=()=>'cloth3';body.material=m;
+  const hairCol=R.hairCol??0x2a1d14,beardCol=R.beardCol??hairCol,build=o.build??(F.cheek>.5?Math.max(.6,L.build):L.build),tone=new THREE.Color().lerpColors(new THREE.Color(1.06,1.04,1.02),new THREE.Color(.84,.76,.70),o.tan);
+  P8.skin(m,{...L,build,age:o.age??L.age,ink:arms==='long'?0:o.ink??(seed%4===3?0:.9),inkSeed:o.inkSeed??L.inkSeed,stubble:o.beard==='none'?.9:.55,paint:o.hair==='bald'?.28:1,under:['full','bush','long','short'].includes(o.beard)?.92:0,red:.3+.6*L.age,mark:seed%7===4?1:0,tone},o.beard==='none'||o.hair!=='bald'?hairCol:beardCol);
+  const enemy=patchMat&&patchMat.map===PATCH_ENEMY;
+  const fl=WEAR8.flair({name:R.nick||(R.hero?'МАКС':''),rank:R.rank||'',col:enemy?'#e0263a':'#ff7a1a',logo:enemy?'BV':'IC',seed});
+  const wm=WEAR8.cloth({tee:R.tee??0xd8d6d0,jacket:R.jacket,jeans:R.jeans,plaid:R.plaid,denim:R.vestKind==='denim',kind:R.shirtKind,arms,open:cut.open,flair:fl,back:patchMat?{get value(){return patchMat.map;}}:null},build);
+  const wear=new THREE.SkinnedMesh(WEAR8.geometry(cut),wm);wear.name='Wear8';wear.bind(body.skeleton,body.bindMatrix);wear.castShadow=true;wear.frustumCulled=false;body.parent.add(wear);
+  if(brows){const x=brows.material.clone();x.color.setHex(beardCol);brows.material=x;brows.geometry=brows.geometry.clone();F8.shape(brows.geometry,F,true);}
+  c.updateMatrixWorld(true);const head=q=>{c.add(q);c.updateMatrixWorld(true);B.Head.attach(q);},sw=[];let ref=null;
+  if(o.beard!=='none'){const b=F8.beard(o.beard,beardCol,seed+1,F);sw.push(b.u);head(ref=b.mesh);}
+  const hr=F8.hair(o.hair,hairCol,seed+1,F,F8.capRim[o.hat]);if(hr){sw.push(hr.u);head(hr.mesh);ref??=hr.mesh;}
+  if(o.hat==='kerchief'){const k=P8.kerchief(CHR.bodyGeo,CHR.region,o.kerchief||L.kerchief||[0x16181c,0x7a1512,0x22355c][seed%3]);sw.push(k.u);k.mesh.castShadow=true;head(k.mesh);ref??=k.mesh;}
+  const gr=F8.gear(o.hat==='kerchief'?'':o.hat,o.hatCol,o.glass);if(gr)head(gr);
+  const patch=patchMat?{get visible(){return wm.userData.uBo.value>.5;},set visible(v){wm.userData.uBo.value=v?1:0;}}:null;
+  const boots=bootGeometry(body.skeleton);if(boots){const shoes=new THREE.SkinnedMesh(boots,bootMaterial());shoes.bind(body.skeleton,body.bindMatrix);shoes.frustumCulled=false;body.parent.add(shoes);}
+  const mixer=new THREE.AnimationMixer(c);mixer.clipAction(CHR.drive).play();mixer.update(.5);const base=[];c.traverse(q=>{if(q.isBone)base.push([q,q.quaternion.clone(),q.position.clone()]);});
+  return {root:c,patch,B,shellMat:wm,base,sway8:sw.length?P8.chain(sw,ref,seed*1.7):null};}
 function makeCharacter(R,patchMat){
+  if(WEAR8&&FACE8&&!R.old8)try{return makeCharacter8(R,patchMat);}catch(e){console.warn('персонаж 0.54',e);}
   const c=THREE.SkeletonUtils.clone(CHR.sc);let body,brows;const B={};
   c.traverse(o=>{if(o.isSkinnedMesh){if(o.material.name==='MI_Superhero_Male')body=o;else if(o.material.name==='MI_Hair_1')brows=o;o.castShadow=true;o.frustumCulled=false;}if(o.isBone)B[o.name]=o;});
   const n=CHR.region.length,col=new Float32Array(n*4);
@@ -2963,12 +2995,18 @@ const CLUB_PROFILES=[
   null,
   ['buzzed',0x6e5046,true,0x695446,'leather','long',0x434b55,0x221c22,0x4b4658,0,0,1],
   ['parted',0x544c36,false,0x544c36,'plaid','long',0x53453f,0x2d393f,0x303328,1,0,0]];
+/* 0.54: у каждого брата свой образ, по референсам Максима */
+const WEARS=[{jeans:0x24364c,jacket:0x15110f,face:3,beard:'bush',hair:'crop',hat:'cap',glass:'',build:1,open:true,tee:0x151517},{jeans:0x1c2738,jacket:0x1a1b1f,face:1,beard:'full',hair:'bald',hat:'beanie',hatCol:0x101012,glass:'square',build:.6,open:true,tee:0xdad8d2,arms:'short',ink:.9},
+  {jeans:0x2f4a68,jacket:0x2b3f5c,face:0,beard:'goatee',hair:'long',hat:'kerchief',glass:'',build:0,tee:0x17171a,open:true},{jeans:0x15161a,jacket:0x17120f,face:2,beard:'stache',hair:'tail',hat:'',glass:'aviator',build:-.35,open:true,tee:0x7a1512,plaid:0x0c0c0e},
+  {jeans:0x3a5470,jacket:0x16140f,face:4,beard:'short',hair:'bald',hat:'',glass:'square',build:.25,open:false,tee:0xdad8d2,arms:'short',ink:.93},{jeans:0x16171b,jacket:0x2a1a11,face:5,beard:'full',hair:'long',hat:'',glass:'aviator',build:0,open:true,tee:0x1b1b1e},
+  {jeans:0x1f2c3e,jacket:0x15110f,face:1,beard:'long',hair:'bald',hat:'helmet',glass:'square',build:.6,tee:0x3a4046,plaid:0x101216},{jeans:0x2b4259,jacket:0x30465f,face:4,beard:'horseshoe',hair:'crop',hat:'',glass:'',build:0,open:true,tee:0x5c5e60,ink:.9},{jeans:0x15161a,jacket:0x15110f,face:5,beard:'short',hair:'long',hat:'kerchief',glass:'aviator',build:-.2,tee:0x18181b},
+  {jeans:0x25384e,jacket:0x17120f,face:0,beard:'full',hair:'long',hat:'',glass:'',build:.25,open:true,ink:.92,tee:0x141416,arms:'none'},{jeans:0x1b2433,jacket:0x1b1c20,face:3,beard:'long',hair:'bald',hat:'',glass:'aviator',build:1,open:true,tee:0x2a2c30},{jeans:0x17181c,jacket:0x15110f,face:2,beard:'horseshoe',hair:'slick',hat:'beanie',glass:'square',build:0,tee:0x4a2320,plaid:0x0e0e10}];
 function rosterLook(i){
-  if(i===LEGACY_MEMBER)return {...LEGACY_LOOK};
+  if(i===LEGACY_MEMBER)return {...LEGACY_LOOK,seed8:66,nick:NAMES[i],wear:WEARS[i]};
   const [hair,hairCol,beard,beardCol,shirtKind,arms,tee,jacket,jeans,bandana,shades,gloves]=CLUB_PROFILES[i];
   return {hair,hairCol,beard,beardCol,shirtKind,arms,tee,jacket,jeans,bandana,shades:!!shades,gloves:!!gloves,
     helmet:'none',helmetCol:0x121216,vestKind:i%3===1?'denim':'leather',skin:i%3===2?0x9f7259:0xb8896e,bulk:.97+(i%5)*.061,
-    light:i%4===0,plaid:tee,seed8:i*7+3};
+    light:i%4===0,plaid:tee,seed8:i*7+3,nick:NAMES[i],wear:WEARS[i]};
 }
 function makeUnit(i,style,rider,model){
   const b=makeBike({tank:TANKS[i],patch:null,style,rider:rosterLook(i),model:MODEL_DEFS[model]&&!MODEL_DEFS[model].only?model:undefined});
@@ -3059,7 +3097,7 @@ const POL_LV=[15,45,90],POL_N=[0,2,4,6],POL_MSG=['','Полиция заинте
 function polLevel(){return POL.heat>=POL_LV[2]?3:POL.heat>=POL_LV[1]?2:POL.heat>=POL_LV[0]?1:0;}
 function addHeat(v){if(RACE||BENCH||!started)return;POL.heat=Math.min(130,POL.heat+v);POL.quiet=0;}
 function isClubBike(b){return b===player||club.members.some(u=>u.b===b);}
-function policeRider(){const r=riderOpts();return Object.assign(r,{jacket:0x1d2638,vestKind:'leather',tee:0x1d2638,shirtKind:'tee',arms:'long',jeans:0x14171f,gloves:true,shades:true,bandana:0,plaid:undefined,beard:Math.random()<.3});}
+function policeRider(){const r=riderOpts();return Object.assign(r,{wear:{face:4,beard:Math.random()<.5?'stache':'none',hair:'crop',hat:'helmet',glass:'aviator',build:.25,open:false,tuck:true,chain:false,ink:0,tee:0x1c2a44,jacket:0x0c0d10,jeans:0x141a26},jacket:0x1d2638,vestKind:'leather',tee:0x1d2638,shirtKind:'tee',arms:'long',jeans:0x14171f,gloves:true,shades:true,bandana:0,plaid:undefined,beard:Math.random()<.3});}
 function newPolice(x,z,h){const b=makeBike({tank:0x0b0b0d,patch:null,style:'bagger',model:'police',rider:policeRider()});b.police=true;b.x=x;b.z=z;b.h=b.vh=h;b.speed=12;syncBike(b,0);
   const u={b,g:POL.g,hp:40,state:'chase',police:true,fireCd:rnd(1.5,3),side:(Math.random()<.5?-1:1)*rnd(3,6),back:rnd(2,9),lostT:0};b.enemyUnit=u;enemies.push(u);POL.g.units.push(u);return u;}
 function stationPoliceBike(){
@@ -5640,7 +5678,7 @@ try{GFX5=buildStorm5({THREE,scene,camera,renderer,lamps:()=>LAMPS,heads:HEADL,la
     flat:!RACE,oldRain:RAIN,final:()=>composer?.passes?.[2],groundY});
   onStage(n=>GFX5.setOn(n>=5));if(GFX.stage>=5&&!BENCH)WX.t=Math.min(WX.t,25);
 }catch(e){console.warn('ступень 5 не собралась',e);GFX5=null;}
-window.__G={K,ORBIT,GUN,pickGun,beltShow,gunNow,hud9,meleeHit,swingBat,SLOW,get UI9(){return UI9;},hearPanic,makeUnit,makeCharacter,rosterLook,riderOpts,get PEOPLE8(){return PEOPLE8;},get T(){return T;},foot8,foot8Pose,wrFootMove,wrFoot,footReload,footPunch,streetActorNear,get WRf(){return WR.f8;},trafficView,lanePosts,CITY8,PASS8,touch8,initAudio,updAudio,sfx,get audio(){return audio;},get FX8(){return FX8;},K,get CARS8K(){return CARS8K;},cabinDriver,openRoad,splashTick:dt=>updWeather(dt),GRIP,puddleAt,ride7,drive,steerTo,get RIDE7(){return RIDE7;},get NAT6(){return NAT6;},setRain,WX,get GFX5(){return GFX5;},get GFX4(){return GFX4;},stepPlayerDrive,leaderFrame,trailPush,resetTrail,DYN,get GFX3(){return GFX3;},setBody,MODELS,GFX,GFX1,get GFX2(){return GFX2;},setStage,blockedAt:(x,z)=>blocked(x,z,.05),groveLow036,SKYLINE036,skylineOutside036,TREESPOTS,collectGameMarks,gameMarkAnchor,gameMarkValid,clubFollowing,convoyClear,CITY_PASS,cityPassGround,onCityPass,spawnRaceCar,raceTrafficPose,rTraffic,renderStatus:()=>({lost:DRAW.lost,post:DRAW.post,mirror:DRAW.mirror,last:DRAW.last,errors:DRAW.errorCount,frames:DRAW.frames}),shotState,nudgeParked,streetReaction,cameraRead:()=>({mode:camMode,yaw:ORBIT.yaw,pitch:ORBIT.pitch,drag:ORBIT.moving,target:ORBIT.target,aim:ORBIT.markOn,follow:ORBIT.follow}),DRIVE,activeActor,ownBike,ownBikeChoice,rosterLook,carFootprint,driveCar,groundY,footVertical,routeToClub,rescueOwnBike,PEDS,trafficTarget:loanTrafficTarget,updArms,updRide,updLegs,poseRider,WR,startWreck,startDismount,wrInteract,updWreck,syncBike,stepFallenBike,hullDepth,DN,WX,setRain,POL,addHeat,raidStart:()=>raidStart(),DIST,setMission:n=>{mission=makeMission(n);},get mission(){return mission},groups,enemies,dentCar,BIKES,club,scene,camera,renderer,composer,traffic,PARKED,STATIC,get player(){return player;},CARLIST,vehicleHP,takeBike,tryVehicleAction,fallEnemy,tickDefeatedEnemy,cabinDriver,buildCockpit,track:TR,mode:MOUNTAIN?'mountain':RACE?'race':BENCH?'bench':'city'};
+window.__G={get WEAR8(){return WEAR8;},get FACE8(){return FACE8;},K,ORBIT,CHR,THREE,HERO_LOOK,PATCH_FULL,PATCH_PROS,PATCH_ENEMY,GUN,pickGun,beltShow,gunNow,hud9,meleeHit,swingBat,SLOW,get UI9(){return UI9;},hearPanic,makeUnit,makeCharacter,rosterLook,riderOpts,get PEOPLE8(){return PEOPLE8;},get T(){return T;},foot8,foot8Pose,wrFootMove,wrFoot,footReload,footPunch,streetActorNear,get WRf(){return WR.f8;},trafficView,lanePosts,CITY8,PASS8,touch8,initAudio,updAudio,sfx,get audio(){return audio;},get FX8(){return FX8;},K,get CARS8K(){return CARS8K;},cabinDriver,openRoad,splashTick:dt=>updWeather(dt),GRIP,puddleAt,ride7,drive,steerTo,get RIDE7(){return RIDE7;},get NAT6(){return NAT6;},setRain,WX,get GFX5(){return GFX5;},get GFX4(){return GFX4;},stepPlayerDrive,leaderFrame,trailPush,resetTrail,DYN,get GFX3(){return GFX3;},setBody,MODELS,GFX,GFX1,get GFX2(){return GFX2;},setStage,blockedAt:(x,z)=>blocked(x,z,.05),groveLow036,SKYLINE036,skylineOutside036,TREESPOTS,collectGameMarks,gameMarkAnchor,gameMarkValid,clubFollowing,convoyClear,CITY_PASS,cityPassGround,onCityPass,spawnRaceCar,raceTrafficPose,rTraffic,renderStatus:()=>({lost:DRAW.lost,post:DRAW.post,mirror:DRAW.mirror,last:DRAW.last,errors:DRAW.errorCount,frames:DRAW.frames}),shotState,nudgeParked,streetReaction,cameraRead:()=>({mode:camMode,yaw:ORBIT.yaw,pitch:ORBIT.pitch,drag:ORBIT.moving,target:ORBIT.target,aim:ORBIT.markOn,follow:ORBIT.follow}),DRIVE,activeActor,ownBike,ownBikeChoice,rosterLook,carFootprint,driveCar,groundY,footVertical,routeToClub,rescueOwnBike,PEDS,trafficTarget:loanTrafficTarget,updArms,updRide,updLegs,poseRider,WR,startWreck,startDismount,wrInteract,updWreck,syncBike,stepFallenBike,hullDepth,DN,WX,setRain,POL,addHeat,raidStart:()=>raidStart(),DIST,setMission:n=>{mission=makeMission(n);},get mission(){return mission},groups,enemies,dentCar,BIKES,club,scene,camera,renderer,composer,traffic,PARKED,STATIC,get player(){return player;},CARLIST,vehicleHP,takeBike,tryVehicleAction,fallEnemy,tickDefeatedEnemy,cabinDriver,buildCockpit,track:TR,mode:MOUNTAIN?'mountain':RACE?'race':BENCH?'bench':'city'};
 frame();
 }
 </script>
