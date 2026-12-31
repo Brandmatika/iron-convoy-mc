@@ -2564,7 +2564,7 @@ function updRace(dt,movers){
   raceWaveT-=dt;if(!MOUNTAIN&&raceWaveT<=0&&!raceDone&&raceCount<=0){raceWaveT=rnd(35,55);for(let k=0;k<3;k++){const p=trackAt(Math.max(0,ps-80-k*8)),l=rnd(-5,5);newEnemy(raceGroup,p.x+(-Math.cos(p.h))*l,p.z+Math.sin(p.h)*l,p.h,'chase');}toast('Black Vultures догоняют колонну!');}
   if(!raceDone&&ps>=TR.len-32){raceDone=true;const kept=club.members.length,bonus=Math.round(kept*40+Math.max(0,300-raceT)+kills*5);
     try{const sv=loadSave();if(sv){sv.respect=(sv.respect||0)+bonus;localStorage.setItem(SKEY,JSON.stringify(sv));}}catch(e){}
-    const mm=Math.floor(raceT/60),ss=Math.floor(raceT%60);$('rStats').innerHTML='Время <b>'+mm+':'+String(ss).padStart(2,'0')+'</b> · в колонне <b>'+(1+kept)+'</b> · аварий <b>'+raceCrash+'</b> · выбито <b>'+kills+'</b><br>Награда клубу: <b>+'+bonus+'</b> уважения';$('raceEnd').style.display='grid';}}
+    const mm=Math.floor(raceT/60),ss=Math.floor(raceT%60);if(MOUNTAIN&&W9.store.getItem('ironconvoy.trip')==='pass'){W9.store.setItem('ironconvoy.trip','');const c=CAR.load();if(c){c.flags.passDone=true;W9.store.setItem(CKEY,JSON.stringify(c));}}$('rStats').innerHTML='Время <b>'+mm+':'+String(ss).padStart(2,'0')+'</b> · в колонне <b>'+(1+kept)+'</b> · аварий <b>'+raceCrash+'</b> · выбито <b>'+kills+'</b><br>Награда клубу: <b>+'+bonus+'</b> уважения';$('raceEnd').style.display='grid';}}
 /* ================= physics ================= */
 // Поперечники колёс/рамы и грипсов: [полуширина, высота, продольная координата, радиус].
 function bikeHull(b){
@@ -4932,7 +4932,7 @@ const W9={now:()=>T,rnd:Math.random,store:{getItem:k=>{try{return localStorage.g
   kick(){sfx(.4);shake=Math.max(shake,.12);emit(smokeP,ownBike.x,.4,ownBike.z,.4,.7,1.6);},
   dress(C){const r=C.S.rank,b=ownBike,id=C.S.club;GUN.open=[true,r>=3,r>=4,r>=5];GUN.why='Пока не твой ранг';if(!GUN.open[GUN.cur]){GUN.cur=0;GUN.last=2;}if(r>=4){GUN.cur=GUN.last=2;}
     if(r<3){b.patchOn=false;if(b.patch)b.patch.visible=false;}else setPatch(b,clubPatch(id,r===3?'pros':r>=6?'pres':'full'));b.ch?.setFlair?.({rank:r>=6?'Президент':r===5?({captain:'Капитан',sergeant:'Сержант',treasurer:'Казначей'})[C.S.post]||'Офицер':'',col:CLUBP[id].col,logo:CLUBP[id].logo});
-    if(r===6){raidT=60;}else raidT=1e9;},
+    if(r===6){raidT=60;}else raidT=1e9;carClub=C.S.flags.joined?id:'';const q=C.S.flags.joined&&{bv:[guards],sa:[groups[1]]}[id];if(q)for(const g of q)if(g&&g.respawn<1e11){for(const u of [...g.units])removeEnemy(u);g.respawn=1e12;}if(carClub==='bv')for(const g of groups)for(const u of g.units)if(!u.police)setPatch(u.b,PATCH_FULL);},
   /* --- братья --- */
   key:k=>(BRO9[k]+({ic:0,bv:5,sa:3})[CAR.S.club])%12,
   unit(k){let u=W9.units.get(k);if(!u){CARNICK=nameFor(CAR.S.club,BRO[k]);u=makeUnit(W9.key(k),undefined,undefined,undefined);CARNICK='';u.key=k;u.name=nameFor(CAR.S.club,BRO[k]);W9.units.set(k,u);setPatch(u.b,clubPatch(CAR.S.club,'full'));}
@@ -5015,7 +5015,7 @@ function foeStep(f,dt){f.t+=dt;f.mx.update(dt);const r=f.ch.root,a=activeActor()
     const w=(f.w??0)*1.571,tx=f.home.x+Math.sin(w)*f.ward,tz=f.home.z+Math.cos(w)*f.ward;if(Math.hypot(tx-f.x,tz-f.z)<1||(f.stk||0)>1.5){f.w=(f.w||0)+1;f.stk=0;}h=Math.atan2(tx-f.x,tz-f.z);v=1.35;const see=(WR.crouch?6.5:13);if(d<see&&Math.abs(wrapA(to-f.h))<.85||d<(WR.crouch?1.2:3)){f.mad=true;f.t=0;UI9.say('','Тебя заметили!');}}
   else if(f.flee){f.fl=(f.fl||0)+dt;let best=null,bs=-9;for(let k=-3;k<=3;k++){const q=to+Math.PI+k*.45,X=f.x+Math.sin(q)*4,Z=f.z+Math.cos(q)*4,sc=(blocked(X,Z,.5)?-5:0)-Math.abs(k)*.3-Math.abs(wrapA(q-f.h))*.4;if(sc>bs){bs=sc;best=q;}}h=best;v=5.0;if(d>60||f.fl>32){f.gone=true;v=0;}}
   else if(d>1.45){h=to;v=d>4?4.1:2.6;const q=FOES.find(o=>o!==f&&o.hp>0&&Math.hypot(o.x-f.x,o.z-f.z)<1);if(q)h+=.9;if(!onFeet()&&d<5)v=0;}
-  else{h=to;f.cd-=dt;if(f.cd<=0&&onFeet()){f.cd=rnd(.9,1.6);f.st='swing';f.t=0;f.done=false;}}
+  else{h=to;f.cd-=dt;if(f.cd<=0&&onFeet()&&FOES.filter(o=>o.st==='swing').length<2){f.cd=rnd(.9,1.6);f.st='swing';f.t=0;f.done=false;}}
   f.h+=clamp(wrapA(h-f.h),-7*dt,7*dt);if(v>0){const x0=f.x,z0=f.z;go(f.x+Math.sin(f.h)*v*dt,f.z+Math.cos(f.h)*v*dt);f.stk=Math.hypot(f.x-x0,f.z-z0)<v*dt*.3?(f.stk||0)+dt:0;if(f.stk>.8&&f.mad)f.h+=1.1;}
   if(f.hp>0&&f.st==='idle'||v)foeClip(f,v>3?'Jog_Fwd_Loop':v>0?'Walk_Loop':'Idle_Loop',false,v>3?v/3.6:1);f.y=groundY(f.x,f.z);r.position.set(f.x,f.y,f.z);r.rotation.set(0,f.h,0);
   if(f.st==='swing'){r.updateMatrixWorld(true);const B=f.ch.B,u=Math.sin(Math.min(1,f.t/.5)*Math.PI),sh=B.upperarm_r.getWorldPosition(V3()),T9=sh.clone().add(V(Math.sin(f.h)*(.25+.5*u),.02,Math.cos(f.h)*(.25+.5*u)));ik2(B.upperarm_r,B.lowerarm_r,B.hand_r,T9,sh.clone().add(V(-Math.cos(f.h)*.6,-.5,Math.sin(f.h)*.6)));}
@@ -5032,6 +5032,7 @@ function late9(){if(!CAR.on||!W9.crate||!onFeet())return;const r=player.ch.root,
   for(const [sd,q] of [['l',1],['r',-1]])ik2(B['upperarm_'+sd],B['lowerarm_'+sd],B['hand_'+sd],c.clone().addScaledVector(s,q*.27).add(V(0,-.08,0)),r.localToWorld(V(q*.7,.8,-.2)));}
 const CAR=makeCareer(W9);
 function carTick(dt){if(!CAR.on||paused||CHURCH9)return;if(CAR.S.cash!==walletCash)CAR.S.cash=walletCash;for(const f of [...FOES])foeStep(f,dt);for(const R of [...RIDES])if(R.auto){if(W9.rideTick(R,dt).fin)W9.rideEnd(R);}
+if(FOES.length)for(const u of club.members){u.aidT=(u.aidT??1.5)-dt;if(u.aidT>0||u.b.fallen)continue;u.aidT=rnd(2.2,3.4);const f=FOES.find(f=>f.hp>0&&f.mad&&Math.hypot(f.x-u.b.x,f.z-u.b.z)<26);if(f){const m=muzzle(u.b,f.x,f.z,null);shotFX(m.x,m.z,f.x,f.z,[1,.7,.3],.1,m.y);foeHit(f,11,Math.atan2(f.x-u.b.x,f.z-u.b.z),.6);}}
   for(const R of RIDES)if(R.me)for(const u of [R.L,...R.M]){u.fireCd=(u.fireCd??1)-dt;if(u.fireCd>0)continue;u.fireCd=.35;const e=enemies.filter(e=>e.state==='chase'&&!e.police&&D(e.b,u.b)<34).sort((p,q)=>D(p.b,u.b)-D(q.b,u.b))[0];if(!e)continue;u.fireCd=rnd(.9,1.6);const hit=Math.random()<.5,ex=e.b.x+(hit?0:rnd(-2,2)),ez=e.b.z+(hit?0:rnd(-2,2)),m=muzzle(u.b,ex,ez,e.b);shotFX(m.x,m.z,ex,ez,[1,.7,.3],.1,m.y);if(hit)damageEnemy(e,10);}
   for(const t of W9.trucks){if(t.dead)continue;const w=t.stop?0:t.slow?Math.max(0,t.v-5*dt*4):t.top;t.v+=clamp(w-t.v,-5*dt,3*dt);t.speed=t.v;t.s=(t.s+t.v*dt)%t.P.len;const p=t.P.at(t.s);t.x=p.x;t.z=p.z;t.h=p.h;syncDriveCar(t,dt);}
   const U=CAR.S.ups;if((U.bar||U.garage||U.shop)&&(W9.upT+=dt)>60){W9.upT=0;if(U.bar)walletCash+=40;if(U.shop)ammo=Math.min(300,ammo+20);if(U.garage){hp=Math.min(100,hp+30);club.members.forEach(u=>u.hp=u.maxHp);}if(U.bar)toast('Бар принёс 40 долларов');}
@@ -5067,6 +5068,7 @@ if(RACE){$('bNew').textContent='Назад в город';$('bNew').onclick=e=>{
   const main=MOUNTAIN?$('bMountain'):$('bRace');$('bRace').hidden=$('bMountain').hidden=false;main.textContent=MOUNTAIN?'Старт на перевале':'Старт гонки';main.parentNode?.prepend?.(main);
   $('mInfo').textContent=MOUNTAIN?'Горный перевал':'Ночная гонка';$('mInfo2').textContent=MOUNTAIN?'Подъёмы, повороты и туман в ущелье':'Доведи колонну до финиша, сзади догоняют Black Vultures';if(MOUNTAIN)DN.u=.37;}
 UI9.open($('intro'));
+if(MOUNTAIN&&W9.store.getItem('ironconvoy.trip')==='pass'){$('mInfo').textContent='Большой пробег';$('mInfo2').textContent='Перевал ночью. Доведи всех до рассвета';$('bRace').hidden=true;}
 
 /* ================= territory ================= */
 const DKEYS=['home','down','port','vult'];let curDist='',terrT=30,raidT=rnd(70,100),raidG=null,vultSlow=0;
@@ -5143,7 +5145,7 @@ function tickDefeatedEnemy(u,dt){
     const t={b,kind:u.police?'policeBike':'abandoned',mode:'abandoned',police:!!u.police,speed:0,x:b.x,z:b.z,h:b.h};
     traffic.push(t);removeEnemy(u,true);}}
 function damageMember(u,d){u.hp-=d;emit(sparkP,u.b.x,1.4,u.b.z,.25,.8,1);if(u.hp<=0)dropMember(u,'ранен и отбился от колонны');}
-function damagePlayer(d){hp-=d;hurtA=.57;if(hp<=0)knockedOut();}
+function damagePlayer(d){if(CAR.on&&(UI9.talk||CHURCH9))return;hp-=d;hurtA=.57;if(hp<=0)knockedOut();}
 function damageControlledVehicle(t,d){
   if(t!==DRIVE.car||t.dead)return false;
   const was=vehicleHP(t);t.integrity=Math.max(0,was-d);t.hp=Math.ceil(t.integrity/100*(t.maxHp||3));
