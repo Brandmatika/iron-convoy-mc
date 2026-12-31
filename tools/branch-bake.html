@@ -1,0 +1,41 @@
+<!doctype html><meta charset=utf8><title>Снимок веток</title>
+<script type="importmap">{"imports":{"three":"/t186/package/build/three.module.js"}}</script>
+<script type="module">
+/* Лепит объёмные ветки (хвоинки и листья отдельными треугольниками) и снимает их сверху в атлас 3x2:
+   ель А, ель Б, верхушка ели, листва А, листва Б, голая ветка. Два снимка: цвет с прозрачностью и нормали. */
+import * as T from 'three';T.ColorManagement.enabled=false;
+let sd=11;const R=()=>(sd=(sd*16807)%2147483647)/2147483647,rr=(a,b)=>a+(b-a)*R();
+const C=768,W=C*3,H=C*2;const r=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});r.setSize(W,H);r.setClearColor(0,0);r.outputColorSpace=T.LinearSRGBColorSpace;
+const V=(x,y,z)=>new T.Vector3(x,y,z);
+function mesh(list,geo,nor){const im=new T.InstancedMesh(geo,new T.ShaderMaterial({side:T.DoubleSide,uniforms:{nor:{value:nor?1:0}},
+  vertexShader:'varying vec3 vN,vC,vP;varying float vS;void main(){mat4 m=instanceMatrix;vec4 p=m*vec4(position,1.);vN=normalize(mat3(m)*normal);vC=instanceColor;vP=p.xyz;vS=position.x;gl_Position=projectionMatrix*viewMatrix*p;}',
+  fragmentShader:'uniform float nor;varying vec3 vN,vC,vP;varying float vS;void main(){vec3 n=normalize(vN);if(n.y<0.)n=-n;if(nor>.5){gl_FragColor=vec4(n*.5+.5,1.);return;}float l=.55+.45*n.y;l*=.62+.38*smoothstep(-.10,.05,vP.y);gl_FragColor=vec4(sqrt(vC*l),1.);}'}),list.length);
+  list.forEach(([m,c],i)=>{im.setMatrixAt(i,m);im.setColorAt(i,c);});return im;}
+const at=(p,dir,up,sx,sy,sz)=>{const x=dir.clone().normalize(),z=x.clone().cross(up).normalize(),y=z.clone().cross(x);return new T.Matrix4().makeBasis(x.multiplyScalar(sx),y.multiplyScalar(sy),z.multiplyScalar(sz)).setPosition(p);};
+const needle=new T.BufferGeometry();needle.setAttribute('position',new T.Float32BufferAttribute([0,0,-.5,.7,.16,-.42,1,0,0, 0,0,-.5,1,0,0,0,0,.5, 1,0,0,.7,.16,.42,0,0,.5],3));needle.computeVertexNormals();
+const stem=new T.CylinderGeometry(.5,.62,1,7).rotateZ(-Math.PI/2).translate(.5,0,0);
+// лист с изломом по жилке
+const leaf=(()=>{const s=[],p=[[0,0],[.16,.30],[.42,.47],[.68,.38],[.88,.17],[1,0]];const y=(x,z)=>-.18*x*x+Math.abs(z)*.32;for(const q of [1,-1])for(let i=0;i<5;i++){const [a,b]=p[i],[c,d]=p[i+1];const A=[a,y(a,0),0],B=[a,y(a,b),b*q],D=[c,y(c,0),0],E=[c,y(c,d),d*q];s.push(...A,...B,...D,...D,...B,...E);}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(s,3));g.computeVertexNormals();return g;})();
+const col=(h,s,l)=>new T.Color().setHSL(h,s,l);
+/* хвоя вдоль прутика */
+function twig(N,S,p,dir,len,rad,fresh){const n=Math.floor(len*520),d=dir.clone().normalize(),side=d.clone().cross(V(0,1,0)).normalize();let q=p.clone();const bend=rr(-.25,.25);
+  S.push([at(p,d,V(0,1,0),len,rad,rad),col(.075,.32,.10)]);
+  for(let i=0;i<n;i++){const t=i/n,a=R()*Math.PI*2,o=side.clone().multiplyScalar(Math.cos(a)).add(V(0,1,0).multiplyScalar(Math.sin(a)*.75+.18));const nd=d.clone().multiplyScalar(.62+.5*t).add(o).normalize();
+    const tip=Math.max(0,(t-.72)/.28)*fresh,L=rr(.020,.031)*(1-.35*t);N.push([at(p.clone().addScaledVector(d,len*t),nd,V(0,1,0),L,L,.0031),col(rr(.255,.315)-.045*tip,rr(.30,.46),rr(.055,.115)+.07*tip)]);}}
+function fir(kind){const N=[],S=[];const L=1,up=V(0,1,0);S.push([at(V(0,-.01,0),V(1,0,0),up,L*.97,.020,.020),col(.07,.30,.10)]);
+  const step=kind===2?.052:.040;for(let x=.05;x<.98;x+=step*rr(.8,1.2))for(const s of [-1,1]){const env=kind===2?.17:(kind?.40:.46),l=env*Math.pow(1-x,.62)*Math.min(1,.45+x*2.6)*rr(.78,1.12)+.035,ang=rr(.62,.86),d=V(Math.cos(ang),rr(-.10,.10),s*Math.sin(ang)),p=V(x,rr(-.012,.012),0);
+      twig(N,S,p,d,l,.0075,.8);
+      for(let y=.22;y<.86;y+=.070/l*.42*rr(.8,1.3))for(const q of [-1,1]){const l2=l*.36*(1-y)+.028;if(l2<.03)continue;const a2=ang*s+q*.72;twig(N,S,p.clone().addScaledVector(d,l*y),V(Math.cos(a2),rr(-.14,.14),Math.sin(a2)),l2,.0045,1);}}
+  twig(N,S,V(.60,0,0),V(1,0,0),.40,.011,1);return [[N,needle],[S,stem]];}
+function broad(k){const N=[],S=[];const grow=(p,d,l,rad,dep)=>{S.push([at(p,d,V(0,1,0),l,rad,rad),col(.08,.22,.13)]);const e=p.clone().addScaledVector(d,l);
+    const n=dep?Math.floor(l*rr(34,44)):4;for(let i=0;i<n;i++){const t=(i+.5)/n,s=i%2?1:-1,a=Math.atan2(d.z,d.x)+s*rr(.5,1.25),dd=V(Math.cos(a),rr(-.55,.35),Math.sin(a)).normalize(),L=rr(.062,.098);N.push([at(p.clone().addScaledVector(d,l*t).add(V(0,rr(-.03,.05),0)),dd,V(rr(-.5,.5),1,rr(-.5,.5)),L,L,L*rr(.72,.95)),col(rr(.225,.29),rr(.34,.52),rr(.085,.185))]);}
+    if(dep<3)for(let i=0;i<(dep?3:5);i++){const s=i%2?1:-1,a=Math.atan2(d.z,d.x)+s*rr(.35,.95);grow(p.clone().addScaledVector(d,l*rr(.25,.95)),V(Math.cos(a),rr(-.25,.25),Math.sin(a)).normalize(),l*rr(.46,.66),rad*.6,dep+1);}};
+  sd=k?977:431;for(const a of k?[-.5,.1,.6]:[-.7,-.2,.25,.75])grow(V(.04,0,0),V(Math.cos(a),rr(-.1,.1),Math.sin(a)),rr(.44,.58),.016,0);return [[N,leaf],[S,stem]];}
+function bare(){const S=[];const g=(p,d,l,rad,dep)=>{S.push([at(p,d,V(0,1,0),l,rad,rad),col(.08,.16,.16)]);if(dep<4)for(let i=0;i<4;i++){const a=Math.atan2(d.z,d.x)+(i%2?1:-1)*rr(.3,.8);g(p.clone().addScaledVector(d,l*rr(.3,1)),V(Math.cos(a),rr(-.2,.2),Math.sin(a)).normalize(),l*rr(.42,.62),rad*.6,dep+1);}};sd=77;g(V(0,0,0),V(1,0,.05),.55,.022,0);return [[S,stem]];}
+const cells=[[fir(0),[0,1.06,-.53,.53]],[fir(1),[0,1.06,-.53,.53]],[fir(2),[0,1.06,-.53,.53]],[broad(0),[-.02,1.34,-.68,.68]],[broad(1),[-.02,1.34,-.68,.68]],[bare(),[0,1.2,-.6,.6]]];
+window.BAKE=nor=>{r.setRenderTarget(null);r.autoClear=false;r.setScissorTest(false);r.setViewport(0,0,W,H);r.clear();cells.forEach(([parts,b],i)=>{const s=new T.Scene();for(const [l,g] of parts)s.add(mesh(l,g,nor));
+   // камера сверху: x ветки вправо, z вниз
+   const c=new T.OrthographicCamera(b[0],b[1],-b[2],-b[3],.1,10);c.position.set(0,5,0);c.up.set(0,0,-1);c.lookAt(0,0,0);c.updateMatrixWorld(true);
+   const x=i%3*C,y=(1-(i/3|0))*C;r.setViewport(x+6,y+6,C-12,C-12);r.setScissor(x,y,C,C);r.setScissorTest(true);r.render(s,c);});return r.domElement.toDataURL('image/png');};
+window.INFO=cells.map(c=>c[0].reduce((a,q)=>a+q[0].length,0));
+</script>
