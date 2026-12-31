@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Iron Convoy MC 0.55</title>
+<title>Iron Convoy MC 0.56</title>
 <meta name="claude:search" content="Браузерная 3D-игра про мотоклуб: игрок ведёт колонну чопперов, бэггеров и круизеров по ночному городу, собирает байкеров-одиночек, держит строй и отстреливается от враждебного клуба Black Vultures. Есть трафик, сбиваемые фонари, бонусы, задания, погони и сохранение в гараже клубхауса. Похоже на аркадный байкерский экшен в духе GTA.">
 <link rel="stylesheet" href="gfx/ui9.css">
 </head>
@@ -72,6 +72,7 @@ import {makeUi9,GUNS} from './gfx/ui9.js';
 import {buildArms9,pellets} from './gfx/arms9.js';
 import {makeCareer,CKEY} from './game/career.js';
 import {BRO,nameFor} from './game/story.js';
+import {buildBreak12} from './gfx/break12.js';
 import {makeFoot8} from './gfx/foot8.js';
 import {buildWear8} from './gfx/wear8.js';
 import {buildFace8,face8,FACES} from './gfx/face8.js';
@@ -1771,7 +1772,7 @@ function lot(cx,cz,ox,oz,size,centre){
   if(Math.random()<.3)signOn(x,z,w,d,faceOf(ox,oz),rnd(4,6),pick(SIGNS),pick(SCOLS));}
 const EXTRA_POLES=[],PROPSPOTS=[],KSPOTS=[],KNOCK_SIGNALS=[];
 const PROPR={barrel_03:.42,wooden_crate_02:.45,metal_tool_chest:.5,dumpster:1.1};
-function propAt(k,x,z,r=Math.random()*6.28,o={}){if(RACE)return false;const rad=PROPR[k]||.5;if(blocked(x,z,rad+.25)||!onWalk(x,z))return false;PROPSPOTS.push({k,x,z,r,y:o.y||0,fire:o.fire});addRect(x-rad,x+rad,z-rad,z+rad,'prop');if(o.fire){const f=glowSprite(new THREE.Color(1,.4,.1),1.3);f.material.opacity=.5;f.position.set(x,1.55,z);scene.add(f);FIRES.push(f);}return true;}
+function propAt(k,x,z,r=Math.random()*6.28,o={}){if(RACE)return false;const rad=PROPR[k]||.5;if(blocked(x,z,rad+.25)||!onWalk(x,z))return false;PROPSPOTS.push({k,x,z,r,y:o.y||0,fire:o.fire,rect:addRect(x-rad,x+rad,z-rad,z+rad,'prop')});if(o.fire){const f=glowSprite(new THREE.Color(1,.4,.1),1.3);f.material.opacity=.5;f.position.set(x,1.55,z);scene.add(f);FIRES.push(f);}return true;}
 function kAt(k,x,z,r,h,rect){if(RACE)return false;if(rect&&blocked(x,z,rect))return false;
   if(k==='traffic-light'){KNOCK_SIGNALS.push({x,z,r});return true;}
   KSPOTS.push({k,x,z,r,h});if(rect)addRect(x-rect,x+rect,z-rect,z+rect,'prop');return true;}
@@ -2072,6 +2073,23 @@ ltex('corrugated_diff',t=>{if(!t)return;for(const m of CORRM.values()){m.map=t;m
 ltex('corrugated_nor',t=>{if(!t)return;for(const m of CORRM.values()){m.normalMap=t;m.normalScale.set(.8,.8);m.needsUpdate=true;}});
 ltex('corrugated_rough',t=>{if(!t)return;for(const m of CORRM.values()){m.roughnessMap=t;m.roughness=1;m.needsUpdate=true;}});
 const PROPG=new THREE.Group();scene.add(PROPG);
+/* ===== 0.56 · всё ломается (gfx/break12.js) ===== */
+const DOLL9=[];let BREAK=null;if(!RACE)try{BREAK=buildBreak12({THREE,scene,ground:(x,z)=>groundY(x,z),blocked:(x,z,m)=>blocked(x,z,m),onHit:break9});
+  BREAK.addWindows(GFX1?.group.getObjectByName('Stage1:glass'));
+  const L=[];for(let t=0;t<400&&L.length<44;t++){const [bx,bz]=pick(blockRects),a=rint(4),nx=[1,-1,0,0][a],nz=[0,0,1,-1][a],n=2+rint(3),s0=rnd(-13,9),d=rnd(16.6,18.4),o=[];if(Math.hypot(bx,bz+120)<50||Math.hypot(bx-120,bz-120)<50||Math.hypot(bx+120,bz-120)<50)continue;
+    for(let k=0;k<n;k++){const u=s0+k*2.42,x=bx+nx*d+nz*u,z=bz+nz*d+nx*u;if(blocked(x,z,1.5)||!onWalk(x,z)||L.some(f=>Math.hypot(f.x-x,f.z-z)<2.3)){o.length=0;break;}o.push({x,z,y:groundY(x,z),yaw:Math.atan2(nx,nz)});}
+    for(const f of o){const w=nx?.12:1.2,q=nx?1.2:.12;f.rect=addRect(f.x-w,f.x+w,f.z-q,f.z+q,'prop');L.push(f);}}
+  BREAK.addFences(L);}catch(e){console.warn('ступень 12',e);BREAK=null;}
+function break9(k,o,pow){if(!audio||muted)return;if(k==='glass'){click8(3400,.34);click8(5200,.26,.03);click8(2600,.2,.09);click8(6100,.14,.16);}else if(k==='wood'){click8(420,.4);click8(900,.28,.025);click8(260,.3,.06);}else{const f=o.k==='barrel_03'?300:o.k==='wooden_crate_02'?520:760;click8(f,Math.min(.35,pow*.03));}}
+/* сильный удар: мир замирает на 0,8 с, не чаще раза в 10 с */
+function hitSlow(){if(UI9.settings?.slow&&SLOW.cd<=0&&SLOW.t<=0){SLOW.t=.8;SLOW.cd=10;}}
+function doll9(ch,v,spin=1){if(!BREAK||!ch?.B)return false;const D=BREAK.doll(ch,v,spin);if(!D)return false;DOLL9.push({D,root:ch.root,t:0});ch.root.userData.departed=true;return true;}
+const sweepB=(b,dt)=>{const k=BREAK.sweep({x:b.x,z:b.z,v:b.speed,h:b.vh??b.h},dt);if(k)b.speed*=1-k;return k;};
+function breakMove(dt){if(!BREAK||!started)return;if(!WR.on&&sweepB(player,dt)>.05)shake=Math.max(shake,.07);for(const u of club.members)sweepB(u.b,dt);for(const R of RIDES)for(const u of [R.L,...R.M])sweepB(u.b,dt);for(const u of enemies)if(u.state==='chase'||u.state==='patrol')sweepB(u.b,dt);
+  const f=activeActor();for(const t of DYN.cars)if(!t.parked&&Math.abs(t.speed||0)>2){const k=BREAK.sweep({x:t.x,z:t.z,v:t.speed,h:t.vh??t.h,len:2.4,r:1.05,car:true},dt);if(k&&t===DRIVE.car)t.speed*=1-k*.5;}
+  if(onFeet()&&Math.hypot(WR.f8?.vx||0,WR.f8?.vz||0)>2.6)for(const o of BREAK.items)if(o.type==='item'&&o.m<1.5&&Math.abs(o.x-f.x)<.8&&Math.abs(o.z-f.z)<.8&&o.loose&&!BREAK.awake.has(o))BREAK.kick(o,Math.sin(f.h)*2.2,Math.cos(f.h)*2.2,.6);}
+function breakTick(dt,fx,fz){if(!BREAK)return;BREAK.tick(dt,camera.position,(x,z)=>lodActorView(x,z,camera.position,fx,fz,75,false));for(const d of [...DOLL9]){d.t+=dt;const p=d.D.p[0];if(d.D.done||d.t>40&&(!lodActorView(p.x,p.z,camera.position,fx,fz,120,false)||d.t>150)){BREAK.endDoll(d.D);scene.remove(d.root);DOLL9.splice(DOLL9.indexOf(d),1);}}}
+function breakShot(x,y,z,dx,dy,dz,max,pow){if(BREAK)BREAK.shot(x,y,z,dx,dy,dz,max,pow);}
 function parseB64(obj,done){const L=new THREE.GLTFLoader(),ks=Object.keys(obj||{}),out={};let left=ks.length;if(!left){done(out);return;}
   ks.forEach(k=>L.parse(b64buf(obj[k]),'',g=>{out[k]=g.scene;if(--left===0)done(out);},()=>{if(--left===0)done(out);}));}
 function normModel(src,h){const G=new THREE.Group();G.add(src);mergeInto(G);const bx=new THREE.Box3().setFromObject(G),ct=bx.getCenter(V3()),sc=h?h/Math.max(.01,bx.max.y-bx.min.y):1;
@@ -2079,9 +2097,9 @@ function normModel(src,h){const G=new THREE.Group();G.add(src);mergeInto(G);cons
 const PROPH={barrel_03:.95,wooden_crate_02:.62,metal_tool_chest:1.05,dumpster:1.35};
 function placeProps(){if(!THREE.GLTFLoader){LD.done('props');return;}let pend=2;const fin=()=>{if(--pend)return;flattenStatic(PROPG);LD.done('props');};
   parseB64(window.PROPS_B64,M=>{const T={};for(const k in M)T[k]=normModel(M[k],PROPH[k]);
-    for(const p of PROPSPOTS){const t=T[p.k];if(!t)continue;const c=t.clone();c.position.set(p.x,(RACE?0:.3)+p.y,p.z);c.rotation.y=p.r;PROPG.add(c);}fin();});
-  parseB64(window.KENNEY_B64,M=>{const T={};
-    for(const p of KSPOTS){const src=M[p.k];if(!src)continue;const key=p.k+'|'+p.h;if(!T[key]){T[key]=normModel(src.clone(),p.h);try{bakeVC(T[key]);}catch(e){}}const c=T[key].clone();c.position.set(p.x,RACE?0:(onWalk(p.x,p.z)?.3:0),p.z);c.rotation.y=p.r;PROPG.add(c);}fin();});}
+    const loose9={};for(const p of PROPSPOTS){const t=T[p.k];if(!t)continue;if(BREAK&&!p.fire){(loose9[p.k]||(loose9[p.k]=[])).push({...p,y:.3+p.y});continue;}const c=t.clone();c.position.set(p.x,(RACE?0:.3)+p.y,p.z);c.rotation.y=p.r;PROPG.add(c);}for(const k in loose9)BREAK.addKind(k,T[k],loose9[k]);fin();});
+  parseB64(window.KENNEY_B64,M=>{const T={},cones9={};
+    for(const p of KSPOTS){const src=M[p.k];if(!src)continue;const key=p.k+'|'+p.h;if(!T[key]){T[key]=normModel(src.clone(),p.h);try{bakeVC(T[key]);}catch(e){}}if(BREAK&&p.k==='construction-cone'){(cones9.L||(cones9.L=[])).push({...p,y:onWalk(p.x,p.z)?.3:0});cones9.t=T[key];continue;}const c=T[key].clone();c.position.set(p.x,RACE?0:(onWalk(p.x,p.z)?.3:0),p.z);c.rotation.y=p.r;PROPG.add(c);}if(cones9.L)BREAK.addKind('construction-cone',cones9.t,cones9.L);fin();});}
 if(window.PROPS_B64&&window.KENNEY_B64)placeProps();else MREADY.then(placeProps);
 // garage zone & mission beam
 const garageRing=new THREE.Mesh(new THREE.RingGeometry(7.4,8.2,48).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xff7a1a,transparent:true,opacity:.7,blending:THREE.AdditiveBlending,depthWrite:false}));
@@ -3656,7 +3674,8 @@ function retireOccupant(root,x,z,h,kind='walk',seat=false){
   DRIVE.depart.push({root,mix,h,time:0,dest,from,kind,seat});}
 function retireTrafficRider(b,kind='walk'){
   clearRiderProp(b,true);
-  const r=b.ch?.root;if(!r||!r.visible||r.userData.departed)return;
+  const r=b.ch?.root;if(kind==='down'&&b.doll9&&r&&!r.userData.departed){const v=b.doll9;b.doll9=null;if(doll9(b.ch,{x:v[0],y:v[1],z:v[2]}))return;}
+  if(!r||!r.visible||r.userData.departed)return;
   const s=Math.sin(b.h),c=Math.cos(b.h);
   for(const side of [-1,1]){
     const x=b.x+side*c*1.02,z=b.z-side*s*1.02;
@@ -4734,7 +4753,7 @@ function meleeHit(R,dmg,push){const p=player.ch.root.position,h=WR.f8?.body??WR.
   const see=(x,z,o,k)=>{const dx=x-p.x,dz=z-p.z,d=Math.hypot(dx,dz);if(d<bd&&Math.abs(wrapA(Math.atan2(dx,dz)-h))<1.25){bd=d;best={k,o,x,z,range:d};}};
   for(const u of enemies)if(u.state!=='fallen')see(u.b.x,u.b.z,u,'enemy');for(const q of PEDS)if(q.r&&!q.down&&q.model.root.visible)see(q.x,q.r.h,q,'ped');if(true)for(const f of FOES)if(f.hp>0)see(f.x,f.z,f,'foe');
   if(!best)for(const t of traffic)if(t.c&&!t.dead&&Math.hypot(t.x-p.x,t.z-p.z)<R+1.7&&Math.abs(wrapA(Math.atan2(t.x-p.x,t.z-p.z)-h))<.9){best={k:'car',o:t,x:t.x,z:t.z,range:9};break;}
-  if(!best)return null;const q=best.o,mx=p.x+Math.sin(h)*Math.min(bd,1.1),mz=p.z+Math.cos(h)*Math.min(bd,1.1);
+  breakShot(p.x,p.y+1.1,p.z,Math.sin(h),-.12,Math.cos(h),R+.3,dmg>12?1.1:.35);if(!best)return null;const q=best.o,mx=p.x+Math.sin(h)*Math.min(bd,1.1),mz=p.z+Math.cos(h)*Math.min(bd,1.1);
   if(best.k==='enemy')damageEnemy(q,dmg);else if(best.k==='ped'){streetReaction(q,'impact');if(dmg>12)streetReaction(q,'signalHit');}else if(best.k==='foe')foeHit(q,dmg,h,push);else{damageCar(q);dentCar(q.c,mx,.95,mz,Math.sin(h),Math.cos(h),.09,.5);FX8?.scrape(mx,p.y+.95,mz,-Math.sin(h)*3,-Math.cos(h)*3,0,0,.3);}
   sfx(dmg>12?.26:.13);shake=Math.max(shake,dmg>12?.1:.05);return best;}
 function swingBat(){const F=WR.f8;if(!F?.live||WR.inAir||T<(WR.punchCd||0))return;const n=GUN.sw=(GUN.sw||0)^1;WR.punchCd=T+.5;F.start(n?'Sword_Regular_A':'Sword_Regular_B',{from:0,rate:1,fin:.05,fout:.16});
@@ -4745,7 +4764,7 @@ function batTick(F){const on=F&&gunNow()==='bat'&&ARMS9;if(on&&!BATM){BATM=ARMS9
 function sawedShot(o,ax,az,locked){const a=Math.atan2(ax-o.x,az-o.z);let any=false;const hit=(x,z,f)=>{const d=Math.hypot(x-o.x,z-o.z),k=pellets(d,wrapA(Math.atan2(x-o.x,z-o.z)-a));if(k>0&&!gameAimTrace({x:o.x,y:o.y-1.43,z:o.z},{x,y:1.35,z}).blocked){any=true;f(k);}};
   for(const u of [...enemies])if(u.state!=='fallen')hit(u.b.x,u.b.z,k=>damageEnemy(u,k));for(const q of PEDS)if(q.r&&!q.down&&q.model.root.visible)hit(q.x,q.r.h,k=>{if(k>8)streetReaction(q,'signalHit');});if(true)for(const f of FOES)if(f.hp>0)hit(f.x,f.z,k=>foeHit(f,k,a,1.4));
   for(const t of (RACE?rTraffic:traffic))if(t.c&&!t.dead&&Math.hypot(t.x-o.x,t.z-o.z)<14)hit(t.x,t.z,k=>{damageCar(t);if(k>20&&!t.dead)damageCar(t);});
-  for(let i=0;i<5;i++){const w=a+rnd(-.13,.13),l=rnd(9,15);addTracer(o.x,o.y,o.z,o.x+Math.sin(w)*l,o.y+rnd(-.5,.35),o.z+Math.cos(w)*l,[1,.8,.45]);}emit(flashP,o.x,o.y,o.z,.09,1.3,.8);sfx(.42);click8(180,.4);shake=Math.max(shake,.16);hearPanic(PEDS,o.x,o.z,55,T);return any;}
+  for(let i=0;i<5;i++){const w=a+rnd(-.13,.13),l=rnd(9,15);breakShot(o.x,o.y,o.z,Math.sin(w),-.03,Math.cos(w),16,1);addTracer(o.x,o.y,o.z,o.x+Math.sin(w)*l,o.y+rnd(-.5,.35),o.z+Math.cos(w)*l,[1,.8,.45]);}emit(flashP,o.x,o.y,o.z,.09,1.3,.8);sfx(.42);click8(180,.4);shake=Math.max(shake,.16);hearPanic(PEDS,o.x,o.z,55,T);return any;}
 addEventListener('keydown',e=>{if(!started)return;
   if(e.code==='KeyP'||e.code==='Escape'){e.preventDefault();if(!e.repeat)setPause(!paused);return;}
   if(paused||CHURCH9||UI9.talk&&/^Digit/.test(e.code))return;
@@ -4947,7 +4966,7 @@ const W9={now:()=>T,rnd:Math.random,store:{getItem:k=>{try{return localStorage.g
     look.wear=o.look==='foe'?{}:o.look==='guard'?{vest:false,hat:'cap',hatCol:0x20262c,glass:'',tee:0x2b3a4a,arms:'long',chain:false,beard:'stache'}:{vest:false,hat:'beanie',glass:'',tee:pick([0x24262a,0x4a3b2c,0x39423a]),arms:'long',chain:false};
     const ch=makeCharacter(look,o.look==='foe'?new THREE.MeshStandardMaterial({map:clubPatch(e,'full')}):null);if(ch.patch)ch.patch.visible=true;ch.root.scale.setScalar(1.15);scene.add(ch.root);wrClips();
     const f={ch,x:o.p.x,z:o.p.z,y:0,h:rnd(-3,3),hp:o.hp,flee:!!o.flee,ward:o.ward,watch:!!o.watch,mad:!o.watch,home:{x:o.p.x,z:o.p.z},cd:rnd(.6,1.4),mx:new THREE.AnimationMixer(ch.root),st:'idle',t:0,push:[0,0]};FOES.push(f);foeClip(f,'Idle_Loop');return f;},
-  unfoe(f){const i=FOES.indexOf(f);if(i>=0)FOES.splice(i,1);scene.remove(f.ch.root);f.mx.stopAllAction();},
+  unfoe(f){const i=FOES.indexOf(f);if(i>=0)FOES.splice(i,1);if(!f.doll)scene.remove(f.ch.root);f.mx.stopAllAction();},
   /* --- колонна, которую ведёт другой --- */
   ride(o){if(o.me&&(onFeet()||DRIVE.car)){const a=activeActor();if(DRIVE.car||D(a,player)>22){const p=W9.spot(Math.round(a.x),Math.round(a.z)+2);W9.onBike();W9.put(player,p,a.h);}}const L=W9.unit(o.leader),M=(o.who||[]).filter(k=>k!==o.leader).map(k=>W9.unit(k)),P=smoothRoute(o.route,o.side??1.9),R={L,M,P,s:0,k:0,d:0,free:0,note:'',v:o.v||14,time:0,o,downs:[],me:o.me,wait:!!o.me,cv:{leader:L.b,trail:[],formIdx:o.form||0},stuck:0};
     for(const u of [L,...M]){const y=W9.yard.indexOf(u);if(y>=0)W9.yard.splice(y,1);u.npc=true;}W9.put(L.b,P.at(0),P.dir(0));resetTrail(R.cv);M.forEach((u,i)=>{const t=slotTarget(R.cv,i);W9.put(u.b,t,t.h);});R.lead=L.b;R.moving=false;
@@ -5005,10 +5024,10 @@ function smoothRoute(R,side){const c=[];for(let i=0;i<R.length;i++){const p=R[i]
   return {len,mark,dir,at:v=>{const p=raw(v),h=dir(v),e=Math.max(0,v-len);return {x:p[0]-Math.cos(h)*side+Math.sin(h)*e,z:p[1]+Math.sin(h)*side+Math.cos(h)*e,h};}};}
 const mix9=(a,b,t)=>a+(b-a)*t;
 function foeClip(f,n,once,sp=1){const c=CHR.clips?.[n];if(!c||f.clip===n)return;f.clip=n;const a=f.mx.clipAction(c);a.reset();a.setLoop(once?THREE.LoopOnce:THREE.LoopRepeat,Infinity);a.clampWhenFinished=!!once;a.timeScale=sp;a.play();if(f.act&&f.act!==a)f.act.crossFadeTo(a,.18,false);f.act=a;}
-function foeHit(f,d,a,push=1){if(f.hp<=0)return;f.hp-=d;f.mad=true;f.push=[Math.sin(a)*push*2.2,Math.cos(a)*push*2.2];emit(sparkP,f.x,f.y+1.4,f.z,.16,.5,.7);if(f.hp<=0){f.st='down';f.t=0;foeClip(f,'Death01',true,1.15);}else if(f.st!=='swing'){f.st='hurt';f.t=0;f.clip='';foeClip(f,'Hit_Chest',true,1.3);}}
-function foeStep(f,dt){f.t+=dt;f.mx.update(dt);const r=f.ch.root,a=activeActor(),dx=a.x-f.x,dz=a.z-f.z,d=Math.hypot(dx,dz),to=Math.atan2(dx,dz);let v=0,h=f.h;
+function foeHit(f,d,a,push=1){if(f.hp<=0)return;f.hp-=d;f.mad=true;f.push=[Math.sin(a)*push*2.2,Math.cos(a)*push*2.2];emit(sparkP,f.x,f.y+1.4,f.z,.16,.5,.7);if(f.hp<=0){f.st='down';f.t=0;if(push>=1.3&&BREAK){f.mx.stopAllAction();f.ch.root.updateMatrixWorld(true);f.doll=doll9(f.ch,{x:Math.sin(a)*push*2.3,y:1.2+push*.7,z:Math.cos(a)*push*2.3},.8);if(f.doll&&push>2.5)hitSlow();}if(!f.doll)foeClip(f,'Death01',true,1.15);}else if(f.st!=='swing'){f.st='hurt';f.t=0;f.clip='';foeClip(f,'Hit_Chest',true,1.3);}}
+function foeStep(f,dt){if(f.doll)return;f.t+=dt;f.mx.update(dt);const r=f.ch.root,a=activeActor(),dx=a.x-f.x,dz=a.z-f.z,d=Math.hypot(dx,dz),to=Math.atan2(dx,dz);let v=0,h=f.h;
   for(const k of [0,1])f.push[k]*=Math.exp(-6*dt);const go=(X,Z)=>{if(!blocked(X,f.z,.35))f.x=X;if(!blocked(f.x,Z,.35))f.z=Z;};go(f.x+f.push[0]*dt,f.z+f.push[1]*dt);
-  if(f.hp<=0){}else if(d<1.25&&!onFeet()&&Math.abs(a.speed)>5)foeHit(f,40,a.vh??a.h,2.6);
+  if(f.hp<=0){}else if(d<1.25&&!onFeet()&&Math.abs(a.speed)>5)foeHit(f,40,a.vh??a.h,1.2+Math.abs(a.speed)*.16);
   else if(f.st==='hurt'){if(f.t>.38)f.st='idle';}
   else if(f.st==='swing'){h=to;if(f.t>.26&&!f.done){f.done=true;if(d<1.75&&onFeet()){hitControlledActor(player,6);sfx(.18);}}if(f.t>.62)f.st='idle';}
   else if(!f.mad){// сторож: обход и взгляд вперёд. Присев, ты заметен вдвое хуже
@@ -5132,7 +5151,7 @@ function fallEnemy(u){
 function resolveEnemyRoadContact(u,c){
   const tier=impactTier(c);
   if(u.state==='fallen'||u.state==='tumbled'||!(tier==='split'||tier==='together'))return false;
-  if(tier==='split'||u.hp<=14){u.hp=0;fallEnemy(u);}
+  if(tier==='split'||u.hp<=14){u.hp=0;const v=u.b.speed,h=u.b.vh;fallEnemy(u);if(tier==='split'&&BREAK&&u.b.ch){u.b.doll9=[Math.sin(h)*v*.8,2.4+v*.09,Math.cos(h)*v*.8];u.fallT=1.03;if(D(u.b,activeActor())<30)hitSlow();}}
   else{u.hp-=14;u.state='tumbled';u.tumbleT=0;const b=u.b;clearRiderProp(b,true);b.fallen=true;b.fallDir=Math.sign(c?.nx||b.steer)||1;
     b.speed*=.22;b.aimT=b.aimW=0;b.manualLean=undefined;b.slide=[Math.sin(b.vh)*b.speed,Math.cos(b.vh)*b.speed];}
   return true;}
@@ -5185,7 +5204,7 @@ function crash(c){
   W9.hitN++;if(CAR.on&&c?.peer&&RIDES.some(R=>R.me&&[R.L,...R.M].some(u=>u.b===c.peer)))CAR.sin('hit');
   crashCd=tier==='split'?.9:.62;addHeat(tier==='split'?4:2);
   if(startWreck(c))player.speed*=tier==='split'?.65:.74;else player.speed*=.38;
-  damagePlayer(tier==='split'?6:3);shake=Math.max(shake,tier==='split'?.56:.28);sfx(.25);
+  if(tier==='split')hitSlow();damagePlayer(tier==='split'?6:3);shake=Math.max(shake,tier==='split'?.56:.28);sfx(.25);
   if(club.members.length){club.members.forEach(u=>{u.b.speed*=tier==='split'?.35:.66;});
     lowCohT=Math.max(lowCohT,tier==='split'?1.5:.8);}}
 const _dv=new THREE.Vector3(),_dd=new THREE.Vector3(),_dm=new THREE.Matrix4();
@@ -5201,7 +5220,7 @@ function dentCar(c,wx,wy,wz,dx,dz,str,Rr=.85){if(!c||!c.g)return;c.root.updateMa
     P.needsUpdate=Nn.needsUpdate=true;if(Cc)Cc.needsUpdate=true;});}
 function damageCar(t){t.hp--;addHeat(t.c&&t.c.police?8:3);emit(sparkP,t.x,1.2,t.z,.3,1.2,1.5);if(t.c){const a=Math.random()*6.28,hx=Math.sin(t.h),hz=Math.cos(t.h),sx=Math.cos(a)>0?1:-1,al=rnd(-t.c.L*.8,t.c.L*.8);const px=t.x+hx*al-hz*sx*1.0,pz=t.z+hz*al+hx*sx*1.0;dentCar(t.c,px,rnd(.6,1.1),pz,t.x-px,t.z-pz,.06,.35);}if(t.hp>0||t.dead)return;t.dead=true;t.deadT=4;t.c.root.rotation.z=.12;respect+=2;addHeat(10);
   for(let k=0;k<6;k++)emit(flashP,t.x+rnd(-1.5,1.5),1+rnd(0,1.5),t.z+rnd(-1.5,1.5),.4,2.5,4);sfx(.35);}
-function shotFX(x1,z1,x2,z2,col,vol,y1=1.6,y2=1.35){hearPanic(PEDS,x1,z1,38,T);addTracer(x1,y1,z1,x2,y2,z2,col);emit(flashP,x1,y1,z1,.07,.7,.4);sfx(vol);}
+function shotFX(x1,z1,x2,z2,col,vol,y1=1.6,y2=1.35){breakShot(x1,y1,z1,x2-x1,y2-y1,z2-z1,Math.hypot(x2-x1,z2-z1)+2.5,.6);hearPanic(PEDS,x1,z1,38,T);addTracer(x1,y1,z1,x2,y2,z2,col);emit(flashP,x1,y1,z1,.07,.7,.4);sfx(vol);}
 function clubTargets(g){const allies=club.members.map(u=>({b:u.b,u}));
   return !DRIVE.car?.dead&&carRecognized(DRIVE.car,g)?[{b:activeActor(),isP:true},...allies]:allies;}
 
@@ -5575,6 +5594,7 @@ function frameStep(){const wallDt=clock.getDelta(),dt=Math.min(wallDt,.05)*slow9
   player.dynamicHull=true;
   if(started&&WR.on){player.steer*=Math.exp(-6*dt);if(player.fallen&&WR.ph!=='lift')stepFallenBike(player,dt);else player.speed*=Math.exp(-8*dt);
     if(player.fallen&&player.speed>2.5)FX8&&FX8.scrape(player.x+Math.cos(player.h)*.35,groundY(player.x,player.z)+.06,player.z-Math.sin(player.h)*.35,Math.sin(player.vh)*player.speed,Math.cos(player.vh)*player.speed,0,0,clamp(player.speed/22,.1,1));}
+  breakMove(dt);
   if(started&&!WR.on){
     const contact=stepPlayerDrive(player,K,dt);
     const drift=Math.abs(wrapA(player.h-player.vh));
@@ -5766,7 +5786,7 @@ function frameStep(){const wallDt=clock.getDelta(),dt=Math.min(wallDt,.05)*slow9
   if(SKYM)SKYM.position.copy(camera.position);updDayNight(dt);updWeather(dt);moon.position.set(focus.x+DN.lx,DN.ly+(MOUNTAIN?py:0),focus.z+DN.lz);moon.target.position.set(focus.x,MOUNTAIN?py:0,focus.z);
   const gx=look.x-camera.position.x,gz=look.z-camera.position.z,glen=Math.hypot(gx,gz)||1;
   if(foot)WR.renderYaw=glen>.001?Math.atan2(gx,gz):footViewBasis(player);
-  lodActors(camera.position,gx/glen,gz/glen,camMode===2);
+  lodActors(camera.position,gx/glen,gz/glen,camMode===2);breakTick(dt,gx/glen,gz/glen);
   updShotDot(aimMark,started&&st.ready&&(aiming||firing||T<(ORBIT.shotHint||0)),aimLocked,aiming,aimLocked?markAnchor:null,explicit&&!aimLocked&&!firing);
   fpsAcc+=wallDt;fpsN++;if(fpsM.length<400)fpsM.push(wallDt);if(fpsAcc>3){
     const fps=fpsN/fpsAcc,limit=Math.min(devicePixelRatio,1.5);fpsAcc=0;fpsN=0;
@@ -5822,7 +5842,7 @@ try{GFX5=buildStorm5({THREE,scene,camera,renderer,lamps:()=>LAMPS,heads:HEADL,la
     flat:!RACE,oldRain:RAIN,final:()=>composer?.passes?.[2],groundY});
   onStage(n=>GFX5.setOn(n>=5));if(GFX.stage>=5&&!BENCH)WX.t=Math.min(WX.t,25);
 }catch(e){console.warn('ступень 5 не собралась',e);GFX5=null;}
-window.__G={frameStep,clock,CAR,W9,FOES,RIDES,startCareer,get WEAR8(){return WEAR8;},get FACE8(){return FACE8;},K,ORBIT,CHR,THREE,HERO_LOOK,PATCH_FULL,PATCH_PROS,PATCH_ENEMY,GUN,pickGun,beltShow,gunNow,hud9,meleeHit,swingBat,SLOW,get UI9(){return UI9;},hearPanic,makeUnit,makeCharacter,rosterLook,riderOpts,get PEOPLE8(){return PEOPLE8;},get T(){return T;},foot8,foot8Pose,wrFootMove,wrFoot,footReload,footPunch,streetActorNear,get WRf(){return WR.f8;},trafficView,lanePosts,CITY8,PASS8,touch8,initAudio,updAudio,sfx,get audio(){return audio;},get FX8(){return FX8;},K,get CARS8K(){return CARS8K;},cabinDriver,openRoad,splashTick:dt=>updWeather(dt),GRIP,puddleAt,ride7,drive,steerTo,get RIDE7(){return RIDE7;},get NAT6(){return NAT6;},setRain,WX,get GFX5(){return GFX5;},get GFX4(){return GFX4;},stepPlayerDrive,leaderFrame,trailPush,resetTrail,DYN,get GFX3(){return GFX3;},setBody,MODELS,GFX,GFX1,get GFX2(){return GFX2;},setStage,blockedAt:(x,z)=>blocked(x,z,.05),groveLow036,SKYLINE036,skylineOutside036,TREESPOTS,collectGameMarks,gameMarkAnchor,gameMarkValid,clubFollowing,convoyClear,CITY_PASS,cityPassGround,onCityPass,spawnRaceCar,raceTrafficPose,rTraffic,renderStatus:()=>({lost:DRAW.lost,post:DRAW.post,mirror:DRAW.mirror,last:DRAW.last,errors:DRAW.errorCount,frames:DRAW.frames}),shotState,nudgeParked,streetReaction,cameraRead:()=>({mode:camMode,yaw:ORBIT.yaw,pitch:ORBIT.pitch,drag:ORBIT.moving,target:ORBIT.target,aim:ORBIT.markOn,follow:ORBIT.follow}),DRIVE,activeActor,ownBike,ownBikeChoice,rosterLook,carFootprint,driveCar,groundY,footVertical,routeToClub,rescueOwnBike,PEDS,trafficTarget:loanTrafficTarget,updArms,updRide,updLegs,poseRider,WR,startWreck,startDismount,wrInteract,updWreck,syncBike,stepFallenBike,hullDepth,DN,WX,setRain,POL,addHeat,raidStart:()=>raidStart(),DIST,setMission:n=>{mission=makeMission(n);},get mission(){return mission},groups,enemies,dentCar,BIKES,club,scene,camera,renderer,composer,traffic,PARKED,STATIC,get player(){return player;},CARLIST,vehicleHP,takeBike,tryVehicleAction,fallEnemy,tickDefeatedEnemy,cabinDriver,buildCockpit,track:TR,mode:MOUNTAIN?'mountain':RACE?'race':BENCH?'bench':'city'};
+window.__G={get BREAK(){return BREAK;},DOLL9,doll9,hitSlow,frameStep,clock,CAR,W9,FOES,RIDES,startCareer,get WEAR8(){return WEAR8;},get FACE8(){return FACE8;},K,ORBIT,CHR,THREE,HERO_LOOK,PATCH_FULL,PATCH_PROS,PATCH_ENEMY,GUN,pickGun,beltShow,gunNow,hud9,meleeHit,swingBat,SLOW,get UI9(){return UI9;},hearPanic,makeUnit,makeCharacter,rosterLook,riderOpts,get PEOPLE8(){return PEOPLE8;},get T(){return T;},foot8,foot8Pose,wrFootMove,wrFoot,footReload,footPunch,streetActorNear,get WRf(){return WR.f8;},trafficView,lanePosts,CITY8,PASS8,touch8,initAudio,updAudio,sfx,get audio(){return audio;},get FX8(){return FX8;},K,get CARS8K(){return CARS8K;},cabinDriver,openRoad,splashTick:dt=>updWeather(dt),GRIP,puddleAt,ride7,drive,steerTo,get RIDE7(){return RIDE7;},get NAT6(){return NAT6;},setRain,WX,get GFX5(){return GFX5;},get GFX4(){return GFX4;},stepPlayerDrive,leaderFrame,trailPush,resetTrail,DYN,get GFX3(){return GFX3;},setBody,MODELS,GFX,GFX1,get GFX2(){return GFX2;},setStage,blockedAt:(x,z)=>blocked(x,z,.05),groveLow036,SKYLINE036,skylineOutside036,TREESPOTS,collectGameMarks,gameMarkAnchor,gameMarkValid,clubFollowing,convoyClear,CITY_PASS,cityPassGround,onCityPass,spawnRaceCar,raceTrafficPose,rTraffic,renderStatus:()=>({lost:DRAW.lost,post:DRAW.post,mirror:DRAW.mirror,last:DRAW.last,errors:DRAW.errorCount,frames:DRAW.frames}),shotState,nudgeParked,streetReaction,cameraRead:()=>({mode:camMode,yaw:ORBIT.yaw,pitch:ORBIT.pitch,drag:ORBIT.moving,target:ORBIT.target,aim:ORBIT.markOn,follow:ORBIT.follow}),DRIVE,activeActor,ownBike,ownBikeChoice,rosterLook,carFootprint,driveCar,groundY,footVertical,routeToClub,rescueOwnBike,PEDS,trafficTarget:loanTrafficTarget,updArms,updRide,updLegs,poseRider,WR,startWreck,startDismount,wrInteract,updWreck,syncBike,stepFallenBike,hullDepth,DN,WX,setRain,POL,addHeat,raidStart:()=>raidStart(),DIST,setMission:n=>{mission=makeMission(n);},get mission(){return mission},groups,enemies,dentCar,BIKES,club,scene,camera,renderer,composer,traffic,PARKED,STATIC,get player(){return player;},CARLIST,vehicleHP,takeBike,tryVehicleAction,fallEnemy,tickDefeatedEnemy,cabinDriver,buildCockpit,track:TR,mode:MOUNTAIN?'mountain':RACE?'race':BENCH?'bench':'city'};
 frame();
 }
 </script>
