@@ -59,6 +59,7 @@ function init(s,old=false){
    ext(s,old?'const PEDS=[],PEDROUTES=':'/* ===== 0.35 · civilians','function switchCivilian(')+
    (old?'function civilFootSupport(){}':'');
  return new Function('THREE','CHR','female',prefix+f+String.raw`
+   function markCar2(){}// ступень 2 графики здесь не нужна
    pedFemale=female;return {makeCivilian,civilFootSupport,makeCar,carModel,PEDS,
    set:t=>{CARTPL=t;},lod:(c,close)=>detailCarAxles(c,close),trace:typeof carShellTrace==='function'?carShellTrace:null,car:g=>splitCars(g).filter(c=>c.H<2.6),bake:t=>{
      const W=typeof stockCarLens==='function'?stockCarLens('front'):new THREE.MeshBasicMaterial(),
