@@ -120,7 +120,7 @@ export function buildWear8({THREE,CHR,FAB,WIND,textures}){
   const none=new THREE.DataTexture(new Uint8Array(4),1,1);none.needsUpdate=true;
   function cloth(o,build){const C=h=>new THREE.Color(h).convertSRGBToLinear(),U={uC0:{value:C(o.tee)},uC1:{value:C(o.jacket)},uC2:{value:C(o.jeans)},uPl:{value:C(o.plaid??0x101010)},uK:{value:new THREE.Vector4(o.denim?1:0,o.kind==='plaid'?1:o.kind==='leather'?2:0,o.arms==='long'?.688:.332,o.open?1:0)},uVM:{value:VMAP},uFr:{value:o.flair||none},uBk:o.back||{value:null},uBo:{value:0},uB8:{value:build},uFlap:{value:0},uWT:WIND,uFD:FAB.d,uFL:FAB.l,uFC:FAB.c};
     if(!o.back)U.uBk={value:none};
-    const m=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.9,metalness:0,side:THREE.DoubleSide,envMapIntensity:.5});m.userData.uFlap=U.uFlap;m.userData.uBo=U.uBo;
+    const m=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.9,metalness:0,side:THREE.DoubleSide,envMapIntensity:.5});m.userData.uFlap=U.uFlap;m.userData.uBo=U.uBo;m.userData.fr=U.uFr;
     m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,U);
       sh.vertexShader='attribute vec3 aR;attribute vec2 aM;varying vec3 vR;varying vec3 vRN;varying vec2 vM;uniform float uB8,uFlap,uWT;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
 vR=aR;vRN=normal;vM=aM;

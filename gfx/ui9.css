@@ -118,3 +118,5 @@ body.mob .vote b{font-size:26px}body.mob .vote span{font-size:14px}body.mob .vot
 body.mob .set div{gap:14px!important;flex-wrap:nowrap}body.mob .set button{font-size:22px!important;min-width:0;padding:0}body.mob .set{gap:6px 18px!important}
 .sheet.sub .foot{visibility:hidden}
 @media(orientation:portrait){body.mob .sheet nav button{white-space:nowrap;font-size:34px}body.mob .set{grid-template-columns:1fr!important}}
+#title9{position:fixed;left:0;right:0;top:32%;z-index:5;text-align:center;pointer-events:none;opacity:0;transition:opacity 1s;text-shadow:0 2px 10px rgba(0,0,0,.65)}#title9.on{opacity:1}
+#title9 b{display:block;font:900 clamp(44px,10vw,150px)/.86 var(--xc);text-transform:uppercase}#title9 span{display:block;margin-top:.5em;font:700 clamp(15px,1.7vw,26px)/1.2 "Sofia Sans",Arial,sans-serif}
