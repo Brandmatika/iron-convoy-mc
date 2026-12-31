@@ -12,7 +12,7 @@ const source=(a,b)=>page.slice(page.indexOf(a),page.indexOf(b,page.indexOf(a)+1)
 const ctx=`
 const V=(x,y,z)=>new THREE.Vector3(x,y,z),V3=()=>V(0,0,0),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const _qa=new THREE.Quaternion(),_qb=_qa.clone(),_qc=_qa.clone(),WR={walkFacing:0};
-const scene=new THREE.Scene(),PISTOL_G=new THREE.Group();
+const scene=new THREE.Scene(),PISTOL_G=new THREE.Group(),gunMesh9=b=>{if(!b.pistol){b.pistol=PISTOL_G.clone();scene.add(b.pistol);}return b.pistol;};
 `;
 const tests=`
 const B={},bones=g.nodes.slice(0,65).map(o=>{
